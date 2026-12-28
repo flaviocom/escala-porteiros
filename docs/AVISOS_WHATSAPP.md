@@ -70,7 +70,7 @@ Trocar o texto da mensagem **não** gera aviso novo para a mesma pessoa e data, 
 
 Repete com espera de 2 s e depois 4 s apenas em HTTP **429 e 503** ou conexão **recusada** / nome
 não resolvido, que são os casos em que é certo que a mensagem não foi aceita. **Timeout, reset, resposta
-cortada e 502/504** (o gateway pode responder isso depois de a Evolution aceitar) viram `incerto`:
+cortada e 500/502/504** (o servidor ou o gateway pode responder isso depois de a Evolution aceitar) viram `incerto`:
 não repetem nem na mesma execução nem na seguinte. Essa regra corrigiu os achados A2–A4 da auditoria
 de 28/12/2026, quando a primeira versão repetia 502/504 e liberava o aviso como "falhou". Entre
 dois envios há uma espera de 8 s mais até 4 s aleatórios, e o teto é de 50 envios por execução
@@ -79,7 +79,7 @@ máximo 14 mensagens.
 
 ### Códigos de saída
 
-`0` ok (inclusive "nada a enviar") · `1` algum envio falhou ou ficou incerto · `2` recusado antes
+`0` ok (inclusive "nada a enviar") · `1` algum envio falhou ou ficou incerto — inclusive incerto PENDENTE de execução anterior, até alguém conferir · `2` recusado antes
 de enviar (falta configuração, `STOP`, remetente errado, outra execução em andamento, data inválida).
 
 ## Configuração — só nomes de variável
@@ -126,7 +126,7 @@ real aprovado**:
 
 ## Testes e portões
 
-- `npm run whatsapp:teste`: 53 casos, dado fabricado, Evolution simulada, **nenhuma chamada de
+- `npm run whatsapp:teste`: 54 casos, dado fabricado, Evolution simulada, **nenhuma chamada de
   rede**. Roda no `npm run gate` (logo depois do `npm run test`) e no workflow
   [`testes.yml`](../.github/workflows/testes.yml) de cada PR.
 - Prova de mordida (28/12/2026): 8 defeitos injetados, um por vez, todos **reprovaram** a suíte:

@@ -1185,3 +1185,10 @@ Elenco e `src/utils/telefone.ts` foi removido. Ao vivo: dry-run com a escala rea
 Nenhum envio real. Ativação pendente do dono (`BACKLOG.md` §P0.3). Skills acionadas: padrao-ouro,
 metodo-gauntlet, loop-autonomo, ponytail (stdlib, um arquivo), test-driven-development. Detalhe:
 [`docs/historico/SOLICITACOES/2026-12-28.md`](docs/historico/SOLICITACOES/2026-12-28.md).
+
+## 28/12/2026 (18:58 SP) — REVISA dos avisos no WhatsApp: crítico rendido, B1/B3/B4 consertados
+
+O crítico revisou os consertos A1–A5 e devolveu sem 🔴. Consertados com caso vermelho antes: B1
+(incerto pendente volta a sair com código 1), B3 (HTTP 500 = incerto) e B4 (lista branca no arquivo
+inteiro). Declarados: B2 e B5. Passaram a ser 54 casos no Python e 438 no site. Detalhe:
+[`docs/historico/SOLICITACOES/2026-12-28.md`](docs/historico/SOLICITACOES/2026-12-28.md).

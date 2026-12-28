@@ -53,7 +53,7 @@ Pedido do dono (S-075 · SOL-20261228-15): mandar, pelo número dedicado 4950, m
 irmão escalado, no padrão-ouro. **Entregue:** `scripts/vps/avisos_whatsapp.py`, que lê a escala
 publicada, cruza com um cadastro **privado** de contatos na VPS, roda em **dry-run por padrão**, tem
 registro idempotente (nunca dois avisos iguais), retentativa só quando é seguro e confere o remetente
-antes de enviar. Tem 53 testes sem rede, no gate e no CI novo de PR (`testes.yml`). 🔴 Dois defeitos do
+antes de enviar. Tem 54 testes sem rede, no gate e no CI novo de PR (`testes.yml`). 🔴 Dois defeitos do
 desenho de agosto foram consertados: o telefone iria para o site **público** (agora o admin publica
 por lista branca e o campo saiu da tela) e o nome da chave da Evolution estava errado (HTTP 401).
 **Ao vivo:** dry-run com a escala real e contatos fictícios; na VPS a instância está `open`, o
