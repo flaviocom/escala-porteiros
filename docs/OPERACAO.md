@@ -144,47 +144,48 @@ está errada** — e é melhor descobrir antes da congregação descobrir.
 npm run gate
 ```
 
-37 passos, **nesta ordem** — lida do `package.json`, não de memória:
+38 passos, **nesta ordem** — lida do `package.json`, não de memória:
 
 | # | Passo | O que prova |
 |---|---|---|
 | 1 | `segredos` | 🔐 **nenhum segredo em arquivo versionado.** O repositório é PÚBLICO e o token tem escrita nele — vem primeiro de propósito: é o único passo cuja falha não se conserta commitando de novo |
 | 2 | `typecheck` | `strict` ligado — sem ele o TypeScript nem estreita união discriminada |
 | 3 | `test` | a suíte **completa**, nunca escopada |
-| 4 | `test:fuso:berlim` | a mesma suíte noutro fuso, **depois de provar que o fuso mudou** |
-| 5 | `denominacao` | nenhum jargão comoditizado em texto que alguém lê |
-| 6 | `markdown-cru` | ✳️ **asterisco de markdown vazando para a tela** — 517 trechos medidos. Achado ao OLHAR uma captura, não ao medir: o texto está lá, só está feio, e toda checagem de DOM casava. Comentários ficam de fora, de propósito |
-| 7 | `fontes` | nenhuma fonte externa chamada sem estar declarada no inventário |
-| 8 | `contagem` | nenhum documento **ou código** declara um número de regras que o catálogo desmente |
-| 9 | `ordem-do-gate` | 🔢 **a ordem escrita é a ordem que roda** — as duas listas numeradas conferidas contra o `package.json`: número aponta para o passo certo, números crescem na ordem física do arquivo, nenhum passo fica de fora. O total já era medido; a ordem, não, e `build` estava documentado como 21º rodando em 24º |
-| 10 | `cadeia` | os documentos apontam para o handoff que É o mais recente |
-| 11 | `handoff-orfao` | 🔗 **nenhum handoff fica órfão**: todo `HANDOFF_*.md` do disco é citado no índice, todo citado existe, e nenhum aparece em duas linhas de tabela. O `cadeia` mede o ponteiro para o mais recente; este mede se os OUTROS continuam alcançáveis |
-| 12 | `proximo-id` | 🆔 **o "próximo identificador livre" é mesmo o próximo** — varre TODAS as fatias de `docs/solicitacoes/` (depois de uma rotação o maior ID sai de vista) e recusa ID duplicado no corpo. A regra estava documentada com o motivo ao lado e **inerte**: dizia S-032 com o S-033 escrito abaixo |
-| 13 | `generico` | nenhum nome de cliente cravado (§0) |
-| 14 | `generico:autoteste` | prova que o de cima **morde** — e que a autodefesa dele morde |
-| 15 | `guarda-vivo:autoteste` | prova que a guarda do disparador ao vivo **morde** — 6 nomes limpos aprovados, 10 hostis barrados (`; rm -rf /`, backtick-whoami, `$(whoami)`, `&&`, aspas, string vazia) |
-| 16 | `generico:dados:autoteste` | prova que o portão da trilha genérica (33) **morde** — 3 infratores plantados reprovam, 3 limpos passam. Roda cedo, como os outros autotestes de 13-15, antes do build genérico existir |
-| 17 | `selo:autoteste` | 🔒 prova que o selo (37) **morde** — 7 casos: acusa mutação real, acusa arquivo novo, acusa sumiço, acusa renomeação (achado da auditoria, 19/08/2026), recusa sem selo gravado, e (o achado de 19/08/2026 na retomada) **não acusa** quando o mesmo conteúdo só troca de staged/unstaged entre gravar e conferir |
-| 18 | `generico:docs` | 📄 **o nome do cliente na documentação é inventário fechado** — 12 citações em 7 arquivos, cada uma com motivo. Não proibido (o README diz "esta instalação atende…"): reprova citação a mais, arquivo novo fora do inventário, e citação a MENOS |
-| 19 | `citacoes` | 🔗 **`arquivo:linha` que envelheceu sozinho** — o arquivo existe e tem aquela linha. O próprio BACKLOG registrou o problema duas vezes e não tinha como impedir a terceira. NÃO confere se o conteúdo da linha ainda é o descrito |
-| 20 | `doc:regras:conferir` | o catálogo de regras documentado bate com o código |
-| 21 | `doc:comandos` | todo comando citado na documentação existe de verdade |
-| 22 | `arquitetura` | o domínio continua sendo ilha; a 2ª régua não virou espelho |
-| 23 | `fatos:conferir` | nenhum documento vivo desmente um número **medido** |
-| 24 | `datas` | `toISOString()` não decide dia nem mês em lugar nenhum |
-| 25 | `crescimento` | o dado publicado ainda cabe onde vai ser servido |
-| 26 | `tamanho-docs` | nenhum documento passou do teto do regime dele (raiz 400 · subpasta 800 · append-only 2.000) |
-| 27 | `auditoria` | 21 ataques ao próprio código, com infrator injetado |
-| 28 | `regras-mestras` | tooltip em todo botão |
-| 29 | `ensaio` | 🔴 o cenário que ORIGINOU o projeto, ponta a ponta: alguém sai do elenco, outro entra com as 5 restrições, a escala se refaz a partir de um corte |
-| 30 | `tempo` | a geração não regrediu de desempenho |
-| 31 | `build` | compila e gera em `docs/` |
-| 32 | `build:generico` | 🔵 **a trilha GENÉRICA** (S-059/S-060, 18/08/2026) — mesma fonte, `vite build --mode generico`, `base` e `publicDir` diferentes. Gera `docs/generico/`, dentro da mesma árvore que o `publicar.yml` já publica inteira: sem repositório novo, sem workflow novo |
-| 33 | `generico:dados` | 🔵 **a trilha genérica não carrega texto de cliente** — mesmos termos do passo 13, agora varrendo `public-generico/` e `docs/generico/` (dado, não código). Existe porque copiar um `config.json` de produção "só para testar depressa" transformaria a demonstração de genericidade na prova do contrário |
-| 34 | `imagem` | 🔴 o único passo que **renderiza o pixel**: gera a imagem pelo botão de verdade e mede o DOM que virou o PNG — texto cortado, rótulo duplicado, rodapé coerente. Três defeitos da imagem escaparam de todos os outros portões e só apareceram ao ABRIR o arquivo |
-| 35 | `vivo:tudo` | 🌐 **as 15 validações de navegador do grupo LOCAL**, lidas do `package.json` — 242 s (medido em 18/08/2026). De dezesseis `vivo:*`, o gate rodava **uma**; o `vivo:gerar` estava vermelho havia dias. As 5 do grupo NO AR rodam DEPOIS do push (`npm run vivo:no-ar`) — no gate ficariam estruturalmente vermelhas |
-| 36 | `refazer` | 🔁 **a escala NO AR pode ser refeita** a partir do que ela mesma registra — período, elenco, malha, piso e semente. É a promessa do `ALGORITMO.md` medida contra o dado publicado, não contra entrada de teste |
-| 37 | `selo:gravar` | 🔒 guarda a impressão digital da árvore. `npm run selo:conferir`, antes de commitar, prova que o verde acima é **desta** árvore. 🔴 **19/08/2026:** a impressão digital misturava blob-do-índice (LF-normalizado) com bytes-do-disco (CRLF) para o mesmo tipo de arquivo em momentos diferentes — corrigido para ler sempre o disco, nunca o índice do git. 🟡 **mesmo dia, achado pela auditoria cega do conserto:** renomear um arquivo staged virava um candidato fantasma no cálculo — corrigido para usar o caminho real; o selo continua (corretamente) acusando renomeação, pois o caminho mudou de verdade |
+| 4 | `whatsapp:teste` | 📲 o envio de avisos no WhatsApp (Python, Evolution simulada, sem rede): dry-run padrão, nada em dobro, telefone mascarado, recusa sem configuração — S-075 |
+| 5 | `test:fuso:berlim` | a mesma suíte noutro fuso, **depois de provar que o fuso mudou** |
+| 6 | `denominacao` | nenhum jargão comoditizado em texto que alguém lê |
+| 7 | `markdown-cru` | ✳️ **asterisco de markdown vazando para a tela** — 517 trechos medidos. Achado ao OLHAR uma captura, não ao medir: o texto está lá, só está feio, e toda checagem de DOM casava. Comentários ficam de fora, de propósito |
+| 8 | `fontes` | nenhuma fonte externa chamada sem estar declarada no inventário |
+| 9 | `contagem` | nenhum documento **ou código** declara um número de regras que o catálogo desmente |
+| 10 | `ordem-do-gate` | 🔢 **a ordem escrita é a ordem que roda** — as duas listas numeradas conferidas contra o `package.json`: número aponta para o passo certo, números crescem na ordem física do arquivo, nenhum passo fica de fora. O total já era medido; a ordem, não, e `build` estava documentado como 21º rodando em 24º |
+| 11 | `cadeia` | os documentos apontam para o handoff que É o mais recente |
+| 12 | `handoff-orfao` | 🔗 **nenhum handoff fica órfão**: todo `HANDOFF_*.md` do disco é citado no índice, todo citado existe, e nenhum aparece em duas linhas de tabela. O `cadeia` mede o ponteiro para o mais recente; este mede se os OUTROS continuam alcançáveis |
+| 13 | `proximo-id` | 🆔 **o "próximo identificador livre" é mesmo o próximo** — varre TODAS as fatias de `docs/solicitacoes/` (depois de uma rotação o maior ID sai de vista) e recusa ID duplicado no corpo. A regra estava documentada com o motivo ao lado e **inerte**: dizia S-032 com o S-033 escrito abaixo |
+| 14 | `generico` | nenhum nome de cliente cravado (§0) |
+| 15 | `generico:autoteste` | prova que o de cima **morde** — e que a autodefesa dele morde |
+| 16 | `guarda-vivo:autoteste` | prova que a guarda do disparador ao vivo **morde** — 6 nomes limpos aprovados, 10 hostis barrados (`; rm -rf /`, backtick-whoami, `$(whoami)`, `&&`, aspas, string vazia) |
+| 17 | `generico:dados:autoteste` | prova que o portão da trilha genérica (33) **morde** — 3 infratores plantados reprovam, 3 limpos passam. Roda cedo, como os outros autotestes de 13-15, antes do build genérico existir |
+| 18 | `selo:autoteste` | 🔒 prova que o selo (37) **morde** — 7 casos: acusa mutação real, acusa arquivo novo, acusa sumiço, acusa renomeação (achado da auditoria, 19/08/2026), recusa sem selo gravado, e (o achado de 19/08/2026 na retomada) **não acusa** quando o mesmo conteúdo só troca de staged/unstaged entre gravar e conferir |
+| 19 | `generico:docs` | 📄 **o nome do cliente na documentação é inventário fechado** — 12 citações em 7 arquivos, cada uma com motivo. Não proibido (o README diz "esta instalação atende…"): reprova citação a mais, arquivo novo fora do inventário, e citação a MENOS |
+| 20 | `citacoes` | 🔗 **`arquivo:linha` que envelheceu sozinho** — o arquivo existe e tem aquela linha. O próprio BACKLOG registrou o problema duas vezes e não tinha como impedir a terceira. NÃO confere se o conteúdo da linha ainda é o descrito |
+| 21 | `doc:regras:conferir` | o catálogo de regras documentado bate com o código |
+| 22 | `doc:comandos` | todo comando citado na documentação existe de verdade |
+| 23 | `arquitetura` | o domínio continua sendo ilha; a 2ª régua não virou espelho |
+| 24 | `fatos:conferir` | nenhum documento vivo desmente um número **medido** |
+| 25 | `datas` | `toISOString()` não decide dia nem mês em lugar nenhum |
+| 26 | `crescimento` | o dado publicado ainda cabe onde vai ser servido |
+| 27 | `tamanho-docs` | nenhum documento passou do teto do regime dele (raiz 400 · subpasta 800 · append-only 2.000) |
+| 28 | `auditoria` | 21 ataques ao próprio código, com infrator injetado |
+| 29 | `regras-mestras` | tooltip em todo botão |
+| 30 | `ensaio` | 🔴 o cenário que ORIGINOU o projeto, ponta a ponta: alguém sai do elenco, outro entra com as 5 restrições, a escala se refaz a partir de um corte |
+| 31 | `tempo` | a geração não regrediu de desempenho |
+| 32 | `build` | compila e gera em `docs/` |
+| 33 | `build:generico` | 🔵 **a trilha GENÉRICA** (S-059/S-060, 18/08/2026) — mesma fonte, `vite build --mode generico`, `base` e `publicDir` diferentes. Gera `docs/generico/`, dentro da mesma árvore que o `publicar.yml` já publica inteira: sem repositório novo, sem workflow novo |
+| 34 | `generico:dados` | 🔵 **a trilha genérica não carrega texto de cliente** — mesmos termos do passo 13, agora varrendo `public-generico/` e `docs/generico/` (dado, não código). Existe porque copiar um `config.json` de produção "só para testar depressa" transformaria a demonstração de genericidade na prova do contrário |
+| 35 | `imagem` | 🔴 o único passo que **renderiza o pixel**: gera a imagem pelo botão de verdade e mede o DOM que virou o PNG — texto cortado, rótulo duplicado, rodapé coerente. Três defeitos da imagem escaparam de todos os outros portões e só apareceram ao ABRIR o arquivo |
+| 36 | `vivo:tudo` | 🌐 **as 15 validações de navegador do grupo LOCAL**, lidas do `package.json` — 242 s (medido em 18/08/2026). De dezesseis `vivo:*`, o gate rodava **uma**; o `vivo:gerar` estava vermelho havia dias. As 5 do grupo NO AR rodam DEPOIS do push (`npm run vivo:no-ar`) — no gate ficariam estruturalmente vermelhas |
+| 37 | `refazer` | 🔁 **a escala NO AR pode ser refeita** a partir do que ela mesma registra — período, elenco, malha, piso e semente. É a promessa do `ALGORITMO.md` medida contra o dado publicado, não contra entrada de teste |
+| 38 | `selo:gravar` | 🔒 guarda a impressão digital da árvore. `npm run selo:conferir`, antes de commitar, prova que o verde acima é **desta** árvore. 🔴 **19/08/2026:** a impressão digital misturava blob-do-índice (LF-normalizado) com bytes-do-disco (CRLF) para o mesmo tipo de arquivo em momentos diferentes — corrigido para ler sempre o disco, nunca o índice do git. 🟡 **mesmo dia, achado pela auditoria cega do conserto:** renomear um arquivo staged virava um candidato fantasma no cálculo — corrigido para usar o caminho real; o selo continua (corretamente) acusando renomeação, pois o caminho mudou de verdade |
 
 ---
 

@@ -11,7 +11,7 @@
  * campo a corrigir, não o código HTTP.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { COMO_CRIAR_O_TOKEN, conferirToken } from './github'
+import { COMO_CRIAR_O_TOKEN, conferirToken, prepararParaPublicar, publicarDados } from './github'
 
 const respostaFalsa = (status: number, corpo: unknown = {}) =>
   vi.fn().mockResolvedValue({
@@ -75,5 +75,59 @@ describe('COMO_CRIAR_O_TOKEN — o guia e o verificador não podem divergir', ()
     expect(tudo).toMatch(/Only select repositories/)
     expect(tudo).toMatch(/escala-porteiros/)
     expect(tudo).toMatch(/Contents.*Read and write/)
+  })
+})
+
+describe('prepararParaPublicar — TODO caminho que grava pessoas.json passa pela lista branca', () => {
+  // Achado A1 da auditoria de 28/12/2026 (S-075): "reverter para versão antiga" gravava o
+  // pessoas.json do histórico direto, sem `pessoasParaPublicar`. A trava agora mora em
+  // `publicarDados`, por onde passam a publicação, a reversão e qualquer caminho futuro.
+  const antigo = {
+    versao: 1,
+    pessoas: [{ id: 'ana', nome: 'Ana', ativo: true, restricoes: {}, telefone: '5511900000001', nomeCompleto: 'Ana Maria' }],
+  }
+
+  it('pessoas.json perde telefone e nome completo', () => {
+    const saida = JSON.stringify(prepararParaPublicar('pessoas.json', antigo))
+    expect(saida).not.toContain('5511900000001')
+    expect(saida).not.toContain('Ana Maria')
+    expect(saida).toContain('"versao":1')
+  })
+
+  it('outros arquivos passam intactos', () => {
+    const blocos = { versao: 1, blocos: [{ id: 'b', telefone: 'x' }] }
+    expect(prepararParaPublicar('blocos.json', blocos)).toBe(blocos)
+  })
+
+  it('pessoas.json sem lista não quebra', () => {
+    expect(prepararParaPublicar('pessoas.json', null)).toBeNull()
+  })
+})
+
+describe('publicarDados — a porta de gravação aplica a lista branca', () => {
+  it('o que vai no PUT para o GitHub não tem telefone, nas duas pastas', async () => {
+    const corpos: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          corpos.push(Buffer.from(JSON.parse(String(init.body)).content, 'base64').toString('utf8'))
+          return { ok: true, status: 201, json: async () => ({ commit: { sha: 'abc' } }), text: async () => JSON.stringify({ commit: { sha: 'abc' } }) } as unknown as Response
+        }
+        return { ok: false, status: 404, json: async () => ({}), text: async () => '' } as unknown as Response
+      }),
+    )
+    const r = await publicarDados(
+      't',
+      'pessoas.json',
+      { versao: 1, pessoas: [{ id: 'ana', nome: 'Ana', ativo: true, restricoes: {}, telefone: '5511900000001' }] },
+      'teste',
+    )
+    expect(r.ok).toBe(true)
+    expect(corpos.length).toBe(2)
+    for (const c of corpos) {
+      expect(c).not.toContain('5511900000001')
+      expect(c).toContain('"id": "ana"')
+    }
   })
 })

@@ -2,7 +2,7 @@
 
 > **Onde o projeto está agora.** Documento **vivo**: sobrescrito, não acumulado.
 >
-> **Última atualização:** 03/11/2026 · **Fuso:** America/São_Paulo
+> **Última atualização:** 28/12/2026 · **Fuso:** America/São_Paulo
 >
 > **Cadeia de navegação, nesta ordem:**
 > **`ESTADO.md` (você está aqui)** → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → [`BACKLOG.md`](BACKLOG.md)
@@ -46,6 +46,20 @@ credencial em aberto é a chave do motor, **opcional**; nada trava sem ela. **20
 virou dois — nasceu [`escala-geral`](https://github.com/flaviocom/escala-geral), motor genérico
 para vender, sem tocar neste repositório de produção. Detalhe completo do dia inteiro:
 [`HANDOFF_2026-08-20.md`](docs/handoff/HANDOFF_2026-08-20.md).
+
+## 28/12: avisos individuais no WhatsApp pelo número 4950 — prontos e instalados DESLIGADOS
+
+Pedido do dono (S-075 · SOL-20261228-15): mandar, pelo número dedicado 4950, mensagem para cada
+irmão escalado, no padrão-ouro. **Entregue:** `scripts/vps/avisos_whatsapp.py`, que lê a escala
+publicada, cruza com um cadastro **privado** de contatos na VPS, roda em **dry-run por padrão**, tem
+registro idempotente (nunca dois avisos iguais), retentativa só quando é seguro e confere o remetente
+antes de enviar. Tem 53 testes sem rede, no gate e no CI novo de PR (`testes.yml`). 🔴 Dois defeitos do
+desenho de agosto foram consertados: o telefone iria para o site **público** (agora o admin publica
+por lista branca e o campo saiu da tela) e o nome da chave da Evolution estava errado (HTTP 401).
+**Ao vivo:** dry-run com a escala real e contatos fictícios; na VPS a instância está `open`, o
+remetente foi conferido e `--enviar` é recusado pelo `STOP`. **Nenhuma mensagem foi enviada.**
+**Falta só do dono:** a lista de telefones, a aprovação do 1º envio e os horários (`BACKLOG.md`
+§P0.3). Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
 
 ## 03/11 (noite): gerar QUALQUER período — sobrepõe, cria, ou os dois
 

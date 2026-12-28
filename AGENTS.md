@@ -191,7 +191,7 @@ npm run dev
 **O GATE — nenhuma mudança significativa passa sem:**
 
 ```bash
-npm run gate      # 37 passos: typecheck · testes (2 fusos) · denominação · fontes · contagem · cadeia · genérico + autoteste · catálogo gerado · comandos citados · arquitetura · auditoria · regras mestras · build · build genérico
+npm run gate      # 38 passos: typecheck · testes (2 fusos) · avisos WhatsApp · denominação · fontes · contagem · cadeia · genérico + autoteste · catálogo gerado · comandos citados · arquitetura · auditoria · regras mestras · build · build genérico
 ```
 
 O que ele encadeia, e por que cada um existe:
@@ -281,6 +281,7 @@ aqui. Escrito para quem **não participou de nada** — inclusive outra intelig�
 | Comunicar com os irmãos porteiros (modelo de WhatsApp, versículos ARC) | [`docs/COMUNICACOES.md`](docs/COMUNICACOES.md) |
 | Requisitos e sugestões da FASE 2 (malha parametrizável, logo, lembretes) | [`docs/FASE2.md`](docs/FASE2.md) |
 | Lembrete de véspera no WhatsApp (ponte Charmway, VPS, passos do dono) | [`docs/LEMBRETE_WHATSAPP.md`](docs/LEMBRETE_WHATSAPP.md) |
+| **Avisos individuais no WhatsApp pelo número 4950** (dry-run, idempotência, contatos privados, ativação) | [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) |
 | Fatias arquivadas dos logs | [`docs/historico/INDICE.md`](docs/historico/INDICE.md) |
 | **De onde vem cada dado**, a que custo, e se dá para pagar menos | [`docs/INVENTARIO_DE_FONTES.md`](docs/INVENTARIO_DE_FONTES.md) |
 | Comparação de conformidade com o projeto-irmão `charmway-erp` | [`docs/TABELA_CONFORMIDADE_PROJETOS_IRMAOS.md`](docs/TABELA_CONFORMIDADE_PROJETOS_IRMAOS.md) |

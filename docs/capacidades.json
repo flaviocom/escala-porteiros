@@ -601,22 +601,22 @@
       "portao": "dry-run provado com dado real (S-051); ativação real depende dos 3 passos do dono na VPS — ver LEMBRETE_WHATSAPP.md"
     },
     {
-      "id": "vps-lembrete_individual",
+      "id": "vps-avisos_whatsapp",
       "tipo": "ferramenta",
-      "caminho": "scripts/vps/lembrete_individual.py",
+      "caminho": "scripts/vps/avisos_whatsapp.py",
       "ramo": "comunicacao",
-      "gatilho": "cron na VPS do Charmway — semanal (segunda-feira de manhã) e diário (véspera), fora deste repositório, espelho versionado aqui",
-      "proposito": "lê a escala PUBLICADA e manda mensagem PESSOAL no WhatsApp de quem tiver telefone cadastrado no Elenco — resumo da semana (cálculo domingo a domingo, disparo segunda-feira, nunca lista turno já passado, fim da janela devolvido uma vez só — S-065/S-066) e lembrete da véspera (S-064, 19/08/2026)",
-      "portao": "autoteste dedicado (32 casos, dado fabricado, contagem automática) prova seleção e composição; ativação real depende do mesmo bloqueio do lembrete de grupo — ver LEMBRETE_WHATSAPP.md"
+      "gatilho": "cron na VPS do Charmway — diário (véspera, 18h SP) e semanal (segunda 8h SP); só é instalado com aprovação do dono — ver AVISOS_WHATSAPP.md",
+      "proposito": "aviso PESSOAL no WhatsApp, pelo número dedicado 4950, para cada irmão escalado: lê a escala PUBLICADA, cruza com o arquivo PRIVADO de contatos da VPS (telefone nunca no site público), dry-run por padrão, registro idempotente por modo+data+irmão, retentativa só no que é seguro, confere o remetente antes de enviar (SOL-20261228-15, substitui o lembrete_individual.py de 19/08/2026)",
+      "portao": "npm run whatsapp:teste (unittest, Evolution simulada, sem rede) — passo do gate e do CI de PR; prova de mordida com 8 mutantes"
     },
     {
-      "id": "vps-autoteste-lembrete_individual",
+      "id": "vps-test-avisos_whatsapp",
       "tipo": "ferramenta",
-      "caminho": "scripts/vps/autoteste_lembrete_individual.py",
+      "caminho": "scripts/vps/test_avisos_whatsapp.py",
       "ramo": "comunicacao",
-      "gatilho": "python3 scripts/vps/autoteste_lembrete_individual.py — manual, não entra no `npm run gate` (Python não é parte da esteira JS deste projeto, mesma fronteira do lembrete_escala.py)",
-      "proposito": "prova que a seleção (quem recebe o quê, com/sem telefone, com/sem turno, Santa Ceia sempre fora, turno já passado sempre fora) e a composição da mensagem (identificação, rótulos em negrito, ordenação, fim da janela consistente com o filtro) fazem o que dizem fazer, sem rede",
-      "portao": "32 de 32 casos corretos, contados automaticamente (não mais escritos à mão — achado do próprio S-066); ampliado em S-065 (identificação + formatação) e S-066 (fim da janela + sweep de acessibilidade)"
+      "gatilho": "npm run whatsapp:teste — no gate e no workflow testes.yml de cada PR",
+      "proposito": "prova seleção (contato privado, ativo, Santa Ceia, turno passado, janela da semana S-066), mensagens, dry-run sem rede, recusa sem configuração, STOP, conferência do remetente, idempotência e retentativa",
+      "portao": "todos os casos verdes; 8 defeitos injetados reprovam a suíte"
     }
   ]
 }

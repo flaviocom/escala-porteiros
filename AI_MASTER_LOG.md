@@ -1169,3 +1169,19 @@ fronteiras gravadas no bloco (`fronteiraDaFrente`, `fronteiraDeTras`) para o `re
 no mesmo dia e malha sempre do publicado. Duas rodadas de auditoria independente, sem 🔴; mordida
 medida nas travas novas. Detalhe:
 [`docs/historico/SOLICITACOES/2026-11-03.md`](docs/historico/SOLICITACOES/2026-11-03.md).
+
+## 28/12/2026 — avisos individuais no WhatsApp pelo número 4950 (S-075 · SOL-20261228-15)
+
+Pedido do dono: aviso pessoal no WhatsApp, pelo número dedicado 4950, para cada irmão escalado, no
+padrão-ouro. O "quase pronto" de agosto (`lembrete_individual.py`) nunca foi instalado e tinha dois
+defeitos graves: o telefone ia para o `pessoas.json` publicado (site público) e a chave da Evolution
+era procurada pelo nome errado (HTTP 401 medido). Construído `scripts/vps/avisos_whatsapp.py`
+(Python stdlib; a VPS não tem Node) com dry-run padrão, contatos privados na VPS, registro idempotente
+reserva→desfecho, retentativa só segura, ritmo e teto, trava de execução e conferência do remetente.
+Tem 53 testes (`npm run whatsapp:teste`, no gate e no CI novo `testes.yml`) e mordida provada com 8
+mutantes. No site entrou a lista branca `src/dominio/pessoas-publicas.ts`, o campo de telefone saiu do
+Elenco e `src/utils/telefone.ts` foi removido. Ao vivo: dry-run com a escala real (3 prévias no diário,
+14 no semanal); na VPS a instância está `open`, o remetente foi conferido e o `STOP` recusa o envio.
+Nenhum envio real. Ativação pendente do dono (`BACKLOG.md` §P0.3). Skills acionadas: padrao-ouro,
+metodo-gauntlet, loop-autonomo, ponytail (stdlib, um arquivo), test-driven-development. Detalhe:
+[`docs/historico/SOLICITACOES/2026-12-28.md`](docs/historico/SOLICITACOES/2026-12-28.md).

@@ -49,7 +49,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 SITE = "https://flaviocom.github.io/escala-porteiros/"
 EVOLUTION = "http://127.0.0.1:8080"
-ENV_EVOLUTION = "/opt/charmway-crm/.env"   # onde a chave AUTHENTICATION_API_KEY já vive na VPS
+ENV_EVOLUTION = "/opt/charmway-crm/.env"   # onde a chave EVO_API_KEY já vive na VPS
 INSTANCIA = "CONFIGURAR_NA_VPS"            # ex.: o nome da instância do número de disparo
 GRUPO_JID = "CONFIGURAR_NA_VPS"            # ex.: 1203630XXXXXXXXX@g.us
 STOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "STOP")
@@ -71,10 +71,12 @@ def hoje_sao_paulo():
 def chave_evolution():
     with open(ENV_EVOLUTION, encoding="utf-8") as f:
         for linha in f:
-            m = re.match(r"^AUTHENTICATION_API_KEY=(.+)$", linha.strip())
+            # 28/12/2026 (SOL-20261228-15): medido ao vivo, a variável na VPS é `EVO_API_KEY` — o nome
+            # antigo dava HTTP 401. Aceita os dois para não quebrar se o .env voltar ao nome antigo.
+            m = re.match(r"^(?:EVO_API_KEY|AUTHENTICATION_API_KEY)=(.+)$", linha.strip())
             if m:
-                return m.group(1)
-    raise SystemExit(f"AUTHENTICATION_API_KEY não encontrada em {ENV_EVOLUTION}")
+                return m.group(1).strip().strip('"').strip("'")
+    raise SystemExit(f"EVO_API_KEY não encontrada em {ENV_EVOLUTION}")
 
 
 def montar_mensagem(data_iso, turnos, nome_de):

@@ -1,0 +1,45 @@
+# Testes em cada PR — SOL-20261228-15 (28/12/2026).
+#
+# 🔴 POR QUE ESTE ARQUIVO EXISTE. Até esta data o único workflow era o `publicar.yml`, que roda
+# DEPOIS do merge: um PR não tinha nenhuma prova automática antes de entrar na `main`. O gate
+# completo (`npm run gate`) continua sendo o portão local de quem publica — ele abre navegador e
+# mede o site, o que não cabe num PR. Aqui roda o ANEL que cabe em poucos minutos e cobre o código:
+# portão de segredos (o repositório é público), tipos, testes do domínio e os testes do envio de
+# avisos no WhatsApp (Python, Evolution simulada, sem rede).
+name: testes
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Só a rodada mais nova de cada PR importa (Regra 17 — entrega ágil).
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # o portão de segredos lê `git ls-files`
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12' # a mesma versão medida na VPS em 28/12/2026
+
+      - run: npm ci
+      - run: npm run segredos
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run whatsapp:teste

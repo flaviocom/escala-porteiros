@@ -1,0 +1,9 @@
+{
+  "_leia": "MODELO. Os números abaixo são FICTÍCIOS (5511900000001…). O arquivo real se chama contatos.json, vive SÓ na VPS ao lado do avisos_whatsapp.py, com permissão 600, e NUNCA entra em repositório. O id é o mesmo id da pessoa no pessoas.json publicado.",
+  "versao": 1,
+  "contatos": [
+    { "id": "exemplo_um", "telefone": "(11) 90000-0001", "nomeCompleto": "Irmão Exemplo Um" },
+    { "id": "exemplo_dois", "telefone": "+55 11 90000-0002" },
+    { "id": "exemplo_tres", "telefone": "11900000003", "ativo": false }
+  ]
+}
