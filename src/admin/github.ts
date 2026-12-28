@@ -160,7 +160,8 @@ const QUEBRA = String.fromCharCode(10)
 export function prepararParaPublicar(nome: string, conteudo: unknown): unknown {
   if (nome !== 'pessoas.json' || !conteudo || typeof conteudo !== 'object') return conteudo
   const arquivo = conteudo as { pessoas?: Pessoa[] }
-  return Array.isArray(arquivo.pessoas) ? { ...arquivo, pessoas: pessoasParaPublicar(arquivo.pessoas) } : conteudo
+  // Só `versao` + `pessoas` filtradas: chave extra no topo também não passa (achado B4 da REVISA).
+  return Array.isArray(arquivo.pessoas) ? { versao: 1, pessoas: pessoasParaPublicar(arquivo.pessoas) } : conteudo
 }
 
 export async function publicarDados(

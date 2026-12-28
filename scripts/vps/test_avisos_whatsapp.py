@@ -298,7 +298,7 @@ class TestEvolution(unittest.TestCase):
     def test_502_e_504_sao_incertos_e_nao_repetem(self):
         # Achado A2 da auditoria (28/12/2026): o gateway pode responder 502/504 DEPOIS de a
         # Evolution aceitar. Repetir, ou liberar como "falhou", duplicaria o aviso.
-        for code in (502, 504):
+        for code in (500, 502, 504):  # 500 entrou na REVISA (achado B3)
             falsa = EvolutionFalsa([http_erro(code), Resposta()])
             r = self.cliente(falsa).enviar_texto(TEL_A, "oi")
             self.assertEqual((r["resultado"], len(falsa.posts)), ("incerto", 1), code)
@@ -495,6 +495,15 @@ class TestPrincipal(unittest.TestCase):
                                  falsa=EvolutionFalsa([http_erro(400)]))
         self.assertEqual(rc, aw.SAIDA_FALHA_ENVIO)
         self.assertIn("FALHOU", out)
+
+    def test_incerto_pendente_continua_saindo_com_codigo_1(self):
+        # Achado B1 da REVISA (28/12/2026): na 2ª execução o incerto vinha em minúscula e o código
+        # de saída voltava a 0 — o cron parava de acusar um aviso que pode não ter chegado.
+        rc1, _, _, _ = self.cli("--modo", "diario", "--data", "2026-12-30", "--enviar",
+                                falsa=EvolutionFalsa([http_erro(504)]))
+        rc2, out2, _, falsa2 = self.cli("--modo", "diario", "--data", "2026-12-30", "--enviar")
+        self.assertEqual((rc1, rc2), (aw.SAIDA_FALHA_ENVIO, aw.SAIDA_FALHA_ENVIO))
+        self.assertEqual(falsa2.posts, [])
 
     def test_execucao_simultanea_e_recusada(self):
         open(self.reg + ".trava", "w").close()

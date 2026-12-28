@@ -73,7 +73,7 @@ ROTULO_TURNO = {"MANHA": "manhã", "TARDE": "tarde", "NOITE": "noite"}
 DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"]
 DIAS_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]
 RETENTAVEIS = {429, 503}   # recusados ANTES de processar — seguro repetir
-AMBIGUOS = {502, 504}      # gateway: a Evolution pode ter aceitado — nunca repetir
+AMBIGUOS = {500, 502, 504} # pode ter sido aceito antes do erro — nunca repetir (500 entrou na REVISA, B3)
 
 # Códigos de saída — o cron e quem lê o log decidem por eles.
 SAIDA_OK = 0
@@ -620,7 +620,9 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
             print(json.dumps(relatorio, ensure_ascii=False, indent=2))
         else:
             imprimir(relatorio)
-        falhou = any(i["resultado"].startswith(("FALHOU", "INCERTO")) for i in itens)
+        # Incerto PENDENTE de execução anterior também é falha (achado B1 da REVISA): sem isto o
+        # cron voltava a sair 0 na 2ª execução e ninguém via o aviso que pode não ter chegado.
+        falhou = any(i["resultado"].lower().startswith(("falhou", "incerto")) for i in itens)
         return SAIDA_FALHA_ENVIO if falhou else SAIDA_OK
     except Recusado as e:
         print(f"🔴 RECUSADO: {e}", file=sys.stderr)

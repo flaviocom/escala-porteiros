@@ -94,6 +94,11 @@ describe('prepararParaPublicar — TODO caminho que grava pessoas.json passa pel
     expect(saida).toContain('"versao":1')
   })
 
+  it('chave extra no topo do pessoas.json também não passa (achado B4 da REVISA)', () => {
+    const saida = prepararParaPublicar('pessoas.json', { ...antigo, telefones: ['5511900000001'] })
+    expect(JSON.stringify(saida)).not.toContain('5511900000001')
+  })
+
   it('outros arquivos passam intactos', () => {
     const blocos = { versao: 1, blocos: [{ id: 'b', telefone: 'x' }] }
     expect(prepararParaPublicar('blocos.json', blocos)).toBe(blocos)
