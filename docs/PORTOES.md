@@ -40,7 +40,7 @@ alguma tiver caractere de controle.
 
 ---
 
-## Os 37 passos do `npm run gate`
+## Os 38 passos do `npm run gate`
 
 ### 1. `segredos` — nenhum segredo em arquivo versionado
 **População:** todo arquivo que `git ls-files` lista (148 hoje) · **5 formas** procuradas · 4 isentos
@@ -64,7 +64,14 @@ projeto some.
 🔴 **Nunca escopada.** Rodar só as suítes tocadas esconde regressão em área não tocada. É regra de
 método, com prejuízo registrado.
 
-### 4. `test:fuso:berlim` — a mesma suíte em `Europe/Berlin`
+### 4. `whatsapp:teste` — os avisos no WhatsApp, sem rede (S-075, 28/12/2026)
+`python -m unittest scripts/vps/test_avisos_whatsapp.py`: dado fabricado e Evolution simulada.
+Prova dry-run padrão, recusa sem configuração, `STOP`, conferência do remetente, idempotência
+(nunca dois avisos iguais, incerto nunca reenviado sozinho), retentativa só no que é seguro e
+telefone sempre mascarado. **Mordida medida:** 8 defeitos injetados, todos reprovaram. Também roda
+no `testes.yml` de cada PR. Guia: [`AVISOS_WHATSAPP.md`](AVISOS_WHATSAPP.md).
+
+### 5. `test:fuso:berlim` — a mesma suíte em `Europe/Berlin`
 **Critério:** o script primeiro **prova que o fuso mudou** — ele compara `getTimezoneOffset()` e
 exige que fique **negativo** — e só então roda.
 
@@ -75,14 +82,14 @@ UTC−3 um defeito de fuso é invisível"* tem um inverso, e ele custou uma regr
 Por isso funções de data ganham teste de **valor absoluto**, que não depende do fuso de quem roda. Sem essa prova, um `TZ` ignorado pelo sistema faria o passo passar sem testar nada.
 Em UTC−3 um defeito de fuso é invisível: o dia só vira no fim da tarde.
 
-### 5. `denominacao` — nenhum jargão comoditizado em texto que alguém lê
+### 6. `denominacao` — nenhum jargão comoditizado em texto que alguém lê
 **População:** texto visível em `src/`.
 **Critério:** ocorrências de "IA"/"AI" como **palavra**, não como pedaço.
 **Autoteste:** 9 casos que devem acusar + 13 que devem **absolver** — inclusive `SANTA CEIA` (contém
 "IA"), `ENSAIO` (contém "AI"), expressões (`${NOMES_DIA[d]}`) e negações (*"não é inteligência
 artificial"*). Os 13 de absolvição são o que impede o portão de virar ruído.
 
-### 6. `markdown-cru` — asterisco de markdown vazando para a tela
+### 7. `markdown-cru` — asterisco de markdown vazando para a tela
 **População:** 517 trechos de tela em 29 arquivos de `src/` — JSX solto, props visíveis e campos de
 objeto com prosa (as mesmas superfícies do portão de denominação).
 **Procura:** `**negrito**` · `*itálico*` · crase de código · `[texto](link)`.
@@ -113,14 +120,14 @@ e ele veio com ela dentro.
 **Provado nas quatro pontas:** negrito em JSX · crase em `title` · link em campo de objeto → EXIT=1,
 cada um pelo motivo certo; **negrito dentro de comentário → ABSOLVE**; árvore limpa → EXIT=0.
 
-### 7. `fontes` — nenhuma fonte externa chamada sem estar declarada
+### 8. `fontes` — nenhuma fonte externa chamada sem estar declarada
 **População:** 90 arquivos em `src/` **e** `scripts/` · 1 isento (o próprio inventário).
 **Critério:** todo host em URL literal tem de estar em `docs/INVENTARIO_DE_FONTES.md`.
 **Fora de escopo, declarado:** laço local (`127.0.0.1`) e domínios reservados pela RFC 2606
 (`example.com`, `.test`, `.invalid`) — é o que permite escrever exemplo em mensagem de ajuda.
 **Hoje:** 4 chamados, 4 declarados.
 
-### 8. `contagem` — nenhum documento vivo desmente o catálogo
+### 9. `contagem` — nenhum documento vivo desmente o catálogo
 **População:** **todo `.md` do repositório**, descoberto — não uma lista à mão.
 **Isentos, declarados:** `AI_MASTER_LOG.md`, `DIARIO_DE_BORDO.md`, `docs/handoff/`,
 `docs/historico/` — append-only, registram o que era verdade então.
@@ -131,7 +138,7 @@ cada um pelo motivo certo; **negrito dentro de comentário → ABSOLVE**; árvor
 nem na lista, nem nas isenções. Foi invertido para lista de exclusão:
 **lista de permissão erra em silêncio; lista de exclusão erra alto.**
 
-### 9. `ordem-do-gate` — a ORDEM escrita é a ordem que roda
+### 10. `ordem-do-gate` — a ORDEM escrita é a ordem que roda
 **População:** as duas listas numeradas do projeto — os títulos `### N. \`nome\`` deste documento e
 as linhas `| N | \`nome\` |` do [`OPERACAO.md`](OPERACAO.md) — **todas**, e o próprio portão imprime
 quantas foram (escrever o número aqui seria criar, dentro do portão que existe contra número podre,
@@ -162,7 +169,7 @@ prosa cita um passo pelo nome, sem prometer posição.
 **Provado nas duas pontas:** número trocado, passo renomeado e ordem física embaralhada → EXIT=1, cada
 um com a linha que explica; árvore limpa → EXIT=0.
 
-### 10. `cadeia` — os documentos apontam para o handoff mais recente
+### 11. `cadeia` — os documentos apontam para o handoff mais recente
 **Critério de "mais recente":** por **data no nome** e, no mesmo dia, pelo **sufixo** (`-b`, `-c`…),
 com o **sem sufixo sendo o PRIMEIRO** do dia. Ordenar alfabeticamente mentiria: `HANDOFF_2026-08-05.md`
 vem antes de `HANDOFF_2026-08-05-b.md` no alfabeto e é o mais **antigo** dos dois.
@@ -170,7 +177,7 @@ vem antes de `HANDOFF_2026-08-05-b.md` no alfabeto e é o mais **antigo** dos do
 **Autoteste:** acusa ponteiro antigo · aprova o atual · **ignora** link para handoff antigo que
 esteja fora de uma linha que se diz "mais recente".
 
-### 11. `handoff-orfao` — nenhum handoff fica invisível
+### 12. `handoff-orfao` — nenhum handoff fica invisível
 **População:** todo `HANDOFF_*.md` da pasta `docs/handoff/` (17 hoje) contra as linhas de tabela do
 `INDICE.md`.
 **Confere as três direções:** todo handoff do disco é citado · todo handoff citado existe no disco ·
@@ -194,7 +201,7 @@ nenhum handoff aparece em **duas linhas de tabela diferentes**.
 para a checagem de duplicata disparar sozinha e não de carona na de órfão) · link para arquivo
 inexistente · índice consertado → EXIT=0.
 
-### 12. `proximo-id` — o "próximo identificador livre" é mesmo o próximo
+### 13. `proximo-id` — o "próximo identificador livre" é mesmo o próximo
 **População:** todo `.md` de `docs/solicitacoes/` — **as fatias arquivadas inclusive**, que é
 exatamente o ponto: o maior ID pode estar numa fatia que ninguém abre há semanas.
 **Confere duas coisas:** o cabeçalho anuncia `maior ID + 1` · nenhum ID abre **duas linhas de
@@ -219,7 +226,7 @@ pulada na contagem, com o motivo escrito no código.
 **com o maior ID intacto** (senão quem dispara é a checagem do cabeçalho, de carona) · a linha do
 anúncio apagada — e aprova a árvore limpa.
 
-### 13. `generico` — nenhum nome de cliente cravado (§0)
+### 14. `generico` — nenhum nome de cliente cravado (§0)
 **População:** 32 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **27 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
@@ -250,13 +257,13 @@ trombasse com a própria documentação seria contornado no primeiro dia.
 **Por que `.test.ts` é pulado:** as fixtures usam o nome do cliente de propósito, e teste não vai
 para o ar. Troca consciente, com o par no autoteste (mesmo conteúdo fora de teste **é** achado).
 
-### 14. `generico:autoteste` — prova que o de cima morde
+### 15. `generico:autoteste` — prova que o de cima morde
 **21 casos:** 20 de varredura (infratores que devem reprovar + limpos que devem passar) + 1 de
 autodefesa. Entre os limpos, dois valem nota: **"irmandade" não pode acusar** (a borda tem de estar
 viva) e **`escala-porteiros` como slug não pode acusar**.
 **O caso de autodefesa** injeta o byte de backspace num **clone** do portão e exige saída 2.
 
-### 15. `guarda-vivo:autoteste` — prova que a guarda do disparador ao vivo morde
+### 16. `guarda-vivo:autoteste` — prova que a guarda do disparador ao vivo morde
 **População:** 6 nomes limpos aprovados, 10 nomes hostis barrados (`; rm -rf /`, ``whoami``,
 `$(whoami)`, `&&`, aspas, maiúsculas, string vazia, prefixo `npm run`). Nasceu em 18/08/2026
 junto da correção do `DEP0190` em `rodar-validacoes-ao-vivo.mjs` (`execFileSync`+`shell:true` →
@@ -265,7 +272,7 @@ implícita no fluxo de dados (só vem de `Object.keys(package.json.scripts)`); e
 que, se essa garantia um dia quebrar, `exigirNomeValido()` (`scripts/lib/guarda-nome-vivo.mjs`)
 barra ANTES de a string hostil chegar ao `execSync`.
 
-### 16. `generico:dados:autoteste` — prova que o portão da trilha genérica morde
+### 17. `generico:dados:autoteste` — prova que o portão da trilha genérica morde
 Autoteste do passo 32 (`generico:dados`) — roda ANTES do build genérico existir de propósito,
 como os outros autotestes do bloco 13-16: prova que o portão bite antes de confiar nele mais
 adiante no gate, quando `docs/generico/` já existe de verdade. Ver o passo 32 para o critério.
@@ -274,7 +281,7 @@ genérica, `CCB` solto no build, vocabulário `Irmãos` vazado) reprovam; 3 limp
 verdade, pasta de build ainda ausente, termo do cliente num `.md` fora do escopo deste portão)
 passam.
 
-### 17. `selo:autoteste` — prova que o selo morde, nas duas pontas
+### 18. `selo:autoteste` — prova que o selo morde, nas duas pontas
 **7 casos**, num repositório git de mentira criado a cada rodada: (A) árvore limpa após gravar →
 OK; (B) mutação real de um arquivo depois de gravar → ACUSA; (C) 🔴 **o defeito de 19/08/2026** —
 mesmo conteúdo, só troca de staged para unstaged entre gravar e conferir → NÃO pode acusar (era
@@ -297,7 +304,7 @@ deste portão ("vale para qualquer edição entre o gate e o commit"). O selo **
 depois de uma renomeação, antes e depois do conserto — o que mudou foi trocar o candidato fantasma
 pelo caminho real, para o diagnóstico apontar para algo que existe.
 
-### 18. `generico:docs` — o nome do cliente na DOCUMENTAÇÃO é inventário fechado
+### 19. `generico:docs` — o nome do cliente na DOCUMENTAÇÃO é inventário fechado
 **População:** todo `.md` vivo do repositório · **isentos declarados:** os append-only
 (`AI_MASTER_LOG`, `DIARIO_DE_BORDO`, `docs/handoff/`, `docs/historico/`, `docs/solicitacoes/`) e as
 especificações em `docs/superpowers/` — registram o que era verdade então.
@@ -323,7 +330,7 @@ INSTALAÇÃO (legítimo) ou descreve o PRODUTO (e aí o nome não devia estar l�
 **Provado nas três pontas, cada uma pelo motivo certo**, mais a árvore limpa → EXIT=0. E ele nasceu
 achando: quatro citações legítimas que um `grep` à mão tinha deixado passar.
 
-### 19. `citacoes` — `arquivo:linha` que envelheceu sozinho
+### 20. `citacoes` — `arquivo:linha` que envelheceu sozinho
 **População:** todo `.md` vivo · **isentos:** os append-only (registram o que era verdade **então**;
 citação velha ali é o registro funcionando). Hoje 6 citações conferidas.
 **Confere:** o arquivo citado existe · o arquivo tem pelo menos aquela linha.
@@ -344,17 +351,17 @@ não finge pegar o resto.
 **Provado nas duas pontas:** linha além do fim do arquivo e arquivo inexistente → EXIT=1, cada um com
 o motivo certo; árvore limpa → EXIT=0.
 
-### 20. `doc:regras:conferir` — o catálogo documentado bate com o código
+### 21. `doc:regras:conferir` — o catálogo documentado bate com o código
 `docs/CATALOGO_DE_REGRAS.md` é **gerado**. Este passo regenera em memória e compara **byte a byte**
 (ignorando fim de linha, porque o Windows reescreve CRLF). Muda o `titulo` ou a `explicacao` de uma
 regra sem regenerar → vermelho.
 
-### 21. `doc:comandos` — todo comando citado existe
-**População:** os 27 documentos vivos · isentos os append-only.
+### 22. `doc:comandos` — todo comando citado existe
+**População:** os 26 documentos vivos · isentos os append-only.
 **Critério:** todo `npm run <nome>` está no `package.json`; todo `node scripts/<arquivo>` existe em
 disco. **Achou defeito na primeira execução:** `npm run tempo`, citado na documentação, não existia.
 
-### 22. `arquitetura` — as três invariantes que a documentação afirma
+### 23. `arquitetura` — as três invariantes que a documentação afirma
 1. `src/dominio/` **não importa nada de fora** (nem `../`, nem pacote externo).
 2. `conferencia-independente.ts` **não importa** `regras`, `validacao` nem `gerador`.
 3. **`docs/.nojekyll` existe.**
@@ -370,14 +377,14 @@ publicada · o site mostra a escala nova em cerca de um minuto"*. Ninguém no pa
 por tempo indeterminado. Um arquivo de 0 byte elimina a classe, e ele já sumiu uma vez sem ninguém
 ver: é o argumento inteiro para portão em vez de disciplina.
 
-### 23. `fatos:conferir` — nenhum documento desmente um número medido
+### 24. `fatos:conferir` — nenhum documento desmente um número medido
 **16 fatos**, todos de fonte executável: passos do gate (do `package.json`), casos do autoteste (da
 saída dele), checagens da auditoria, arquivos e termos do portão genérico, documentos vivos, piso do
 bloco publicado, turnos congelados, fontes declaradas, regras do catálogo, regras duras.
 **Nenhum é digitado.** Achou 4 contradições na primeira execução, e depois **pegou a própria
 mudança**: ao entrar no gate, virou o 16º passo e reprovou os documentos que diziam 15.
 
-### 24. `datas` — `toISOString()` não decide dia nem mês
+### 25. `datas` — `toISOString()` não decide dia nem mês
 **População:** 89 arquivos de `src/` e `scripts/` · isento `datas.test.ts`, que **cita** o
 antipadrão para provar que ele erra.
 **Critério, em dois níveis:**
@@ -390,14 +397,14 @@ antipadrão para provar que ele erra.
 `datas.ts`, no `RECONSTRUIR.md`, no `AGENTS.md` e em três comentários de teste. **E não havia nada
 que a cobrasse.** Quando alguém foi olhar, havia 4 usos e o `BACKLOG.md` declarava 1.
 
-### 25. `crescimento` — o dado ainda cabe onde é servido
+### 26. `crescimento` — o dado ainda cabe onde é servido
 **Critério:** nenhum arquivo de `dados/` passa de **60%** do teto de 1 MB da Contents API do GitHub,
 que é a que a área administrativa usa para publicar.
 **Também mede o ritmo**, do próprio dado: bytes por turno × turnos por ano → anos de folga.
 **Por que 60% e não 90%:** sobra ano suficiente para arquivar sem pressa. Alarme que grita cedo
 demais é alarme que alguém desliga.
 
-### 26. `tamanho-docs` — nenhum documento passou do teto do próprio regime
+### 27. `tamanho-docs` — nenhum documento passou do teto do próprio regime
 **De onde vêm os tetos:** de `docs/regimes-documentos.json`, a declaração do PROJETO — não de um
 número escrito no script. O regime vem do **caminho**: raiz = **vivo** (400 linhas / 40 KB,
 carregado toda sessão) · subpasta = **referência** (800 / 100, lido sob demanda) · a lista
@@ -408,7 +415,7 @@ isenta**, porque medir o passado imutável não faz sentido.
 *"no pré-voo **e no GATE**"* — e o GATE não tinha o passo. Quando a auditoria externa mostrou
 isso, a dívida foi **declarada** em vez de fechada; algumas horas depois, fechada.
 
-### 27. `auditoria` — 21 ataques ao próprio código
+### 28. `auditoria` — 21 ataques ao próprio código
 
 > ⚠️ **O número é medido, e o medidor já leu errado uma vez** (06/08/2026): quando a auditoria
 > tem achado, ela imprime *"20 checagem(ns) sem achado · 1 ACHADO(S)"*, e o fato lia o **20** — o
@@ -420,7 +427,7 @@ real), e camada de tela.
 ⚠️ **Relatório sem achado é declarado SUSPEITO pelo próprio script**, com o motivo estrutural: quem
 auditou escreveu o código.
 
-### 28. `regras-mestras` — tooltip em todo botão
+### 29. `regras-mestras` — tooltip em todo botão
 **População:** 66 botões medidos.
 **Também mede:** clicáveis fora de `<button>` (div/span com `onClick` e sem papel declarado) — hoje 0
 — e aspas duplas dentro do atributo, que quebram o HTML em silêncio.
@@ -552,15 +559,15 @@ um conjunto que soma reprovações faria alguém desligar o auditor inteiro.
 **Provado nas duas pontas:** árvore no ar → 0 divergências; com `--autoteste` → 5 divergências,
 nomeando a pessoa e a coluna exata.
 
-### 29. `ensaio` — o cenário que ORIGINOU o projeto, ponta a ponta
+### 30. `ensaio` — o cenário que ORIGINOU o projeto, ponta a ponta
 Alguém sai do elenco, outro entra com as cinco restrições, e a escala se refaz a partir de um corte.
 **11 promessas medidas**, entre elas *"o passado antes do corte fica byte a byte idêntico"*.
 
-### 30. `tempo` — a geração não regrediu de desempenho
+### 31. `tempo` — a geração não regrediu de desempenho
 
-### 31. `build` — compila e gera em `docs/`
+### 32. `build` — compila e gera em `docs/`
 
-### 32. `build:generico` — o segundo build, mesma fonte, base diferente
+### 33. `build:generico` — o segundo build, mesma fonte, base diferente
 Roda `vite build --mode generico`: mesmo código de `src/`, `base: '/escala-porteiros/generico/'`,
 lendo `public-generico/` em vez de `public/`. Gera em `docs/generico/`, dentro da MESMA árvore que o
 `publicar.yml` já sobe inteira — sem workflow novo, sem repositório novo (S-059/S-060, 18/08/2026).
@@ -571,7 +578,7 @@ produção que acabou de sair do passo anterior.
 **Fora de escopo, declarado:** este passo só CONSTRÓI. A verificação de que o conteúdo é genérico é
 o passo seguinte.
 
-### 33. `generico:dados` — a trilha genérica não carrega texto de cliente
+### 34. `generico:dados` — a trilha genérica não carrega texto de cliente
 **População:** `public-generico/` (a fonte, sempre existe) **e** `docs/generico/` (o build, existe
 depois do passo 31) — `.json`, `.html`, `.js`, `.css`.
 **Critério:** os MESMOS termos do portão `generico` (passo 13) — `Congregação Cristã` · `Jardim São
@@ -588,7 +595,7 @@ build ainda não rodado, termo do cliente num `.md` fora dos alvos deste portão
 arquivo e termo; árvore limpa (inclusive antes do primeiro `build:generico`, quando `docs/generico/`
 nem existe) → EXIT=0.
 
-### 34. `imagem` — o único passo que RENDERIZA O PIXEL
+### 35. `imagem` — o único passo que RENDERIZA O PIXEL
 Gera a imagem pelo botão de verdade e **mede o DOM que virou o PNG**, no instante anterior à
 rasterização: texto cortado pela própria caixa, rótulo duplicado na mesma pílula, rodapé coerente.
 **Por quê:** três defeitos da imagem escaparam de todos os outros portões em 05/08/2026 e só
@@ -597,7 +604,7 @@ tarde, e a pílula da Santa Ceia imprimindo o rótulo duas vezes. Ler o PNG a ol
 ⚠️ A medição usa um `MutationObserver` instalado **antes** do clique: `gerarImagem.ts` monta um palco,
 rasteriza e chama `palco.remove()`, então medir depois acha uma página vazia.
 
-### 35. `vivo:tudo` — TODAS as validações de navegador rodam
+### 36. `vivo:tudo` — TODAS as validações de navegador rodam
 **População:** as 15 validações do grupo **LOCAL**, lidas do `package.json` — nunca de uma lista à
 mão. Validação nova entra sozinha. **242 segundos** no total, medidos em 18/08/2026.
 
@@ -628,14 +635,14 @@ este mesmo script com outra bandeira — ele entrou na lista como se fosse uma v
 dentro do grupo errado. Excluir por nome é lista à mão com outra roupa: **o que identifica um
 disparador não é como ele se chama, é o fato de chamar este arquivo.**
 
-### 36. `refazer` — a escala NO AR pode ser refeita
+### 37. `refazer` — a escala NO AR pode ser refeita
 Pega o que o bloco publicado registra (período, elenco, malha, piso, semente), refaz a escala e
 compara turno a turno. É a promessa do `ALGORITMO.md` — *"conferir daqui a um ano"* — medida contra o
 **dado publicado**, não contra entrada de teste. Bloco `importado` é isento, declarado e contado.
 ⚠️ Fica vermelho no dia em que o algoritmo mudar de propósito. É o ponto: nesse dia a promessa se
 quebra para o que já está no ar, e alguém tem de decidir — aceitar e declarar, ou republicar.
 
-### 37. `selo:gravar` — o verde acima é DESTA árvore
+### 38. `selo:gravar` — o verde acima é DESTA árvore
 Guarda a impressão digital de todo arquivo versionado. `npm run selo:conferir`, antes de commitar,
 compara. **Por quê:** em 05/08/2026 um `git add -A` capturou o mutante de um auditor e o commit
 entrou na história afirmando `EXIT_GATE=0` — o gate tinha sido verde minutos antes, sobre outra

@@ -31,7 +31,10 @@ function documentos(dir = RAIZ, acc = []) {
   for (const item of readdirSync(dir, { withFileTypes: true })) {
     // 🔴 `item.name` é o nome-base, então 'docs/assets' NUNCA casava — exclusão que o autor
     //    acreditava ter e não tinha. Sem efeito hoje (não há `.md` lá), mas a crença era falsa.
-    if (['node_modules', '.git', 'capturas', 'assets'].includes(item.name)) continue
+    // Pasta oculta (`.claude`, `.agents`, `.remember`, `.git`…) é de FERRAMENTA, não documento do projeto. Contá-las fazia a mesma
+    // árvore medir 29 no clone do dono e 25 numa cópia limpa — o "27" do PORTOES.md já divergia (28/12/2026).
+    if (item.isDirectory() && item.name.startsWith('.')) continue
+    if (['node_modules', 'capturas', 'assets'].includes(item.name)) continue
     const abs = join(dir, item.name)
     if (item.isDirectory()) { documentos(abs, acc); continue }
     if (!item.name.endsWith('.md')) continue

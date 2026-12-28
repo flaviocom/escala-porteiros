@@ -68,6 +68,14 @@ mensagem própria, ninguém escalado) saem no modelo da casa.
 
 ## O lembrete INDIVIDUAL — construído em 19/08/2026 (S-064)
 
+> 🔁 **SUBSTITUÍDO em 28/12/2026 (S-075 / SOL-20261228-15)** — o lembrete individual agora vive em
+> [`AVISOS_WHATSAPP.md`](AVISOS_WHATSAPP.md) (`scripts/vps/avisos_whatsapp.py`). Esta seção fica
+> como história. Achados que motivaram a troca: o telefone digitado no Elenco ia para o
+> `pessoas.json` **publicado no site público** (nenhum chegou a ser digitado), e o nome da chave
+> procurada na VPS estava errado (HTTP 401). O campo de telefone **saiu** da tela, e os arquivos
+> `src/utils/telefone.ts`, `scripts/vps/lembrete_individual.py` e o autoteste foram removidos
+> (estão no histórico do git).
+
 O que a nota acima chamava de "evolução possível" foi pedido e construído no mesmo dia: *"Eu quero
 criar uma lista editável de nomes e telefones (...) A mensagem é para enviar (...) com agendamentos
 no começo da semana (...) e um dia antes (...) Não precisa se preocupar com nada de LGPD."* —
@@ -143,7 +151,7 @@ foram tomadas depois de ler os dois relatórios completos.
 > repositório — as conclusões e citações relevantes estão resumidas acima e nos comentários do
 > próprio `scripts/vps/lembrete_individual.py`.
 
-**Onde vive:** [`scripts/vps/lembrete_individual.py`](../scripts/vps/lembrete_individual.py) — espelho
+**Onde vivia (removido em 28/12/2026, ver o aviso no topo desta seção):** `scripts/vps/lembrete_individual.py` — espelho
 versionado, mesma pasta e mesmo `STOP` do `lembrete_escala.py` (kill-switch compartilhado), mesma
 instância Evolution (o número dedicado). Formato do número **confirmado contra código de referência
 real na própria VPS** (skill `int-evolution-api`, 19/08/2026): dígitos com DDI 55 +

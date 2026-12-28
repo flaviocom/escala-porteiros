@@ -37,3 +37,11 @@ node_modules/.selo-do-gate
 # artefato de execução, não código; a VPS de verdade nem usa este repositório (recebe por cópia).
 __pycache__/
 *.pyc
+
+# Avisos no WhatsApp (SOL-20261228-15, 28/12/2026): contatos dos irmãos, registro de envios e trava
+# são PRIVADOS e vivem só na VPS. Se alguém rodar o script aqui com arquivo real, ele não sobe —
+# este repositório é público. Os modelos versionados são contatos.exemplo.json e env.exemplo.
+scripts/vps/contatos.json
+scripts/vps/registro-envios.jsonl*
+scripts/vps/STOP
+contatos.json

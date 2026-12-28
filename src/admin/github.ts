@@ -21,6 +21,9 @@
  * arquivo naquela fase: os três JSON são o contrato; o histórico de commits vira tabela de versões.
  */
 
+import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
+import type { Pessoa } from '../dominio/tipos'
+
 const DONO = 'flaviocom'
 const REPO = 'escala-porteiros'
 const RAMO = 'main'
@@ -149,13 +152,24 @@ async function gravarArquivo(token: string, caminho: string, conteudo: string, m
 /** Quebra de linha por código: este arquivo já foi reescrito por script, e a barra some. */
 const QUEBRA = String.fromCharCode(10)
 
+/**
+ * 🔴 A última porta antes do repositório PÚBLICO (S-075, 28/12/2026). `pessoas.json` só sai daqui
+ * pela lista branca de `pessoasParaPublicar` — seja publicação, reversão para o histórico (achado A1
+ * da auditoria: reverter gravava o arquivo antigo cru) ou qualquer caminho que venha a existir.
+ */
+export function prepararParaPublicar(nome: string, conteudo: unknown): unknown {
+  if (nome !== 'pessoas.json' || !conteudo || typeof conteudo !== 'object') return conteudo
+  const arquivo = conteudo as { pessoas?: Pessoa[] }
+  return Array.isArray(arquivo.pessoas) ? { ...arquivo, pessoas: pessoasParaPublicar(arquivo.pessoas) } : conteudo
+}
+
 export async function publicarDados(
   token: string,
   nome: string,
   conteudo: unknown,
   descricao: string,
 ): Promise<ResultadoPublicacao> {
-  const texto = JSON.stringify(conteudo, null, 2) + '\n'
+  const texto = JSON.stringify(prepararParaPublicar(nome, conteudo), null, 2) + '\n'
   const commits: { caminho: string; sha: string }[] = []
   try {
     for (const pasta of PASTAS) {
@@ -352,7 +366,9 @@ export async function reverterPara(
   try {
     const conteudo = await lerDadosNoCommit(token, nome, sha)
     const r = await publicarDados(token, nome, conteudo, `volta ${nome} para a versão de ${quando}`)
-    return { ...r, conteudo: r.ok ? conteudo : undefined }
+    // Devolve o que foi GRAVADO (já filtrado), não o cru do histórico — a memória da tela não
+    // guarda telefone antigo (achado A1, 28/12/2026).
+    return { ...r, conteudo: r.ok ? prepararParaPublicar(nome, conteudo) : undefined }
   } catch (e) {
     return { ok: false, commits: [], erro: e instanceof Error ? e.message : String(e) }
   }

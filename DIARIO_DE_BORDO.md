@@ -976,3 +976,31 @@ chamava a parte 5 de 19/08 de "handoff mais recente" — ficou parado quando o h
 dois arquivos novos em `docs/historico/SOLICITACOES/` são isentos por caminho (fatia sob
 `docs/historico/`), como qualquer outra fatia deste projeto.
 **Solicitação:** S-073.
+
+## DB-071 · 28/12/2026 — avisos no WhatsApp: o telefone sai do site público, e o envio ganha freios
+
+**O que mudou:** o lembrete individual de agosto foi substituído por `scripts/vps/avisos_whatsapp.py`
+(guia: `docs/AVISOS_WHATSAPP.md`). O telefone e o nome completo deixaram de existir no modelo
+publicado (`src/dominio/tipos.ts`), a publicação passou por lista branca
+(`src/dominio/pessoas-publicas.ts`) e o campo do Elenco virou um aviso.
+
+**Por quê, decisão a decisão:**
+- **Contato privado na VPS, não no site.** O `pessoas.json` é público por construção (GitHub Pages
+  de repositório público). A decisão de agosto, "sem controle de consentimento", não cobria
+  *publicar* o número de ninguém na internet. A VPS já é onde o envio acontece, então o cadastro fica
+  onde é usado.
+- **Lista branca em vez de apagar o campo.** Campo novo que alguém acrescente à pessoa não vaza por
+  esquecimento.
+- **Python stdlib, um arquivo.** A VPS tem Python 3.12 e não tem Node, e recebe arquivos por cópia (o
+  padrão da casa). Por isso não há dependência.
+- **No máximo uma vez, em vez de pelo menos uma.** Reserva antes e desfecho depois: o que ficou
+  incerto não é reenviado sozinho. Um aviso a menos se percebe e se corrige; dois iguais parecem
+  defeito para quem recebe.
+- **Chave apontada, não copiada.** `EVOLUTION_API_KEY_ARQUIVO=caminho#NOME` lê a chave de onde ela
+  já vive. Duas cópias do segredo divergem no primeiro rodízio.
+- **Trava do remetente com 9 dígitos.** Com "4950" ela recusou, corretamente, porque o apelido do chip
+  está no meio do número. A trava provou que funciona no primeiro uso real.
+
+**Como reverter:** `git revert` do commit do PR. Na VPS: `rm -rf /root/escala_lembrete` (não há cron
+a remover).
+**Solicitação:** S-075.

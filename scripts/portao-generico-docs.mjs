@@ -54,7 +54,7 @@ const INVENTARIO = {
   'docs/MODELO_DE_DADOS.md': 1, //    o valor dentro de um exemplo de JSON de configuração
   'docs/PORTOES.md': 8, //            descreve os termos que os portões `generico` (3) e o novo `generico:dados` (mais 5, 18/08/2026 — S-060) procuram
   'docs/HISTORICO_ESTADO_2026-08.md': 1, // rotacionado de ESTADO.md em 18/08: "os porteiros da comum do Jd. São Luiz"
-  'BACKLOG.md': 1, //                 cita o `alt="Logo CCB"` que foi REMOVIDO — registro de defeito fechado
+  'docs/BACKLOG_AUDITORIAS_EXTERNAS.md': 1, // cita o `alt="Logo CCB"` que foi REMOVIDO — registro de defeito fechado (veio do BACKLOG.md na rotação de 28/12/2026)
   'docs/COMUNICACOES.md': 1, //       o modelo de comunicação DESTA instalação: a tradução bíblica (ARC) é a dos impressos oficiais da congregação — decisão S-045, 07/08/2026
 }
 
