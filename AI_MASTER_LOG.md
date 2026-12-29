@@ -1192,3 +1192,9 @@ O crítico revisou os consertos A1–A5 e devolveu sem 🔴. Consertados com cas
 (incerto pendente volta a sair com código 1), B3 (HTTP 500 = incerto) e B4 (lista branca no arquivo
 inteiro). Declarados: B2 e B5. Passaram a ser 54 casos no Python e 438 no site. Detalhe:
 [`docs/historico/SOLICITACOES/2026-12-28.md`](docs/historico/SOLICITACOES/2026-12-28.md).
+
+## 28/12/2026 · S-078
+
+[Escalas independentes](docs/telas/ESCALAS_PRIVADAS.md), prévia por pessoa e API restrita à sessão.
+[Registro do pedido](docs/historico/SOLICITACOES/2026-12-28.md) · [decisão DB-073](DIARIO_DE_BORDO.md).
+Nenhuma autorização de envio ou agendamento foi incorporada ao fluxo da tela.

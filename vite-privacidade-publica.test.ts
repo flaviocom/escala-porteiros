@@ -33,7 +33,7 @@ describe('trava de privacidade das árvores públicas', () => {
 
   it('recusa a base de escalas privadas mesmo vazia ou numa cópia de segurança', () => {
     const publicos = arvore()
-    const nomes = ['escalas.json', 'escalas.json.bak', 'escalas.json.tmp']
+    const nomes = ['escalas.json', 'escalas.json.bak', 'escalas.json.tmp', '.escalas-aleatorio.tmp']
     for (const nome of nomes) {
       const privado = gravar(publicos, nome, JSON.stringify({ versao: 1, revisao: 0, escalas: [] }))
       expect(encontrarDadosPrivadosPublicaveis([publicos])).toContain(privado)

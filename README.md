@@ -13,6 +13,10 @@ código (§0 do [`AGENTS.md`](AGENTS.md)).
 
 ---
 
+**[Escalas privadas e prévias semanais](docs/telas/ESCALAS_PRIVADAS.md)** · [Pesquisa de referências](docs/superpowers/specs/PESQUISA_2026-12-28-escalas-independentes.md).
+O administrador organiza equipes independentes. A lista de contatos e as escalas manuais ficam na VPS.
+A consulta pública continua lendo a escala já divulgada.
+
 ## O que ele resolve
 
 Antes, trocar uma pessoa de lugar exigia **editar código-fonte e refazer o deploy**. A escala não era

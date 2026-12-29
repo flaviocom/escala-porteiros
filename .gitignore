@@ -53,3 +53,9 @@ contatos.json
 **/exclusions*.json*
 !scripts/vps/contatos.exemplo.json
 !scripts/vps/bloqueios.exemplo.json
+
+# Cadastro privado das equipes, temporários e cópias de segurança da VPS.
+**/escalas*.json*
+**/.escalas*.json*
+**/.escalas-*.tmp
+**/registro-escalas.jsonl*

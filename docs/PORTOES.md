@@ -43,7 +43,7 @@ alguma tiver caractere de controle.
 ## Os 38 passos do `npm run gate`
 
 ### 1. `segredos` — nenhum segredo em arquivo versionado
-**População:** todo arquivo que `git ls-files` lista (148 hoje) · **5 formas** procuradas · 4 isentos
+**População:** todo arquivo que `git ls-files` lista · **5 formas** procuradas · 4 isentos
 declarados, cada um com o motivo.
 **Por quê:** o `ARQUITETURA.md` promete que o token *"nunca vai para o repositório"*, e o
 `OPERACAO.md` diz que esse token tem `Contents: Read and write` **neste** repositório — que é
@@ -65,7 +65,9 @@ projeto some.
 método, com prejuízo registrado.
 
 ### 4. `whatsapp:teste` — os avisos no WhatsApp, sem rede (S-075, 28/12/2026)
-`python -m unittest scripts/vps/test_avisos_whatsapp.py`: dado fabricado e Evolution simulada.
+A descoberta de testes do Python em `scripts/vps/` usa dados fabricados, a API em rede local e
+a Evolution simulada. A R3 verifica também a revisão do cadastro, o isolamento entre equipes,
+os bloqueios por número e identificador e a recusa de envio pela rotina antiga.
 Prova dry-run padrão, recusa sem configuração, `STOP`, conferência do remetente, idempotência
 (nunca dois avisos iguais, incerto nunca reenviado sozinho), retentativa só no que é seguro e
 telefone sempre mascarado. **Mordida medida:** 8 defeitos injetados, todos reprovaram. Também roda
@@ -90,7 +92,7 @@ Em UTC−3 um defeito de fuso é invisível: o dia só vira no fim da tarde.
 artificial"*). Os 13 de absolvição são o que impede o portão de virar ruído.
 
 ### 7. `markdown-cru` — asterisco de markdown vazando para a tela
-**População:** 517 trechos de tela em 29 arquivos de `src/` — JSX solto, props visíveis e campos de
+**População:** 636 trechos de tela em 35 arquivos de `src/` — JSX solto, props visíveis e campos de
 objeto com prosa (as mesmas superfícies do portão de denominação).
 **Procura:** `**negrito**` · `*itálico*` · crase de código · `[texto](link)`.
 **Fora de escopo, declarado:** comentários — lá markdown é a convenção deste projeto e é onde ele
@@ -121,7 +123,7 @@ e ele veio com ela dentro.
 cada um pelo motivo certo; **negrito dentro de comentário → ABSOLVE**; árvore limpa → EXIT=0.
 
 ### 8. `fontes` — nenhuma fonte externa chamada sem estar declarada
-**População:** 90 arquivos em `src/` **e** `scripts/` · 1 isento (o próprio inventário).
+**População:** 126 arquivos em `src/` **e** `scripts/` · 1 isento (o próprio inventário).
 **Critério:** todo host em URL literal tem de estar em `docs/INVENTARIO_DE_FONTES.md`.
 **Fora de escopo, declarado:** laço local (`127.0.0.1`) e domínios reservados pela RFC 2606
 (`example.com`, `.test`, `.invalid`) — é o que permite escrever exemplo em mensagem de ajuda.
@@ -178,7 +180,7 @@ vem antes de `HANDOFF_2026-08-05-b.md` no alfabeto e é o mais **antigo** dos do
 esteja fora de uma linha que se diz "mais recente".
 
 ### 12. `handoff-orfao` — nenhum handoff fica invisível
-**População:** todo `HANDOFF_*.md` da pasta `docs/handoff/` (17 hoje) contra as linhas de tabela do
+**População:** todo `HANDOFF_*.md` da pasta `docs/handoff/` (29 hoje) contra as linhas de tabela do
 `INDICE.md`.
 **Confere as três direções:** todo handoff do disco é citado · todo handoff citado existe no disco ·
 nenhum handoff aparece em **duas linhas de tabela diferentes**.
@@ -227,7 +229,7 @@ pulada na contagem, com o motivo escrito no código.
 anúncio apagada — e aprova a árvore limpa.
 
 ### 14. `generico` — nenhum nome de cliente cravado (§0)
-**População:** 38 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **28 testes pulados**, contados
+**População:** 39 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **29 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
 sem barra invertida) · `Escala (de) Porteiros` · o prompt do motor cravado · `porteiro(s)` como
@@ -357,7 +359,7 @@ o motivo certo; árvore limpa → EXIT=0.
 regra sem regenerar → vermelho.
 
 ### 22. `doc:comandos` — todo comando citado existe
-**População:** os 26 documentos vivos · isentos os append-only.
+**População:** os 28 documentos vivos · isentos os append-only.
 **Critério:** todo `npm run <nome>` está no `package.json`; todo `node scripts/<arquivo>` existe em
 disco. **Achou defeito na primeira execução:** `npm run tempo`, citado na documentação, não existia.
 
@@ -385,7 +387,7 @@ bloco publicado, turnos congelados, fontes declaradas, regras do catálogo, regr
 mudança**: ao entrar no gate, virou o 16º passo e reprovou os documentos que diziam 15.
 
 ### 25. `datas` — `toISOString()` não decide dia nem mês
-**População:** 89 arquivos de `src/` e `scripts/` · isento `datas.test.ts`, que **cita** o
+**População:** 125 arquivos de `src/` e `scripts/` · isento `datas.test.ts`, que **cita** o
 antipadrão para provar que ele erra.
 **Critério, em dois níveis:**
 - 🔴 **proibido:** `toISOString().slice(...)` — extrai dia ou mês **em UTC**, e às 21h em São Paulo
@@ -428,7 +430,7 @@ real), e camada de tela.
 auditou escreveu o código.
 
 ### 29. `regras-mestras` — tooltip em todo botão
-**População:** 67 botões medidos.
+**População:** 79 botões medidos.
 **Também mede:** clicáveis fora de `<button>` (div/span com `onClick` e sem papel declarado) — hoje 0
 — e aspas duplas dentro do atributo, que quebram o HTML em silêncio.
 

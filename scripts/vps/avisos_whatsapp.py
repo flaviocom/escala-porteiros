@@ -648,6 +648,8 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
 
         cliente = None
         if a.enviar:
+            if os.path.exists(os.path.join(AQUI, "escalas.json")):
+                raise Recusado("cadastro migrado: envio pelo arquivo antigo desativado")
             if os.path.exists(stop):
                 raise Recusado(f"STOP presente ({stop}) — kill-switch ligado, envio real recusado")
             chave = exigir_envio(cfg)
