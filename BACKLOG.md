@@ -65,16 +65,27 @@ uso é a forma mais forte de aprovação — o item ficou aberto no papel por re
   Cola quando (e se) quiser o motor. Nada trava sem ela.
 
 ### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp (número 4950) 👤
-Construído, testado e instalado **desligado** na VPS (S-075 · [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md)):
-script em `/root/escala_lembrete/`, `.env` configurado, **`STOP` presente, sem cron e sem nenhum
-contato real**. Verificação ao vivo em 28/12/2026: instância do número dedicado `open` e remetente
-conferido. Nenhuma mensagem foi enviada. Falta, só do dono, numa sentada só:
-1. **A lista de telefones** dos irmãos que querem receber (id do site + telefone; nome completo
-   opcional). Ela vai direto para o `contatos.json` privado da VPS e **não** para o site.
-2. **Aprovar o primeiro envio real.** Recomendado: um aviso de teste só para o próprio dono, conferido
-   no aparelho dele, antes de qualquer irmão.
-3. **Confirmar os horários:** véspera às 18h e resumo semanal na segunda às 8h (as decisões da S-065).
-   Depois disso é comigo: tirar o `STOP`, instalar os dois crons e acompanhar o primeiro dia.
+R1 foi instalada desligada segundo o registro S-075; a S-076 complementa localmente o admin com os
+campos nome completo, número e nome curto de saudação, além de importar/editar/baixar `contatos.json`.
+Este arquivo exportado é transferido para o local privado da VPS. O cadastro fica apenas na memória
+da página, fora dos rascunhos e dos arquivos publicados. O `bloqueios.json` é separado, cumulativo,
+obrigatório e nunca é sobrescrito por essa exportação; contém só IDs e telefones normalizados.
+
+**Conferido em 28/12/2026:** na semana de 28/12/2026 a 03/01/2027, os 13 destinatários casaram com a
+escala (13/13), em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas. As três
+exclusões e o remetente ficaram fora da fila. `STOP` permaneceu ligado antes e depois, não havia cron e
+nenhuma mensagem foi enviada. Nomes, telefones e cruzamento individual permanecem somente na VPS. O
+apoio privado contém o guia e provas agregadas, sem dados individuais.
+
+**Ainda em aberto:**
+1. Aprovar o primeiro envio real, exclusivamente pelo dono. Nenhuma mensagem foi enviada.
+2. Confirmar a programação dos avisos de véspera às 18h e do resumo semanal na segunda às 8h, conforme
+   as decisões registradas em S-065. A ativação segue desligada até a aprovação e revisão operacional.
+
+**Estado operacional confirmado ao vivo:** `STOP` ligado, sem cron ativo e sem mensagem enviada. Nomes,
+telefones e cruzamento individual permanecem somente na VPS. O apoio privado contém o guia e provas
+agregadas, sem dados individuais. Guia:
+[`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
 
 ---
 

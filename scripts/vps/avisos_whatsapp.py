@@ -197,23 +197,59 @@ def normalizar_telefone(texto):
 
 
 def mascarar_telefone(tel):
-    """Nunca imprime o número inteiro: "+55 11 *****-8888"."""
+    """A saída mostra somente os quatro dígitos finais, mesmo quando já veio mascarada."""
     d = re.sub(r"\D", "", str(tel or ""))
-    if len(d) < 8:
-        return "***"
-    return f"+{d[:2]} {d[2:4]} *****-{d[-4:]}"
+    return f"****-{d[-4:]}" if len(d) >= 4 else "****"
+
+
+def equivalentes_telefone(tel):
+    """Inclui a forma BR antiga/atual de celular para impedir reativação por mudança do nono dígito."""
+    d = normalizar_telefone(tel)
+    formas = {d} if d else set()
+    if len(d) == 13 and d[:4] == "55" + d[2:4] and d[4] == "9" and d[5] in "6789":
+        formas.add(d[:4] + d[5:])
+    elif len(d) == 12 and d[4] in "6789":
+        formas.add(d[:4] + "9" + d[4:])
+    return formas
 
 
 # ── Dados ─────────────────────────────────────────────────────────────────────────────────────────
 
-def carregar_contatos(caminho):
-    """Arquivo PRIVADO de contatos: {"versao":1,"contatos":[{"id","telefone","nomeCompleto"?,"ativo"?}]}.
-    Devolve (mapa id→contato válido, lista de problemas). Telefone inválido é problema, não envio."""
+def carregar_bloqueios(caminho):
+    """Lê o arquivo privado e separado de exclusões, sem nomes: ids e telefones normalizados."""
+    if not caminho or not os.path.exists(caminho):
+        raise Recusado("arquivo privado de bloqueios não encontrado; geração de destinatários recusada")
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        raise Recusado("arquivo privado de bloqueios inválido ou ilegível; geração de destinatários recusada")
+    if (not isinstance(dados, dict) or type(dados.get("versao")) is not int or dados["versao"] != 1
+            or not isinstance(dados.get("ids"), list) or not isinstance(dados.get("telefones"), list)):
+        raise Recusado("formato do arquivo privado de bloqueios inválido; esperados versao, ids e telefones")
+    ids = set()
+    for pid in dados["ids"]:
+        if not isinstance(pid, str) or not pid.strip():
+            raise Recusado("id inválido no arquivo privado de bloqueios")
+        ids.add(pid.strip())
+    telefones = set()
+    for valor in dados["telefones"]:
+        telefone = normalizar_telefone(valor) if isinstance(valor, str) else ""
+        if not telefone:
+            raise Recusado("telefone inválido no arquivo privado de bloqueios")
+        telefones.update(equivalentes_telefone(telefone))
+    return {"ids": ids, "telefones": telefones}
+
+
+def carregar_contatos(caminho, bloqueios=None):
+    """Arquivo privado: id, telefone, nomeCompleto, comoChamar e ativo; aplica bloqueios por id e número."""
     if not caminho or not os.path.exists(caminho):
         return {}, [f"arquivo de contatos não encontrado: {caminho} — ninguém recebe aviso individual"]
     with open(caminho, encoding="utf-8") as f:
         dados = json.load(f)
+    bloqueios = bloqueios or {"ids": set(), "telefones": set()}
     problemas, mapa = [], {}
+    omitidos = 0
     for c in (dados or {}).get("contatos", []) or []:
         pid = (c or {}).get("id")
         if not pid:
@@ -225,10 +261,19 @@ def carregar_contatos(caminho):
         if not tel:
             problemas.append(f"{pid}: telefone ausente ou inválido — ignorado")
             continue
+        if pid in bloqueios["ids"] or equivalentes_telefone(tel).intersection(bloqueios["telefones"]):
+            omitidos += 1
+            continue
         if pid in mapa:
             problemas.append(f"{pid}: contato duplicado — vale o primeiro")
             continue
-        mapa[pid] = {"id": pid, "telefone": tel, "nomeCompleto": (c.get("nomeCompleto") or "").strip()}
+        nome_completo = c.get("nomeCompleto")
+        como_chamar = c.get("comoChamar")
+        mapa[pid] = {"id": pid, "telefone": tel,
+                     "nomeCompleto": nome_completo.strip() if isinstance(nome_completo, str) else "",
+                     "comoChamar": como_chamar.strip() if isinstance(como_chamar, str) else ""}
+    if omitidos:
+        problemas.append(f"{omitidos} contato(s) omitido(s) pelo arquivo privado de bloqueios")
     return mapa, problemas
 
 
@@ -298,19 +343,22 @@ def _rotulo(t):
 
 
 def _saudacao(pessoa, contato):
-    return (contato or {}).get("nomeCompleto") or pessoa.get("nome") or ""
+    return (contato or {}).get("comoChamar") or pessoa.get("nome") or ""
 
 
 def montar_mensagem_diaria(pessoa, contato, data_iso, turnos, titulo, site):
     return "\n".join([
         f"🔔 *{titulo}* — lembrete de escala",
         "",
-        f"A paz de Deus, {_saudacao(pessoa, contato)}! Passando para lembrar:",
+        f"🕊️ A paz de Deus, irmão {_saudacao(pessoa, contato)}!",
+        "Espero que esteja bem, pela misericórdia do Criador.",
         "",
-        f"*Data:* amanhã, {DIAS[dia_da_semana(data_iso)]}, {data_br(data_iso)}",
+        f"📋 *Amanhã:* {DIAS[dia_da_semana(data_iso)]}, {data_br(data_iso)}",
         f"*Turno:* {', '.join(_rotulo(t) for t in turnos)}",
+        "Peço que confira seus dias também pelo site da escala.",
         "",
-        "Que Deus abençoe o seu serviço! 🙏",
+        "🙏 Que Deus abençoe o seu serviço!",
+        "",
         site,
     ])
 
@@ -319,12 +367,16 @@ def montar_mensagem_semanal(pessoa, contato, inicio, fim, turnos, titulo, site):
     linhas = [
         f"📅 *{titulo}* — sua escala da semana",
         "",
-        f"A paz de Deus, {_saudacao(pessoa, contato)}! De {data_br(inicio)} a {data_br(fim)}, você está escalado assim:",
+        f"🕊️ A paz de Deus, irmão {_saudacao(pessoa, contato)}!",
+        "Espero que esteja bem, pela misericórdia do Criador.",
+        "",
+        f"📋 *Sua escala da semana:* de {data_br(inicio)} a {data_br(fim)}",
         "",
     ]
     for t in turnos:
         linhas.append(f"• {DIAS_CURTO[dia_da_semana(t['data'])]}, {data_br(t['data'])} — {_rotulo(t)}")
-    linhas += ["", "Que a semana seja abençoada! 🙏", site]
+    linhas += ["Peço que confira seus dias também pelo site da escala.", "",
+               "🙏 Que a semana seja abençoada!", "", site]
     return "\n".join(linhas)
 
 
@@ -351,6 +403,8 @@ def _aviso(modo, referencia, p, c, turnos, mensagem):
         "chave": chave_aviso(modo, referencia, p["id"]),
         "pessoaId": p["id"],
         "nome": p.get("nome", p["id"]),
+        "nomeCompleto": c.get("nomeCompleto") or p.get("nome", p["id"]),
+        "comoChamar": c.get("comoChamar") or p.get("nome", p["id"]),
         "telefone": c["telefone"],
         "turnos": [f"{t['data']} {_rotulo(t)}" for t in turnos],
         "mensagem": mensagem,
@@ -502,7 +556,10 @@ def processar(avisos, registro, enviar=False, cliente=None, intervalo=8.0, varia
     """Aplica idempotência, ritmo e teto. Em dry-run não escreve no registro nem toca a rede."""
     itens, enviados = [], 0
     for aviso in avisos:
-        item = {"chave": aviso["chave"], "nome": aviso["nome"], "telefone": mascarar_telefone(aviso["telefone"]),
+        item = {"chave": aviso["chave"], "nome": aviso["nome"],
+                "nomeCompleto": aviso.get("nomeCompleto", aviso["nome"]),
+                "comoChamar": aviso.get("comoChamar", aviso["nome"]),
+                "telefone": mascarar_telefone(aviso["telefone"]),
                 "turnos": aviso["turnos"], "mensagem": aviso["mensagem"]}
         sit = registro.situacao(aviso["chave"])
         if sit == "enviado":
@@ -545,7 +602,8 @@ def imprimir(relatorio):
     if not relatorio["itens"]:
         print("Ninguém com contato cadastrado está escalado neste período — nada a enviar.")
     for i in relatorio["itens"]:
-        print(f"\n--- {i['nome']} · {i['telefone']} · {i['chave']} → {i['resultado']}")
+        print(f"\n--- {i.get('nomeCompleto', i['nome'])} · chamado de {i.get('comoChamar', i['nome'])} · "
+              f"{mascarar_telefone(i['telefone'])} · {i['chave']} → {i['resultado']}")
         print(i["mensagem"])
     print(f"\nResumo: {json.dumps(relatorio['resumo'], ensure_ascii=False)}")
 
@@ -557,6 +615,8 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
     ap.add_argument("--enviar", action="store_true", help="ENVIO REAL. Sem isto, só prévia.")
     ap.add_argument("--verificar", action="store_true", help="Só confere a instância (leitura) e sai.")
     ap.add_argument("--contatos", default=os.path.join(AQUI, "contatos.json"))
+    ap.add_argument("--bloqueios", default=os.path.join(AQUI, "bloqueios.json"),
+                    help="arquivo privado e separado de bloqueios por id e telefone")
     ap.add_argument("--registro", default=os.path.join(AQUI, "registro-envios.jsonl"))
     ap.add_argument("--env-arquivo", default=os.path.join(AQUI, ".env"))
     ap.add_argument("--dados-locais", help="pasta com pessoas.json/blocos.json/config.json (em vez do site)")
@@ -582,6 +642,7 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
             return SAIDA_OK if ok else SAIDA_RECUSADO
         if not a.modo:
             raise Recusado("informe --modo diario|semanal (ou --verificar)")
+        bloqueios = carregar_bloqueios(a.bloqueios)
         hoje = hoje_sao_paulo(agora).strftime("%Y-%m-%d")
         alvo = validar_data(a.data) if a.data else (somar_dias(hoje, 1) if a.modo == "diario" else hoje)
 
@@ -594,7 +655,7 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
 
         pessoas, blocos, config = carregar_publicado(cfg["site"], abrir=abrir, pasta_local=a.dados_locais)
         titulo = ((config or {}).get("identidade") or {}).get("titulo") or "Escala"
-        contatos, problemas = carregar_contatos(a.contatos)
+        contatos, problemas = carregar_contatos(a.contatos, bloqueios)
         vazados = telefones_no_publico(pessoas)
         if vazados:
             problemas.append(f"🔴 {vazados} telefone(s) no dado PÚBLICO (pessoas.json) — ignorados; remova-os do site")
@@ -617,7 +678,10 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
         relatorio = {"modo": a.modo, "referencia": referencia, "enviar": a.enviar,
                      "problemas": problemas, "itens": itens, "resumo": resumir(itens)}
         if a.json:
-            print(json.dumps(relatorio, ensure_ascii=False, indent=2))
+            relatorio_saida = {**relatorio, "itens": [
+                {**item, "telefone": mascarar_telefone(item["telefone"])} for item in itens
+            ]}
+            print(json.dumps(relatorio_saida, ensure_ascii=False, indent=2))
         else:
             imprimir(relatorio)
         # Incerto PENDENTE de execução anterior também é falha (achado B1 da REVISA): sem isto o

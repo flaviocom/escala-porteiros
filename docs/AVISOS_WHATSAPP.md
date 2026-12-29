@@ -3,7 +3,7 @@
 > **Cadeia:** [`AGENTS.md`](../AGENTS.md) → **você está aqui** · Vizinhos:
 > [`LEMBRETE_WHATSAPP.md`](LEMBRETE_WHATSAPP.md) (a história de agosto) ·
 > [`COMUNICACOES.md`](COMUNICACOES.md) (o modelo de mensagem da casa)
-> Nasceu da **S-075 / SOL-20261228-15** (28/12/2026). Substitui o `lembrete_individual.py` de
+> Nasceu da **S-075 / SOL-20261228-15** (28/12/2026) e foi complementado pela **S-076**. Substitui o `lembrete_individual.py` de
 > 19/08/2026, que nunca chegou a ser instalado.
 >
 > ⚠️ **Este repositório é PÚBLICO.** Aqui ficam só o código, os nomes das variáveis e o
@@ -18,11 +18,11 @@ escalados. Nós temos quase pronto esse formato, mas eu preciso implementar no p
 
 ## O que já existia e o que mudou
 
-| Peça | Em 19/08/2026 (S-064–S-066) | Agora (S-075) |
+| Peça | Em 19/08/2026 (S-064–S-066) | S-075 e complemento S-076 |
 |---|---|---|
 | Cadências | semanal (segunda de manhã) + véspera — pesquisadas na S-065 | **mantidas** |
 | Janela da semana | dois defeitos achados e consertados na S-066 | **mantidos**, com teste de regressão |
-| Onde ficava o telefone | `pessoas.json`, **publicado no site público** | 🔴 arquivo **privado** na VPS; o admin não publica mais telefone nem nome completo (lista branca `pessoasParaPublicar`) |
+| Onde fica o cadastro | `pessoas.json`, **publicado no site público** | arquivo **privado** separado; a interface administrativa mantém os campos apenas na memória e baixa `contatos.json` para transferência privada |
 | Chave da Evolution | procurava `AUTHENTICATION_API_KEY` | 🔴 o nome real na VPS é outro (medido: HTTP 401 com o antigo). Agora variáveis de ambiente declaradas, com a chave **apontada** para o arquivo onde já vive |
 | Padrão de execução | enviava se não houvesse `--dry-run` | **dry-run é o padrão**; envio só com `--enviar` |
 | Duplicidade | nenhuma proteção | registro idempotente por **modo + data + irmão** |
@@ -50,7 +50,7 @@ cron (VPS) ─► avisos_whatsapp.py ─► lê a escala PUBLICADA (pessoas, blo
 | `--modo semanal` | de hoje até o domingo seguinte (o filtro "Esta Semana" da tela), nunca turno que já passou |
 | Ninguém escalado | sai em silêncio, código 0 |
 | Telefone no dado público | ignorado e denunciado no relatório (`🔴 … telefone(s) no dado PÚBLICO`) |
-| Telefone no relatório e no registro | sempre mascarado (`+55 11 *****-0001`) |
+| Telefone no relatório e no registro | mascarado; só os **quatro últimos dígitos** aparecem |
 
 ### A identidade do aviso, e por que um aviso nunca sai duas vezes
 
@@ -100,9 +100,28 @@ Sem essas variáveis o **dry-run funciona normalmente**, e o `--enviar` é recus
 
 Contatos: arquivo `contatos.json` ao lado do script, **na VPS**, permissão 600 (modelo com números
 fictícios: [`scripts/vps/contatos.exemplo.json`](../scripts/vps/contatos.exemplo.json)). O `id` é o
-mesmo do `pessoas.json` publicado. Telefone em qualquer formatação, normalizado para DDI 55.
-`"ativo": false` suspende o aviso sem apagar a linha. O `.gitignore` bloqueia `contatos.json`,
-o registro e o `STOP` caso alguém rode o script dentro do repositório.
+mesmo do `pessoas.json` publicado. Cada linha usa `id`, `telefone`, `nomeCompleto`, `comoChamar` e
+`ativo`. Telefone em qualquer formatação é normalizado para DDI 55. `"ativo": false` suspende o aviso
+sem apagar a linha. A saudação usa `comoChamar`; quando o campo está vazio, usa o nome público da escala.
+Esse nome individual de saudação segue o tom da casa em [`COMUNICACOES.md`](COMUNICACOES.md) e a
+estrutura da mensagem estudada em [`LEMBRETE_WHATSAPP.md`](LEMBRETE_WHATSAPP.md).
+
+O arquivo privado `bloqueios.json` é **obrigatório e separado** de `contatos.json`. Seu formato é
+`{"versao":1,"ids":[...],"telefones":[...]}`. Ele guarda somente identificadores e telefones
+normalizados, sem nomes. O conteúdo é cumulativo e a exportação de contatos não o substitui. Se o
+arquivo estiver ausente ou inválido, a montagem da lista de destinatários é recusada, inclusive no
+dry-run. Os dois arquivos ficam na VPS, nunca no repositório público.
+
+Na tela administrativa, importar o `contatos.json` existente substitui as alterações em memória. O
+download inclui os campos conhecidos e mantém contatos inativos. O telefone e os nomes ficam somente
+na memória da página até o download, não entram no rascunho da escala nem nos JSONs públicos. O
+arquivo baixado deve ser transferido ao local privado da VPS. O filtro público também recusa
+nome/identificador com formato de telefone e limpa campos privados aninhados antes do download ou da
+publicação. Em 28/12/2026, o dry-run semanal de 28/12/2026 a 03/01/2027 casou os 13 destinatários com a
+escala (13/13), em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas. As três
+exclusões e o remetente ficaram fora da fila. `STOP` permaneceu ligado antes e depois; não havia cron e
+nenhuma mensagem foi enviada. Nomes, telefones e cruzamento individual permanecem somente na VPS. O
+apoio privado contém o guia e provas agregadas, sem dados individuais.
 
 ## Operação
 
@@ -126,7 +145,7 @@ real aprovado**:
 
 ## Testes e portões
 
-- `npm run whatsapp:teste`: 54 casos, dado fabricado, Evolution simulada, **nenhuma chamada de
+- `npm run whatsapp:teste`: 61 casos, dado fabricado, Evolution simulada, **nenhuma chamada de
   rede**. Roda no `npm run gate` (logo depois do `npm run test`) e no workflow
   [`testes.yml`](../.github/workflows/testes.yml) de cada PR.
 - Prova de mordida (28/12/2026): 8 defeitos injetados, um por vez, todos **reprovaram** a suíte:
@@ -136,6 +155,7 @@ real aprovado**:
 
 ## O que falta para o primeiro envio real
 
-Ver [`BACKLOG.md`](../BACKLOG.md) §P0.3. Em resumo: a **lista de telefones** dos irmãos que querem
-receber, a **aprovação** do primeiro envio de teste (de preferência para o próprio dono) e a
-confirmação dos **horários**.
+Ver [`BACKLOG.md`](../BACKLOG.md) §P0.3. O dry-run completo passou com `STOP` ligado e zero envios.
+Permanecem pendentes a aprovação do primeiro envio real pelo dono e a confirmação da programação. O
+cron segue ausente. Nomes, telefones e cruzamento individual permanecem somente na VPS. O apoio privado
+contém o guia e provas agregadas, sem dados individuais.

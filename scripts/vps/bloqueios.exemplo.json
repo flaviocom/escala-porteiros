@@ -1,0 +1,6 @@
+{
+  "_leia": "MODELO. O arquivo real se chama bloqueios.json e vive só na VPS ao lado do avisos_whatsapp.py. Mantenha nele ids e números que devem continuar excluídos, mesmo ao importar uma lista nova.",
+  "versao": 1,
+  "ids": ["id_exemplo_bloqueado"],
+  "telefones": []
+}

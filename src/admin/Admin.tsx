@@ -21,6 +21,7 @@ import type { ArquivoBlocos, ArquivoPessoas, Bloco, Configuracao, Pessoa, TipoTu
 import { ROTULO_TURNO } from '../dominio/tipos'
 import { idDoNome } from '../utils/nomes'
 import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
+import { parseContatosPrivados, serializarContatosPrivados, type ContatoPrivado } from './contatos-privados'
 import { construirGrade, diaTemCulto } from '../dominio/malha'
 import { gerarVariasVersoes } from '../dominio/gerador'
 import { distribuir } from '../dominio/estatisticas'
@@ -493,6 +494,8 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
   const [pessoas, setPessoas] = useState<Pessoa[]>(
     () => (rascunhoInicial?.pessoas ?? dados.pessoas).map((p) => ({ ...p, restricoes: { ...p.restricoes } })),
   )
+  // Dado privado de contato permanece só na memória desta página, fora dos rascunhos e da publicação.
+  const [contatosPrivados, setContatosPrivados] = useState<ContatoPrivado[]>([])
   /**
    * 🔴 A CONFIGURAÇÃO VIROU EDITÁVEL em 05/08/2026, e a razão é de escopo, não de conforto.
    *
@@ -759,7 +762,7 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
       </header>
 
       <main className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
-        {aba === 'elenco' && <AbaElenco pessoas={pessoas} aoMudar={setPessoas} />}
+        {aba === 'elenco' && <AbaElenco pessoas={pessoas} aoMudar={setPessoas} contatosPrivados={contatosPrivados} aoMudarContatosPrivados={setContatosPrivados} />}
         {aba === 'gerar' && (
           <AbaGerar
             dados={dados}
@@ -824,7 +827,12 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
 // ELENCO
 // ===========================================================================
 
-const AbaElenco: React.FC<{ pessoas: Pessoa[]; aoMudar: (p: Pessoa[]) => void }> = ({ pessoas, aoMudar }) => {
+const AbaElenco: React.FC<{
+  pessoas: Pessoa[]
+  aoMudar: (p: Pessoa[]) => void
+  contatosPrivados: ContatoPrivado[]
+  aoMudarContatosPrivados: (c: ContatoPrivado[]) => void
+}> = ({ pessoas, aoMudar, contatosPrivados, aoMudarContatosPrivados }) => {
   const [novoNome, setNovoNome] = useState('')
 
   const alterar = (id: string, muda: (p: Pessoa) => Pessoa) =>
@@ -881,6 +889,7 @@ const AbaElenco: React.FC<{ pessoas: Pessoa[]; aoMudar: (p: Pessoa[]) => void }>
       <p className="text-xs text-gray-500 px-1">
         {pessoas.filter((p) => p.ativo).length} na escala · {pessoas.filter((p) => !p.ativo).length} fora
       </p>
+      <EditorContatosPrivados pessoas={pessoas} contatos={contatosPrivados} aoMudar={aoMudarContatosPrivados} />
     </>
   )
 }
@@ -998,12 +1007,111 @@ const CartaoPessoa: React.FC<{ pessoa: Pessoa; aoAlterar: (m: (p: Pessoa) => Pes
 const AvisoContatoPrivado: React.FC = () => (
   <p
     className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2"
-    title="Este site é público. O telefone de cada pessoa fica num cadastro privado do servidor de envio — veja docs/AVISOS_WHATSAPP.md"
+    title="Este site é público. O cadastro de telefone fica só na memória e é baixado em arquivo separado para transferência privada."
   >
-    📵 O telefone para o aviso no WhatsApp não é guardado aqui, porque este site é público. Ele fica
-    num cadastro privado, no servidor de envio.
+    📵 Nome completo, número e nome de saudação são editados no Cadastro privado abaixo. Eles não entram
+    no rascunho nem nos arquivos publicados.
   </p>
 )
+
+const EditorContatosPrivados: React.FC<{
+  pessoas: Pessoa[]
+  contatos: ContatoPrivado[]
+  aoMudar: (contatos: ContatoPrivado[]) => void
+}> = ({ pessoas, contatos, aoMudar }) => {
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  const porId = new Map(contatos.map((contato) => [contato.id, contato]))
+  const idsConhecidos = new Set(pessoas.map((pessoa) => pessoa.id))
+  const semCorrespondencia = contatos.filter((contato) => !idsConhecidos.has(contato.id)).length
+
+  const importar = async (arquivo?: File) => {
+    if (!arquivo) return
+    if (contatos.length && !window.confirm('Importar este arquivo vai substituir os contatos e as alterações que estão na memória desta página. Quer continuar?')) return
+    try {
+      aoMudar(parseContatosPrivados(await arquivo.text()))
+      setAviso({ ok: true, texto: 'Cadastro importado para a memória desta página. Confira os campos e baixe o arquivo quando terminar.' })
+    } catch (erro) {
+      setAviso({ ok: false, texto: erro instanceof Error ? erro.message : 'Não consegui ler este cadastro.' })
+    }
+  }
+
+  const alterar = (pessoaId: string, campos: Partial<Omit<ContatoPrivado, 'id'>>) => {
+    const atual = porId.get(pessoaId) ?? { id: pessoaId, telefone: '', nomeCompleto: '', comoChamar: '', ativo: true }
+    aoMudar([...contatos.filter((contato) => contato.id !== pessoaId), { ...atual, ...campos }])
+    setAviso(null)
+  }
+
+  const baixar = () => {
+    try {
+      const conteudo = serializarContatosPrivados(contatos)
+      const url = URL.createObjectURL(new Blob([conteudo], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'contatos.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 3000)
+      setAviso({ ok: true, texto: 'Arquivo baixado. Guarde-o apenas em local privado e transfira-o para o cadastro privado da VPS.' })
+    } catch (erro) {
+      setAviso({ ok: false, texto: erro instanceof Error ? erro.message : 'Não consegui montar o arquivo privado.' })
+    }
+  }
+
+  return (
+    <Cartao titulo="Cadastro privado para avisos no WhatsApp" subtitulo="Os dados ficam apenas na memória desta página até você baixar o arquivo privado.">
+      <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+        Este site é público. Os dados de contato ficam apenas na memória desta sessão do navegador. Eles não entram no rascunho nem nos arquivos públicos. Ao importar, o arquivo substitui as alterações atuais desta página. Guarde o arquivo baixado apenas no local privado da operação.
+      </p>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-gray-50" title="Carrega o cadastro privado existente para edição">
+          Importar cadastro privado
+          <input
+            aria-label="Importar cadastro privado"
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(e) => { void importar(e.currentTarget.files?.[0]); e.currentTarget.value = '' }}
+          />
+        </label>
+        <button title="Baixa os contatos editados em um arquivo privado separado" onClick={baixar} disabled={!contatos.length} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300">
+          Baixar contatos.json privado
+        </button>
+        <span className="text-xs text-gray-500">{contatos.length} contato(s) carregado(s)</span>
+      </div>
+      {semCorrespondencia > 0 && <p className="mb-3 text-xs text-amber-800">{semCorrespondencia} contato(s) sem pessoa correspondente no elenco atual serão mantidos no arquivo.</p>}
+      <div className="space-y-3">
+        {pessoas.map((pessoa) => {
+          const contato = porId.get(pessoa.id) ?? { id: pessoa.id, telefone: '', nomeCompleto: '', comoChamar: '', ativo: true }
+          return (
+            <section key={pessoa.id} className="rounded-xl border border-gray-200 p-3">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-gray-900">{pessoa.nome}{!pessoa.ativo && <span className="ml-2 text-xs font-normal text-gray-500">fora da escala</span>}</h3>
+                <label className="flex items-center gap-2 text-xs text-gray-600" title="Desative para não incluir este contato nos avisos">
+                  <input type="checkbox" checked={contato.ativo} onChange={(e) => alterar(pessoa.id, { ativo: e.target.checked })} />
+                  Recebe avisos
+                </label>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <label className="text-xs font-medium text-gray-600">Nome completo
+                  <input aria-label={`Nome completo de ${pessoa.nome}`} value={contato.nomeCompleto} onChange={(e) => alterar(pessoa.id, { nomeCompleto: e.target.value })} autoComplete="off" className="mt-1 block w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm text-gray-900" />
+                  {!contato.nomeCompleto && <span className="mt-1 block text-[11px] text-amber-700">Pendente de confirmação</span>}
+                </label>
+                <label className="text-xs font-medium text-gray-600">Número (WhatsApp)
+                  <input aria-label={`Número de ${pessoa.nome}`} type="tel" value={contato.telefone} onChange={(e) => alterar(pessoa.id, { telefone: e.target.value })} autoComplete="off" inputMode="tel" className="mt-1 block w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm text-gray-900" />
+                  {!contato.telefone && <span className="mt-1 block text-[11px] text-amber-700">Pendente de preenchimento</span>}
+                </label>
+                <label className="text-xs font-medium text-gray-600">Como gostaria de ser chamado
+                  <input aria-label={`Como chamar ${pessoa.nome}`} value={contato.comoChamar} onChange={(e) => alterar(pessoa.id, { comoChamar: e.target.value })} autoComplete="off" className="mt-1 block w-full rounded-lg border border-gray-300 px-2.5 py-2 text-sm text-gray-900" />
+                  {!contato.comoChamar && <span className="mt-1 block text-[11px] text-amber-700">Pendente de confirmação</span>}
+                </label>
+              </div>
+            </section>
+          )
+        })}
+      </div>
+      {aviso && <p role="status" className={clsx('mt-3 rounded-lg px-3 py-2 text-sm', aviso.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800')}>{aviso.texto}</p>}
+    </Cartao>
+  )
+}
 
 const LinhaDias: React.FC<{ titulo: string; selecionados: number[]; aoAlternar: (d: number) => void; tom?: 'vermelho' }> = ({ titulo, selecionados, aoAlternar, tom }) => (
   <div>
@@ -2724,6 +2832,17 @@ const AbaPublicar: React.FC<{
     }
   }
 
+  const baixarManual = () => {
+    try {
+      baixarPacoteManual([
+        { nome: 'pessoas.json', dados: { versao: 1, pessoas: pessoasParaPublicar(pessoas) } },
+        ...(blocoNovo ? [{ nome: 'blocos.json', dados: { versao: 1, blocos: blocosParaPublicar } }] : []),
+      ])
+    } catch (erro) {
+      setResultado({ ok: false, texto: erro instanceof Error ? erro.message : 'Não consegui preparar os arquivos públicos. Confira o elenco.' })
+    }
+  }
+
   /*
     🔴 O GUARDA DO PASSADO, NA TELA — achado da auditoria externa de 05/08/2026.
 
@@ -2839,12 +2958,7 @@ const AbaPublicar: React.FC<{
             {ocupado ? 'Publicando…' : 'Publicar'}
           </button>
           <button title="Baixa os arquivos e o guia com os dois endereços — dá para publicar sem token nenhum"
-            onClick={() =>
-              baixarPacoteManual([
-                { nome: 'pessoas.json', dados: { versao: 1, pessoas: pessoasParaPublicar(pessoas) } },
-                ...(blocoNovo ? [{ nome: 'blocos.json', dados: { versao: 1, blocos: blocosParaPublicar } }] : []),
-              ])
-            }
+            onClick={baixarManual}
             className="px-4 py-2.5 border border-gray-300 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
           >
             <Download className="w-4 h-4" /> Baixar para publicar à mão

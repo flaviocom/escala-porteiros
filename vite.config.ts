@@ -1,6 +1,9 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { exigirArvoresPublicasSemDadosPrivados } from './vite-privacidade-publica'
 
 /**
  * 🔵 SEGUNDA TRILHA — build GENÉRICO, mesma fonte, mesmo repositório (S-059/S-060, 18/08/2026).
@@ -20,10 +23,18 @@ import react from '@vitejs/plugin-react'
 // localhost e quebra no ar.
 export default defineConfig(({ mode }) => {
   const GENERICO = mode === 'generico'
+  const raiz = fileURLToPath(new URL('.', import.meta.url))
   return {
   base: GENERICO ? '/escala-porteiros/generico/' : '/escala-porteiros/',
   publicDir: GENERICO ? 'public-generico' : 'public',
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'trava-dados-privados-na-publicacao',
+    buildStart() {
+      exigirArvoresPublicasSemDadosPrivados([
+        resolve(raiz, 'public'), resolve(raiz, 'public-generico'), resolve(raiz, 'docs'),
+      ])
+    },
+  }],
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -63,7 +74,7 @@ export default defineConfig(({ mode }) => {
       Medido: o MESMO conteúdo com `expect(1).toBe(2)` sai `EXIT=0` como `.test.tsx` e `EXIT=1` como
       `.test.ts`. Um teste que não roda é pior que teste ausente — ele conta como cobertura.
     */
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'vite-privacidade-publica.test.ts'],
   },
   }
 })

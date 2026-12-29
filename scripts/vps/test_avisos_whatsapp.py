@@ -48,7 +48,7 @@ def blocos(*turnos):
 
 
 CONFIG = {"identidade": {"titulo": "Escala Teste"}}
-CONTATOS = {"ana": {"id": "ana", "telefone": TEL_A, "nomeCompleto": "Ana Maria"},
+CONTATOS = {"ana": {"id": "ana", "telefone": TEL_A, "nomeCompleto": "Ana Maria", "comoChamar": "Ana"},
             "bruno": {"id": "bruno", "telefone": TEL_B, "nomeCompleto": ""},
             "dario": {"id": "dario", "telefone": "5511900000004", "nomeCompleto": ""}}
 
@@ -116,8 +116,15 @@ class TestDatasETelefone(unittest.TestCase):
 
     def test_mascarar_nunca_mostra_o_numero_inteiro(self):
         m = aw.mascarar_telefone(TEL_A)
-        self.assertEqual(m, "+55 11 *****-0001")
+        self.assertEqual(m, "****-0001")
         self.assertNotIn("90000", m)
+        self.assertEqual(aw.mascarar_telefone(m), m)
+
+    def test_bloqueio_de_celular_cobre_formas_de_oito_e_nove_digitos(self):
+        celular_atual = TEL_A[:4] + "9" + "87654321"
+        celular_antigo = celular_atual[:4] + celular_atual[5:]
+        self.assertEqual(aw.equivalentes_telefone(celular_atual), {celular_atual, celular_antigo})
+        self.assertEqual(aw.equivalentes_telefone(celular_antigo), {celular_antigo, celular_atual})
 
     def test_hoje_em_sao_paulo_vira_o_dia_as_3h_utc(self):
         from datetime import datetime, timezone
@@ -176,20 +183,33 @@ class TestSelecao(unittest.TestCase):
 
 
 class TestMensagens(unittest.TestCase):
-    def test_diaria_identifica_remetente_e_sauda_pelo_nome_completo(self):
+    def test_diaria_prefere_como_chamar_a_nome_completo(self):
         p, c = pessoas()["pessoas"][0], CONTATOS["ana"]
         msg = aw.montar_mensagem_diaria(p, c, "2026-12-30", [turno("2026-12-30", "NOITE", "ana")], "Escala Teste", SITE)
         linhas = msg.split("\n")
         self.assertEqual(linhas[0], "🔔 *Escala Teste* — lembrete de escala")
-        self.assertIn("A paz de Deus, Ana Maria!", msg)
-        self.assertIn("*Data:* amanhã, quarta-feira, 30/12/2026", msg)
+        self.assertIn("🕊️ A paz de Deus, irmão Ana!", msg)
+        self.assertIn("*Amanhã:* quarta-feira, 30/12/2026", msg)
+        self.assertIn("Peço que confira seus dias também pelo site da escala.", msg)
         self.assertIn("*Turno:* noite", msg)
         self.assertEqual(linhas[-1], SITE)
 
     def test_sem_nome_completo_usa_o_nome_curto(self):
         p = pessoas()["pessoas"][1]
         msg = aw.montar_mensagem_diaria(p, CONTATOS["bruno"], "2026-12-30", [turno("2026-12-30", "NOITE", "bruno")], "T", SITE)
-        self.assertIn("A paz de Deus, Bruno!", msg)
+        self.assertIn("🕊️ A paz de Deus, irmão Bruno!", msg)
+
+    def test_mensagem_diaria_exata_com_nome_informado_para_chamada(self):
+        p, c = pessoas()["pessoas"][0], {**CONTATOS["ana"], "comoChamar": "Nina"}
+        msg = aw.montar_mensagem_diaria(p, c, "2026-12-30", [turno("2026-12-30", "NOITE", "ana")], "Escala Teste", SITE)
+        self.assertEqual(msg, "\n".join([
+            "🔔 *Escala Teste* — lembrete de escala", "",
+            "🕊️ A paz de Deus, irmão Nina!",
+            "Espero que esteja bem, pela misericórdia do Criador.", "",
+            "📋 *Amanhã:* quarta-feira, 30/12/2026", "*Turno:* noite",
+            "Peço que confira seus dias também pelo site da escala.", "",
+            "🙏 Que Deus abençoe o seu serviço!", "", SITE,
+        ]))
 
     def test_rotulo_especial_vence_o_tipo(self):
         p = pessoas()["pessoas"][0]
@@ -200,6 +220,9 @@ class TestMensagens(unittest.TestCase):
         p = pessoas()["pessoas"][0]
         msg = aw.montar_mensagem_semanal(p, CONTATOS["ana"], "2026-12-28", "2027-01-03",
                                          [turno("2026-12-30", "NOITE", "ana")], "T", SITE)
+        self.assertIn("🕊️ A paz de Deus, irmão Ana!", msg)
+        self.assertIn("Peço que confira seus dias também pelo site da escala.", msg)
+        self.assertEqual(msg.splitlines()[-1], SITE)
         self.assertIn("• qua, 30/12/2026 — noite", msg)
         self.assertNotIn("\n- ", msg)
 
@@ -221,13 +244,55 @@ class TestContatos(unittest.TestCase):
                 ]}, f)
             mapa, problemas = aw.carregar_contatos(arq)
         self.assertEqual(list(mapa), ["ana"])
-        self.assertEqual(mapa["ana"], {"id": "ana", "telefone": TEL_A, "nomeCompleto": "Ana Maria"})
+        self.assertEqual(mapa["ana"], {"id": "ana", "telefone": TEL_A,
+                                        "nomeCompleto": "Ana Maria", "comoChamar": ""})
         self.assertEqual(len(problemas), 3)
+
+    def test_exclusoes_privadas_bloqueiam_por_id_e_por_telefone(self):
+        with tempfile.TemporaryDirectory() as d:
+            contatos = os.path.join(d, "contatos.json")
+            bloqueios = os.path.join(d, "bloqueios.json")
+            tel_caio = TEL_A[:-1] + "3"
+            telefone_bloqueado = TEL_A[:-1] + "2"
+            with open(contatos, "w", encoding="utf-8") as f:
+                json.dump({"versao": 1, "contatos": [
+                    {"id": "ana", "telefone": TEL_A, "nomeCompleto": "Ana Maria", "comoChamar": "Ana"},
+                    {"id": "bruno", "telefone": TEL_B, "nomeCompleto": "Bruno Silva", "comoChamar": "Bruno"},
+                    {"id": "caio", "telefone": tel_caio, "nomeCompleto": "Caio Lima", "comoChamar": "Caio"},
+                ]}, f)
+            with open(bloqueios, "w", encoding="utf-8") as f:
+                json.dump({"versao": 1, "ids": ["ana"], "telefones": [telefone_bloqueado]}, f)
+            mapa, problemas = aw.carregar_contatos(contatos, aw.carregar_bloqueios(bloqueios))
+        self.assertEqual(list(mapa), ["caio"])
+        self.assertEqual(mapa["caio"]["nomeCompleto"], "Caio Lima")
+        self.assertEqual(mapa["caio"]["comoChamar"], "Caio")
+        self.assertEqual(problemas, ["2 contato(s) omitido(s) pelo arquivo privado de bloqueios"])
+
+    def test_bloqueios_ausentes_ou_invalidos_recusam_previa(self):
+        with self.assertRaises(aw.Recusado):
+            aw.carregar_bloqueios("/nao/existe-bloqueios.json")
+        with tempfile.TemporaryDirectory() as d:
+            arquivo = os.path.join(d, "bloqueios.json")
+            with open(arquivo, "w", encoding="utf-8") as f:
+                json.dump({"versao": 1, "ids": "ana", "telefones": []}, f)
+            with self.assertRaises(aw.Recusado):
+                aw.carregar_bloqueios(arquivo)
 
     def test_sem_arquivo_ninguem_recebe_e_avisa(self):
         mapa, problemas = aw.carregar_contatos("/nao/existe.json")
         self.assertEqual(mapa, {})
         self.assertIn("não encontrado", problemas[0])
+
+    def test_previa_mostra_so_os_ultimos_quatro_digitos(self):
+        relatorio = {"modo": "diario", "referencia": "2026-12-30", "enviar": False,
+                     "problemas": [], "itens": [{"nome": "Ana", "telefone": TEL_A,
+                     "chave": "diario:2026-12-30:ana", "resultado": "prévia", "mensagem": "texto"}],
+                     "resumo": {"prévia": 1}}
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            aw.imprimir(relatorio)
+        self.assertNotIn(TEL_A, saida.getvalue())
+        self.assertIn("0001", saida.getvalue())
 
     def test_telefone_no_dado_publico_e_contado_e_ignorado(self):
         pub = pessoas({"id": "eva", "nome": "Eva", "ativo": True, "restricoes": {}, "telefone": TEL_A})
@@ -373,7 +438,7 @@ class TestProcessar(unittest.TestCase):
         with open(self.reg, encoding="utf-8") as f:
             conteudo = f.read()
         self.assertNotIn(TEL_A, conteudo)
-        self.assertIn("*****-0001", conteudo)
+        self.assertIn("****-0001", conteudo)
 
     def test_reserva_sem_desfecho_vira_incerto_e_nao_reenvia(self):
         aw.Registro(self.reg).anotar(self.avisos[0]["chave"], "reservado")
@@ -426,7 +491,11 @@ class TestPrincipal(unittest.TestCase):
                 json.dump(dado, f)
         self.contatos = os.path.join(d, "contatos.json")
         with open(self.contatos, "w", encoding="utf-8") as f:
-            json.dump({"versao": 1, "contatos": [{"id": "ana", "telefone": TEL_A}]}, f)
+            json.dump({"versao": 1, "contatos": [{"id": "ana", "telefone": TEL_A,
+                                                    "nomeCompleto": "Ana Maria", "comoChamar": "Ana"}]}, f)
+        self.bloqueios = os.path.join(d, "bloqueios.json")
+        with open(self.bloqueios, "w", encoding="utf-8") as f:
+            json.dump({"versao": 1, "ids": [], "telefones": []}, f)
         self.reg = os.path.join(d, "registro.jsonl")
         self.amb = {"EVOLUTION_API_URL": "http://evo", "EVOLUTION_API_KEY": "k",
                     "EVOLUTION_INSTANCE": "inst", "EVOLUTION_NUMERO_SUFIXO": "4950"}
@@ -437,7 +506,8 @@ class TestPrincipal(unittest.TestCase):
     def cli(self, *args, ambiente=None, falsa=None):
         falsa = falsa or EvolutionFalsa()
         out, err = io.StringIO(), io.StringIO()
-        argv = ["--dados-locais", self.dados, "--contatos", self.contatos, "--registro", self.reg,
+        argv = ["--dados-locais", self.dados, "--contatos", self.contatos,
+                "--bloqueios", self.bloqueios, "--registro", self.reg,
                 "--env-arquivo", os.path.join(self.dir.name, "nao-existe.env"), *args]
         with redirect_stdout(out), redirect_stderr(err):
             rc = aw.principal(argv, ambiente=self.amb if ambiente is None else ambiente,
@@ -448,7 +518,8 @@ class TestPrincipal(unittest.TestCase):
         rc, out, _, falsa = self.cli("--modo", "diario", "--data", "2026-12-30")
         self.assertEqual(rc, aw.SAIDA_OK)
         self.assertIn("DRY-RUN", out)
-        self.assertIn("+55 11 *****-0001", out)
+        self.assertIn("Ana Maria · chamado de Ana", out)
+        self.assertIn("****-0001", out)
         self.assertNotIn(TEL_A, out)
         self.assertEqual(falsa.posts, [])
         self.assertEqual(falsa.gets, [])
@@ -457,7 +528,13 @@ class TestPrincipal(unittest.TestCase):
     def test_dry_run_funciona_sem_nenhuma_configuracao(self):
         rc, out, _, _ = self.cli("--modo", "diario", "--data", "2026-12-30", ambiente={})
         self.assertEqual(rc, aw.SAIDA_OK)
-        self.assertIn("A paz de Deus, Ana!", out)
+        self.assertIn("🕊️ A paz de Deus, irmão Ana!", out)
+
+    def test_json_previa_tambem_mascara_o_telefone(self):
+        rc, out, _, _ = self.cli("--modo", "diario", "--data", "2026-12-30", "--json")
+        self.assertEqual(rc, aw.SAIDA_OK)
+        self.assertNotIn(TEL_A, out)
+        self.assertIn("****-0001", out)
 
     def test_enviar_sem_configuracao_e_recusado_antes_da_rede(self):
         rc, _, err, falsa = self.cli("--modo", "diario", "--data", "2026-12-30", "--enviar", ambiente={})
@@ -528,11 +605,20 @@ class TestPrincipal(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             rc = aw.principal(["--modo", "diario", "--data", "2026-12-30", "--contatos", self.contatos,
+                               "--bloqueios", self.bloqueios,
                                "--registro", self.reg, "--env-arquivo", "/nao/existe"],
                               ambiente={"ESCALA_SITE_URL": SITE}, abrir=falsa)
         self.assertEqual(rc, aw.SAIDA_OK)
         self.assertEqual(sum(1 for g in falsa.gets if g.startswith(SITE + "dados/")), 3)
-        self.assertIn("A paz de Deus, Ana!", out.getvalue())
+        self.assertIn("🕊️ A paz de Deus, irmão Ana!", out.getvalue())
+
+    def test_bloqueios_ausentes_recusam_previa_antes_de_ler_dados(self):
+        falsa = EvolutionFalsa()
+        rc, out, err, falsa = self.cli("--modo", "diario", "--data", "2026-12-30",
+                                      "--bloqueios", os.path.join(self.dir.name, "ausente.json"), falsa=falsa)
+        self.assertEqual(rc, aw.SAIDA_RECUSADO)
+        self.assertIn("bloqueios", err)
+        self.assertEqual(falsa.gets, [])
 
 
 if __name__ == "__main__":

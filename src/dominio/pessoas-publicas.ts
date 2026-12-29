@@ -1,4 +1,25 @@
 import type { Pessoa } from './tipos'
+import { ehChavePrivada } from './chaves-privadas'
+
+/** Reconhece um número de contato mesmo quando aparece dentro de um texto livre. */
+function contemTelefone(valor: string): boolean {
+  const semDatas = valor.replace(/\b(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b/g, '')
+  return /\+?\d(?:[\s().-]*\d){7,14}/.test(semDatas)
+}
+
+/** Remove recursivamente chaves privadas e valores que tenham formato de telefone. */
+function limparDadoPublico(valor: unknown): unknown {
+  if (typeof valor === 'string') return contemTelefone(valor) ? undefined : valor
+  if (typeof valor === 'number') return Number.isFinite(valor) && Math.abs(valor) < 10_000_000 ? valor : undefined
+  if (Array.isArray(valor)) return valor.map(limparDadoPublico).filter((item) => item !== undefined)
+  if (!valor || typeof valor !== 'object') return valor
+  return Object.fromEntries(
+    Object.entries(valor)
+      .filter(([chave]) => !ehChavePrivada(chave))
+      .map(([chave, item]) => [chave, limparDadoPublico(item)])
+      .filter(([, item]) => item !== undefined),
+  )
+}
 
 /**
  * O que de uma pessoa pode ir para o `pessoas.json` PUBLICADO — e nada além disso.
@@ -13,5 +34,18 @@ import type { Pessoa } from './tipos'
  * vaza por esquecimento — ele simplesmente não é publicado até alguém decidir que pode.
  */
 export function pessoasParaPublicar(pessoas: readonly Pessoa[] | null | undefined): Pessoa[] {
-  return (pessoas || []).map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo, restricoes: p.restricoes }))
+  return (pessoas || []).map((p) => {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.nome !== 'string') {
+      throw new Error('Cada pessoa precisa de identificador e nome válidos. Corrija o elenco antes de baixar ou publicar.')
+    }
+    if (contemTelefone(p.id) || contemTelefone(p.nome)) {
+      throw new Error('O nome ou identificador de uma pessoa parece conter um número de telefone. Corrija o elenco antes de baixar ou publicar.')
+    }
+    return {
+      id: p.id,
+      nome: p.nome,
+      ativo: p.ativo,
+      restricoes: limparDadoPublico(p.restricoes) ?? {},
+    }
+  })
 }

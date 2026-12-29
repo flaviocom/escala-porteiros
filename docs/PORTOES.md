@@ -227,7 +227,7 @@ pulada na contagem, com o motivo escrito no código.
 anúncio apagada — e aprova a árvore limpa.
 
 ### 14. `generico` — nenhum nome de cliente cravado (§0)
-**População:** 32 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **27 testes pulados**, contados
+**População:** 38 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **28 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
 sem barra invertida) · `Escala (de) Porteiros` · o prompt do motor cravado · `porteiro(s)` como
@@ -428,7 +428,7 @@ real), e camada de tela.
 auditou escreveu o código.
 
 ### 29. `regras-mestras` — tooltip em todo botão
-**População:** 66 botões medidos.
+**População:** 67 botões medidos.
 **Também mede:** clicáveis fora de `<button>` (div/span com `onClick` e sem papel declarado) — hoje 0
 — e aspas duplas dentro do atributo, que quebram o HTML em silêncio.
 
