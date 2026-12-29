@@ -41,6 +41,8 @@ export interface Shift {
   date: Date
   type: ShiftType
   assignedBrothers: string[] // IDs
+  /** Capacidade publicada deste turno, independente da configuração atual. */
+  capacity?: number
   /**
    * 🔴 A ETIQUETA DO TURNO — atravessou a ponte em 05/08/2026, quinta auditoria externa.
    *

@@ -5,22 +5,27 @@
     "regras": [
       {
         "diaSemana": 0,
-        "turnos": [
-          "MANHA",
-          "NOITE"
-        ]
+        "turnos": ["MANHA"],
+        "capacidade": 3
+      },
+      {
+        "diaSemana": 0,
+        "turnos": ["NOITE"],
+        "capacidade": 3
       },
       {
         "diaSemana": 3,
         "turnos": [
           "NOITE"
-        ]
+        ],
+        "capacidade": 2
       },
       {
         "diaSemana": 6,
         "turnos": [
           "NOITE"
-        ]
+        ],
+        "capacidade": 2
       },
       {
         "diaSemana": 6,
@@ -28,7 +33,8 @@
           "TARDE"
         ],
         "somenteOcorrencia": 1,
-        "rotulo": "ENSAIO"
+        "rotulo": "ENSAIO",
+        "capacidade": 2
       }
     ]
   },

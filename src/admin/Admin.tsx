@@ -37,6 +37,7 @@ import { diaDaSemana, diferencaEmDias, ehDataValida, formatarBR, sugerirFim, hoj
 import { rotulosDosMeses } from '../dominio/rotulos-meses'
 import { AbaAjustar } from './AbaAjustar'
 import { lerRascunho, gravarRascunho, limparRascunho, rascunhoDescartado, type Rascunho } from './rascunho'
+import { aplicarCapacidadesPorTurno, capacidadesDaMalha, mesclarCapacidadesDaMalha } from './capacidades-malha'
 import { arbitrar, auditar, medir, pedirProposta, type Placar, type ProgressoMotor } from './motor'
 import { Sparkles } from 'lucide-react'
 
@@ -511,11 +512,14 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
    * mão, no repositório. Para uma congregação com um administrador técnico ao lado, passava; para
    * um produto vendido, é um recurso que não existe.
    */
-  // A malha (dias e turnos de culto) não tem campo na tela, então vem SEMPRE do publicado: um
-  // rascunho não pode trocá-la sem que ninguém veja — foi o que travou a geração em 03/11/2026.
-  const [config, setConfig] = useState<Configuracao>(() =>
-    rascunhoInicial ? { ...rascunhoInicial.config, malhaPadrao: dados.config.malhaPadrao } : { ...dados.config },
-  )
+  // A malha segue vindo do publicado. Só as capacidades editáveis do rascunho são combinadas com
+  // ela, para um rascunho antigo não reintroduzir dias ou turnos que já saíram da escala.
+  const [config, setConfig] = useState<Configuracao>(() => {
+    const inicial = rascunhoInicial
+      ? { ...rascunhoInicial.config, malhaPadrao: mesclarCapacidadesDaMalha(dados.config, rascunhoInicial.config).malhaPadrao }
+      : { ...dados.config }
+    return aplicarCapacidadesPorTurno(inicial, capacidadesDaMalha(inicial))
+  })
   const [blocoNovo, setBlocoNovo] = useState<Bloco | null>(null)
   /** O bloco como o gerador o entregou — a referência para o "desfazer tudo" do ajuste manual. */
   const [blocoOriginal, setBlocoOriginal] = useState<Bloco | null>(null)
@@ -814,7 +818,23 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
             aoMudarAte={setAte}
             aoMudarPessoas={setPessoas}
             config={config}
-            aoMudarConfig={setConfig}
+            aoMudarConfig={(nova) => {
+              const entradas = (valor: Configuracao) => JSON.stringify({
+                capacidadePadrao: valor.capacidadePadrao,
+                malhaPadrao: valor.malhaPadrao,
+                pisoMinimo: valor.pisoMinimo,
+                santaCeia: valor.santaCeia,
+              })
+              const alterouEntradaDaGeracao = entradas(config) !== entradas(nova)
+              setConfig(aplicarCapacidadesPorTurno(nova, capacidadesDaMalha(nova)))
+              if (alterouEntradaDaGeracao) {
+                setBlocoNovo(null)
+                setBlocoOriginal(null)
+                setRelatoGeracao('')
+                setVersoesComparadas(0)
+                setJaRecusouAlguma(false)
+              }
+            }}
             jaRecusouAlguma={jaRecusouAlguma}
             aoGerar={(b, r, versoes, veioDeRecusa) => { setBlocoNovo(b); setBlocoOriginal(b); setRelatoGeracao(r); setVersoesComparadas(versoes ?? 0); setJaRecusouAlguma(veioDeRecusa === true) }}
           />
@@ -1450,7 +1470,10 @@ const AbaGerar: React.FC<{
   const descartadoComMudanca = useMemo(() => {
     const r = rascunhoDescartado()
     if (!r) return null
-    const semMalha = (c: Configuracao | undefined) => (c ? { ...c, malhaPadrao: undefined } : null)
+    const semMalha = (c: Configuracao | undefined) => (c ? {
+      ...c,
+      malhaPadrao: capacidadesDaMalha(c).map(({ chave, capacidade }) => ({ chave, capacidade })),
+    } : null)
     const mudou =
       JSON.stringify(r.pessoas ?? dados.pessoas) !== JSON.stringify(dados.pessoas) ||
       JSON.stringify(semMalha(r.config ?? dados.config)) !== JSON.stringify(semMalha(dados.config))
@@ -1738,7 +1761,7 @@ const AbaGerar: React.FC<{
    * mesmo defeito, um passo adiante.
    *
    * Hoje há **uma** data cadastrada, 16/08/2026, e ela já passou. Gerar 2027 inteiro produziria um
-   * ano **sem nenhuma Santa Ceia**: cada uma delas entraria como culto normal, com três pessoas
+   * ano **sem nenhuma Santa Ceia**: cada uma delas entraria como culto normal, com pessoas
    * escaladas num dia em que vêm irmãos de outra congregação. Ninguém no sistema saberia.
    */
   const [novaCeia, setNovaCeia] = useState('')
@@ -1845,20 +1868,38 @@ const AbaGerar: React.FC<{
           *"é uma escala genérica, configurável, mas genérica, com intenção de comercialização"*.
           O número sempre existiu no dado; faltava a porta. Numa portaria de prédio pode ser 1.
         */}
-        <label className="mt-4 flex flex-wrap items-center gap-2 text-sm text-gray-700">
-          <span className="font-semibold">Pessoas por turno:</span>
-          <CampoInteiro
-            id="capacidade-padrao"
-            min={1}
-            max={20}
-            valor={config.capacidadePadrao}
-            title="Quantas pessoas cada turno precisa. Vale para a próxima geração"
-            aoMudar={(n) => aoMudarConfig({ ...config, capacidadePadrao: n })}
-          />
-          <span className="text-xs text-gray-500">
-            vale na próxima geração · hoje a escala no ar usa {dados.config.capacidadePadrao}
-          </span>
-        </label>
+        <fieldset className="mt-4 rounded-xl border border-gray-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-gray-700">Pessoas necessárias por dia e turno</legend>
+          <p className="mb-3 text-xs text-gray-500">Cada combinação pode ter um número diferente. Vale na próxima geração.</p>
+          <div className="grid max-w-2xl gap-2">
+            {capacidadesDaMalha(config).map((item, indice) => {
+              const ocorrencia = item.somenteOcorrencia ? ` · ${item.somenteOcorrencia}ª ocorrência do mês` : ''
+              const cadencia = item.cadaNDias ? ` · a cada ${item.cadaNDias} dia(s)${item.ancora ? ` desde ${formatarBR(item.ancora)}` : ''}` : ''
+              const nomeTurno = item.rotulo ? `${item.rotulo} (${ROTULO_TURNO[item.turno]})` : ROTULO_TURNO[item.turno]
+              const descricao = `${NOMES_DIA[item.diaSemana]} · ${nomeTurno}${ocorrencia}${cadencia}`
+              return (
+                <label key={item.chave} className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                  <span>{descricao}</span>
+                  <CampoInteiro
+                    id={`capacidade-turno-${indice}`}
+                    min={1}
+                    max={Math.max(20, item.capacidade)}
+                    valor={item.capacidade}
+                    title={`Quantidade de pessoas para ${descricao}. Vale na próxima geração.`}
+                    aoMudar={(n) => aoMudarConfig(aplicarCapacidadesPorTurno(
+                      config,
+                      capacidadesDaMalha(config).map((atual) => ({
+                        chave: atual.chave,
+                        capacidade: atual.chave === item.chave ? n : atual.capacidade,
+                      })),
+                    ))}
+                  />
+                </label>
+              )
+            })}
+          </div>
+          <p className="mt-3 text-xs text-gray-500">A escala já publicada mantém o número de pessoas que estava definido ao gerar cada turno.</p>
+        </fieldset>
 
         {/*
           🔴 DISTÂNCIA MÍNIMA — pedido do Flavio em 03/11/2026: *"1 dia de distância é muito pouco
@@ -1897,8 +1938,7 @@ const AbaGerar: React.FC<{
           {ceiasNoPeriodo.length === 0 && (
             <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
               ⚠️ <strong>Nenhuma Santa Ceia cadastrada entre {formatarBR(de)} e {formatarBR(ate)}.</strong>{' '}
-              Se houver alguma nesse período e ela não estiver aqui, o dia entra como culto comum e o
-              sistema escala três pessoas nele.
+              Se a data não estiver aqui, o sistema vai tratá-la como dia de culto comum e usar a quantidade de pessoas definida para cada turno.
             </div>
           )}
 
@@ -2046,7 +2086,7 @@ const AbaGerar: React.FC<{
                 id="identidade-pessoa-plural"
                 name="identidade-pessoa-plural"
                 value={config.identidade.pessoa.plural}
-                title="Ex.: funcionários, plantonistas. Aparece no rodapé da imagem: “3 ___ por turno”"
+                title="Ex.: funcionários, plantonistas. Aparece no rodapé da imagem junto da quantidade configurada para cada turno."
                 onChange={(e) => aoMudarConfig({ ...config, identidade: { ...config.identidade, pessoa: { ...config.identidade.pessoa, plural: e.target.value } } })}
                 className="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-2 text-sm font-normal normal-case tracking-normal text-gray-900"
               />
@@ -2703,7 +2743,7 @@ const AbaPublicar: React.FC<{
 
     // 🔴 A CONFIGURAÇÃO TAMBÉM PUBLICA — desde 05/08/2026, quando ela virou editável na tela.
     //
-    // Sem isto, mudar "pessoas por turno" valeria só na geração desta sessão: o site continuaria
+    // Sem isto, mudar a quantidade por dia e turno valeria só nesta sessão: o site continuaria
     // servindo o número antigo, e a próxima pessoa a abrir a tela veria o valor velho de volta.
     // Recurso que só funciona até recarregar é pior que recurso ausente.
     //

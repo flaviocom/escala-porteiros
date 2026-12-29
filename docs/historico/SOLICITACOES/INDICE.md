@@ -23,6 +23,7 @@ com `FECHADA em HH:MM SP — continua em <próximo arquivo>` e abre o próximo (
 | 03/11/2026 | [`2026-11-03.md`](2026-11-03.md) | Distanciamento de 1 dia medido por fora (piso 4 em 10 períodos com os dados publicados — o 1 não reproduziu) e criado o campo "distância mínima" (`pisoMinimo`) na geração, com prova de mordida. |
 | 28/12/2026 | [`2026-12-28.md`](2026-12-28.md) | S-078 · equipes privadas e prévias por escala. S-075: avisos individuais instalados desligados; S-076: cadastro privado e saudação complementados; S-077: dry-run semanal 13/13, sem faltantes, ambiguidades ou envios; `STOP` ligado, sem cron. Dados individuais e cruzamento nominal somente na VPS; apoio privado com guia e provas agregadas. Aprovação do primeiro envio e programação pendentes. |
 | 29/12/2026 | [`2026-12-29.md`](2026-12-29.md) | S-079 · auditoria das 83 divergências, acesso ao cadastro e decisão das 09:08 SP para concluir primeiro o Padrão Ouro da escala dos porteiros e só depois levar recursos genéricos ao escala-geral. S-080 · R5: formato da igreja, editor de mensagens, acesso em um clique, envio pronto e desligado, teste no 2614. S-081 · acesso em um clique sem pedido de permissão (SOL-20261229-72). S-082 · envio geral ligado, aviso de alteração e publicação pelo atalho. |
+| 29/12/2026 | [2026-12-29.md](2026-12-29.md) | SOL-20261229-131 · Quantidade de pessoas por dia e turno e simulação de 2027. |
 
 ---
 

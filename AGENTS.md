@@ -95,8 +95,9 @@ não o escopo.
 | **Configurável não é opcional** | se um comportamento varia de cliente para cliente e não tem tela para mudá-lo, ele **não existe** como recurso — existe como dívida |
 
 ⚠️ **Onde ainda há dívida de escopo,** declarada em vez de escondida: os rótulos de turno
-(`MANHÃ/TARDE/NOITE`) e a malha de dias são dado, mas **a malha ainda não tem tela** — muda-se por
-`config.json`. Está no [`BACKLOG.md`](BACKLOG.md).
+(`MANHÃ/TARDE/NOITE`), os dias, turnos e recorrências da malha ainda não têm tela e são alterados
+por `config.json`. A quantidade de pessoas já é editável por combinação de dia e turno na área de
+gerar. Está no [`BACKLOG.md`](BACKLOG.md).
 
 ✅ **Paga em 05/08/2026, e a forma como estava escondida vale registrar:** o nome do cliente, o
 bairro, a instituição e o vocabulário ("Irmão") estavam **cravados em oito lugares** — cabeçalho

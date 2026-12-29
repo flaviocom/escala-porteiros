@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gravarRascunho, lerRascunho, rascunhoDescartado } from './rascunho'
 import type { Configuracao } from '../dominio/tipos'
 
-const CONFIG = { versao: 1, capacidadePadrao: 3, malhaPadrao: { regras: [] }, santaCeia: [] } as unknown as Configuracao
+const CONFIG = {
+  versao: 1, capacidadePadrao: 3, malhaPadrao: { regras: [] }, santaCeia: [],
+  identidade: { titulo: 'Escala', subtitulo: '', logo: 'logo.png', pessoa: { singular: 'Pessoa', plural: 'Pessoas' } },
+} as unknown as Configuracao
 const mapa = new Map<string, string>()
 
 beforeEach(() => {
@@ -52,6 +55,25 @@ describe('rascunho — só vale no mesmo dia', () => {
   it('rascunho antigo sem data (versão anterior) → descartado', () => {
     vi.setSystemTime(new Date('2026-11-03T20:00:00-03:00'))
     mapa.set('escala-porteiros:rascunho:v1', JSON.stringify({ de: 'x', ate: 'y', config: CONFIG, pessoas: [], salvoEm: '2026-08-29T03:11:33.779Z' }))
+    expect(lerRascunho()).toBeNull()
+  })
+
+  it('rascunho corrompido com malha inválida é ignorado sem derrubar a leitura', () => {
+    vi.setSystemTime(new Date('2026-11-03T20:00:00-03:00'))
+    mapa.set('escala-porteiros:rascunho:v1', JSON.stringify({
+      de: '2026-11-04', ate: '2027-12-31', config: { ...CONFIG, malhaPadrao: null }, pessoas: [], em: '2026-11-03T23:00:00.000Z',
+    }))
+    expect(() => lerRascunho()).not.toThrow()
+    expect(lerRascunho()).toBeNull()
+  })
+
+  it('rascunho corrompido sem identidade também é ignorado sem derrubar a tela', () => {
+    vi.setSystemTime(new Date('2026-11-03T20:00:00-03:00'))
+    const { identidade: _identidade, ...configSemIdentidade } = CONFIG
+    mapa.set('escala-porteiros:rascunho:v1', JSON.stringify({
+      de: '2026-11-04', ate: '2027-12-31', config: configSemIdentidade, pessoas: [], em: '2026-11-03T23:00:00.000Z',
+    }))
+    expect(() => lerRascunho()).not.toThrow()
     expect(lerRascunho()).toBeNull()
   })
 })

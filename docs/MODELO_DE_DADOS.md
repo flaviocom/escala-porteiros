@@ -3,7 +3,7 @@
 > **Cadeia:** [`AGENTS.md`](../AGENTS.md) → [`docs/RECONSTRUIR.md`](RECONSTRUIR.md) → **você está aqui**
 >
 > Vizinhos: [`CATALOGO_DE_REGRAS.md`](CATALOGO_DE_REGRAS.md) · [`ARQUITETURA.md`](ARQUITETURA.md) ·
-> [`OPERACAO.md`](OPERACAO.md)
+> [`OPERACAO.md`](OPERACAO.md) · [`VAGAS_POR_TURNO.md`](VAGAS_POR_TURNO.md)
 
 Este documento descreve os **três arquivos JSON** que são o sistema inteiro. Quem entender estes
 três arquivos consegue reconstruir o produto — o resto é tela em cima deles.
@@ -161,10 +161,11 @@ E um bloco só governa o que está **dentro do próprio intervalo** — turno co
   "capacidadePadrao": 3,
   "malhaPadrao": {
     "regras": [
-      { "diaSemana": 0, "turnos": ["MANHA", "NOITE"] },
-      { "diaSemana": 3, "turnos": ["NOITE"] },
-      { "diaSemana": 6, "turnos": ["NOITE"] },
-      { "diaSemana": 6, "turnos": ["TARDE"], "somenteOcorrencia": 1, "rotulo": "ENSAIO" }
+      { "diaSemana": 0, "turnos": ["MANHA"], "capacidade": 3 },
+      { "diaSemana": 0, "turnos": ["NOITE"], "capacidade": 3 },
+      { "diaSemana": 3, "turnos": ["NOITE"], "capacidade": 2 },
+      { "diaSemana": 6, "turnos": ["NOITE"], "capacidade": 2 },
+      { "diaSemana": 6, "turnos": ["TARDE"], "somenteOcorrencia": 1, "rotulo": "ENSAIO", "capacidade": 2 }
     ]
   },
   "santaCeia": ["2026-08-16"],
@@ -179,8 +180,8 @@ E um bloco só governa o que está **dentro do próprio intervalo** — turno co
 
 | Campo | O que é |
 |---|---|
-| `capacidadePadrao` | Quantas pessoas por turno. Numa portaria de prédio pode ser 1 |
-| `malhaPadrao` | Que dias da semana têm turno, e quais. Ver abaixo |
+| `capacidadePadrao` | Valor usado como padrão quando uma regra da malha não declara capacidade |
+| `malhaPadrao` | Dias, turnos, recorrência, rótulo e quantidade de pessoas por regra. A área de gerar permite mudar quantidades por dia e turno, preservando a edição no rascunho e em `config.json` |
 | `santaCeia` | Datas em que **ninguém** é escalado. Pode estar vazio |
 | `identidade` | O nome do cliente. **É o único lugar do sistema que sabe de quem é a escala** |
 

@@ -1205,3 +1205,13 @@ O acesso em um clique deixou de depender do pedido de rede local. O túnel serve
 mesma origem da API, o atalho roda escondido e **Desconectar** encerra o túnel. As duas causas da R5
 foram reproduzidas. Skills: padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail. Detalhe:
 [`docs/historico/SOLICITACOES/2026-12-29.md`](docs/historico/SOLICITACOES/2026-12-29.md).
+
+## 29/12/2026 (18:48 SP) · SOL-20261229-131 · Capacidade por dia e turno
+
+Documento de operação, modelo de dados e limites da fase 2 atualizados. Simulação isolada do ano de
+2027: 14 ativos, 220 turnos, 544 vagas, piso e menor distância observada 7 dias incluindo a
+fronteira de dezembro. Catálogo: 17 regras avaliadas, zero falhas obrigatórias e aviso Q4 por
+repetição de grupos: 32 de 75 formações distintas apareceram três ou mais vezes. Conferência independente: oito promessas, zero
+furos. Testes reportados pela frente de implementação: 36/36 casos de geração, 10/10 de publicação
+interceptada com duas configurações locais iguais e sem publicação real. A leitura SSH da VPS
+conferiu 5/5 arquivos de avisos. O bloco local que já cobre 2027 não foi alterado.

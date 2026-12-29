@@ -114,7 +114,7 @@ export function resumirPeriodo(shifts: Shift[]) {
 export interface DadosImagem {
   shifts: Shift[]
   geradoEm: Date
-  /** Quantas vagas por turno — sai no rodapé, e muda se a congregação mudar a regra. */
+  /** Capacidade de reserva para período sem turno comum. Cada turno publicado leva sua capacidade. */
   porTurno?: number
   /**
    * 🔴 O NOME NA IMAGEM VEM DA CONFIGURAÇÃO — achado da auditoria externa, 05/08/2026.
@@ -150,13 +150,17 @@ export function EscalaImagem({ shifts, geradoEm, porTurno = 3, identidade }: Dad
 
     O irmão recebe isso no WhatsApp e pergunta quem está faltando.
 
-    A regra do projeto é clara: **dado real vale mais que configuração**. O que a imagem mostra é o
-    que está NELA — a maior lotação entre os turnos desenhados. `porTurno` fica só como reserva para
-    o caso de não haver turno nenhum, onde não há dado do qual derivar.
+    A regra do projeto é clara: **dado real vale mais que configuração**. A imagem lê a capacidade
+    registrada em cada turno e enumera os valores que aparecem no período. `porTurno` fica como
+    reserva para o caso de não haver turno comum, onde não há dado do qual derivar.
   */
-  const maiorLotacao = Math.max(0, ...shifts.filter((s) => s.type !== 'SANTA_CEIA').map((s) => s.assignedBrothers.length))
-  const porTurnoReal = maiorLotacao || porTurno
-  const colunas = Math.max(porTurnoReal, 1)
+  const turnosComuns = shifts.filter((s) => s.type !== 'SANTA_CEIA')
+  const capacidades = [...new Set(turnosComuns.map((s) => s.capacity ?? s.assignedBrothers.length))].sort((a, b) => a - b)
+  const capacidadeDeReserva = capacidades.length ? undefined : porTurno
+  const maiorLotacao = Math.max(0, ...turnosComuns.map((s) => s.capacity ?? s.assignedBrothers.length))
+  const colunas = Math.max(maiorLotacao || capacidadeDeReserva || 1, 1)
+  const quantidadesNoRodape = capacidades.length ? capacidades : [porTurno]
+  const rodapeCapacidade = `${quantidadesNoRodape.join(' ou ')} ${quantidadesNoRodape.every((n) => n === 1) ? identidade.pessoa.singular : identidade.pessoa.plural}`
   const { inicio, fim, presentes, resumo, titulo } = resumirPeriodo(shifts)
 
   return (
@@ -293,8 +297,7 @@ export function EscalaImagem({ shifts, geradoEm, porTurno = 3, identidade }: Dad
       })}
 
       <div style={{ textAlign: 'center', fontSize: 17, fontWeight: 700, color: '#64748b', padding: '14px 0 6px' }}>
-        {/* O número vem da escala desenhada, não da configuração — ver `porTurnoReal` acima. */}
-        Gerado em {br(geradoEm)} · {porTurnoReal} {identidade.pessoa.plural} por turno
+        Gerado em {br(geradoEm)} · {rodapeCapacidade} por turno
       </div>
     </div>
   )

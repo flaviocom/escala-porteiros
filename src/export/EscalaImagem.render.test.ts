@@ -91,6 +91,14 @@ describe('a imagem desenha o que promete', () => {
     expect(html).not.toMatch(/4 plantonistas por turno/)
   })
 
+  it('o rodapé declara todas as capacidades quando a escala mistura quantidades', () => {
+    const html = desenhar([
+      { ...turno('2026-08-02', 'MANHÃ', ['ana', 'bia']), capacity: 2 },
+      { ...turno('2026-08-09', 'NOITE', ['ana', 'bia', 'caio']), capacity: 3 },
+    ])
+    expect(html).toMatch(/2 ou 3 plantonistas por turno/)
+  })
+
   it('sem turno nenhum, aí sim `porTurno` vale — não há dado do qual derivar', () => {
     const html = desenhar([], 2)
     expect(html).toMatch(/2 plantonistas por turno/)

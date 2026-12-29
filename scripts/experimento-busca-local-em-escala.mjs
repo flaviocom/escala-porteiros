@@ -169,7 +169,7 @@ function rodarCenario({ rotulo, elenco, malha, inicio, fim, capacidadePadrao = 3
     rotulo,
     elenco: elenco.length,
     turnos: grade.length,
-    turnosPorPessoa: (grade.length * (capacidadePadrao)) / elenco.length,
+    turnosPorPessoa: grade.reduce((total, turno) => total + turno.capacidade, 0) / elenco.length,
     antes, depois, trocas, ms,
   }
 }
