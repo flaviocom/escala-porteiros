@@ -31,6 +31,15 @@ describe('trava de privacidade das árvores públicas', () => {
     expect(() => exigirArvoresPublicasSemDadosPrivados([publicos])).not.toThrow()
   })
 
+  it('recusa a base de escalas privadas mesmo vazia ou numa cópia de segurança', () => {
+    const publicos = arvore()
+    const nomes = ['escalas.json', 'escalas.json.bak', 'escalas.json.tmp']
+    for (const nome of nomes) {
+      const privado = gravar(publicos, nome, JSON.stringify({ versao: 1, revisao: 0, escalas: [] }))
+      expect(encontrarDadosPrivadosPublicaveis([publicos])).toContain(privado)
+    }
+  })
+
   it('recusa exportação privada mesmo quando o nome do arquivo varia', () => {
     const publicos = arvore()
     const privado = gravar(publicos, 'dados/contacts-export.json', JSON.stringify({ versao: 1, contatos: [] }))
