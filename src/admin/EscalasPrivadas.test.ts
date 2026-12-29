@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   criarEscalaLocal,
   formatarDataEscala,
+  escolherCredencialDeRetomada,
   proximaDataDoDia,
   separarOpcoes,
   validarBancoEscalas,
@@ -20,6 +21,12 @@ const banco = (teste: boolean): BancoEscalas => ({
 })
 
 describe('cadastro privado de escalas', () => {
+  it('prioriza um código novo e só retoma a sessão em memória quando não há código', () => {
+    expect(escolherCredencialDeRetomada('codigo-novo', 'sessao-anterior')).toEqual({ tipo: 'codigo', valor: 'codigo-novo' })
+    expect(escolherCredencialDeRetomada(null, 'sessao-anterior')).toEqual({ tipo: 'sessao', valor: 'sessao-anterior' })
+    expect(escolherCredencialDeRetomada(null, null)).toBeNull()
+  })
+
   it('valida a estrutura completa e recusa dados incompletos da API', () => {
     expect(validarBancoEscalas(banco(false))).toBe(true)
     expect(validarBancoEscalas({ versao: 2, revisao: 0, escalas: [{ id: 'quebrada' }] })).toBe(false)

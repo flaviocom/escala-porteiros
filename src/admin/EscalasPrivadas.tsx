@@ -3,7 +3,7 @@ import { CalendarDays, LockKeyhole, LogOut, Plus, RefreshCw, Save, ShieldCheck, 
 import { consumirCodigoDeAcesso } from './acesso-um-clique'
 import { EditorDeLembretes } from './EditorDeLembretes'
 import { lembretesIniciais, validarLembrete, versionarModelos, type CatalogoModelos, type Lembrete } from './lembretes'
-import { definirSessaoLocal } from './sessao-local'
+import { definirSessaoLocal, lerSessaoLocal } from './sessao-local'
 
 export type PessoaEscala = {
   id: string
@@ -33,6 +33,12 @@ export type PreviaEscala = { pessoaId: string; mensagem: string }
 type PendenciaContato = { pessoaId: string; nome: string; status: string; bloqueado: boolean }
 
 export const ESCALAS_API = 'http://127.0.0.1:18763'
+
+export function escolherCredencialDeRetomada(codigo: string | null, sessao: string | null): { tipo: 'codigo' | 'sessao'; valor: string } | null {
+  if (codigo) return { tipo: 'codigo', valor: codigo }
+  if (sessao) return { tipo: 'sessao', valor: sessao }
+  return null
+}
 
 export function criarEscalaLocal(id: string, teste = false, catalogo: CatalogoModelos | null = null): EscalaPrivada {
   return {
@@ -177,8 +183,13 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
 
   // Atalho de um clique (SOL-20261229-28): troca o código de um uso pela chave da sessão.
   useEffect(() => {
-    const codigo = consumirCodigoDeAcesso()
-    if (!codigo) return
+    const retomada = escolherCredencialDeRetomada(consumirCodigoDeAcesso(), lerSessaoLocal())
+    if (!retomada) return
+    if (retomada.tipo === 'sessao') {
+      void carregarComChave(retomada.valor, 'Cadastro privado retomado nesta aba.')
+      return
+    }
+    const codigo = retomada.valor
     setOcupado(true); setMensagem('Conectando pelo atalho da estação…')
     fetch(`${ESCALAS_API}/sessao/trocar`, { method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) })

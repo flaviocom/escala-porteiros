@@ -42,8 +42,7 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/03/2026 a
 31/12/2027. No [administrador](https://flaviocom.github.io/escala-porteiros/#/admin), use
 **Abrir cadastro privado de escalas** ou consulte o histórico. O **envio geral está ligado** desde 29/12 às 17h33,
-por decisão do dono (DEC-20261229-54). [Avisos e mudanças de escala](docs/AVISOS_WHATSAPP.md)
-e [provas da S-082](docs/historico/SOLICITACOES/2026-12-29.md).
+por decisão do dono (DEC-20261229-54). [Aviso de alteração ativo](docs/AVISOS_WHATSAPP.md) e [atalho conferido sem publicar](docs/historico/SOLICITACOES/2026-12-29.md).
 
 ## 29/12 · SOL-20261229-131 — capacidades por dia e turno
 Simulação 2027: 220 turnos, 544 vagas, piso e menor distância de 7 dias incluindo dezembro. Catálogo: 17 regras, zero falhas obrigatórias e Q4 avisando repetição de grupos (32 das 75 formações distintas ocorreram 3+ vezes). Conferência: oito promessas, zero furos. Bloco publicado intacto. Ver [`docs/VAGAS_POR_TURNO.md`](docs/VAGAS_POR_TURNO.md).
