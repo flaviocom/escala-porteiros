@@ -542,6 +542,16 @@ class TestPrincipal(unittest.TestCase):
         self.assertIn("EVOLUTION_API_URL", err)
         self.assertEqual((falsa.posts, falsa.gets), ([], []))
 
+    def test_cadastro_migrado_recusa_envio_com_contatos_antigos(self):
+        from unittest.mock import patch
+        with patch.object(aw, "AQUI", self.dir.name):
+            with open(os.path.join(self.dir.name, "escalas.json"), "w", encoding="utf-8") as arq:
+                arq.write("{}")
+            rc, _, erro, falsa = self.cli("--modo", "semanal", "--data", "2026-12-28", "--enviar")
+        self.assertEqual(rc, aw.SAIDA_RECUSADO)
+        self.assertIn("migrado", erro)
+        self.assertEqual(falsa.gets + falsa.posts, [])
+
     def test_stop_bloqueia_envio_real(self):
         open(os.path.join(self.dir.name, "STOP"), "w").close()
         rc, _, err, falsa = self.cli("--modo", "diario", "--data", "2026-12-30", "--enviar")
