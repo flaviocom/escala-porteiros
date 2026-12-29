@@ -58,6 +58,10 @@ class TestApiEscalas(unittest.TestCase):
         return saida
 
     def banco(self):
+        from scripts.vps import mensagens
+        return mensagens.normalizar_banco(self.banco_r3())
+
+    def banco_r3(self):
         return {"versao": 1, "revisao": 0, "escalas": [{
             "id": "teste-ficticio", "nome": "Equipe fictícia", "tipo": "teste",
             "origem": "manual", "teste": True, "turnos": ["Noite"],
@@ -101,12 +105,16 @@ class TestApiEscalas(unittest.TestCase):
         self.assertEqual(status, 403)
 
     def test_get_put_revisao_e_conflicto_obsoleto(self):
-        banco = self.banco()
+        banco = self.banco_r3()
         with open(self.db, "w", encoding="utf-8") as arquivo:
             json.dump(banco, arquivo)
         status, _, corpo = self.autorizado("GET", "/escalas")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(corpo), banco)
+        # O cadastro R3 (versão 1) volta já no formato R5: lembretes e horários, sem modelo solto.
+        banco = json.loads(corpo)
+        self.assertEqual(banco["versao"], 2)
+        self.assertEqual([l["id"] for l in banco["escalas"][0]["lembretes"]], ["semanal", "vespera"])
+        self.assertNotIn("modelo", banco["escalas"][0])
         banco["escalas"][0]["nome"] = "Equipe fictícia editada"
         status, _, corpo = self.autorizado("PUT", "/escalas", banco)
         self.assertEqual(status, 200)
@@ -187,6 +195,107 @@ class TestApiEscalas(unittest.TestCase):
         })
         self.assertEqual(status, 500)
         self.assertEqual(json.loads(corpo), {"erro": "bloqueios indisponíveis"})
+
+    # ── R5 · SOL-20261229-28: código de um uso para o atalho abrir o navegador já conectado ──
+    def test_codigo_de_acesso_vale_uma_vez_e_exige_a_chave_para_ser_criado(self):
+        status, _, _ = self.pedido("POST", "/sessao/par", {})
+        self.assertEqual(status, 401)
+        status, _, corpo = self.autorizado("POST", "/sessao/par", {})
+        self.assertEqual(status, 200)
+        codigo = json.loads(corpo)["codigo"]
+        status, cab, corpo = self.pedido("POST", "/sessao/trocar", {"codigo": codigo})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(corpo), {"chave": self.token})
+        self.assertEqual(cab.get("Cache-Control"), "no-store")
+        status, _, _ = self.pedido("POST", "/sessao/trocar", {"codigo": codigo})
+        self.assertEqual(status, 401)  # segundo uso recusado
+        status, _, _ = self.pedido("POST", "/sessao/trocar", {"codigo": codigo}, origem="https://outro.example")
+        self.assertEqual(status, 403)
+
+    def test_codigo_errado_cinco_vezes_fecha_a_troca(self):
+        _, _, corpo = self.autorizado("POST", "/sessao/par", {})
+        codigo = json.loads(corpo)["codigo"]
+        for _ in range(5):
+            self.assertEqual(self.pedido("POST", "/sessao/trocar", {"codigo": "errado"})[0], 401)
+        self.assertEqual(self.pedido("POST", "/sessao/trocar", {"codigo": codigo})[0], 401)
+
+    # ── R5 · SOL-20261229-30: editor de modelos ──
+    def test_modelos_lista_variaveis_e_aprovados(self):
+        status, _, corpo = self.autorizado("GET", "/modelos")
+        self.assertEqual(status, 200)
+        dados = json.loads(corpo)
+        self.assertIn("horario", dados["variaveis"])
+        self.assertIn("igreja-vespera-v1", dados["aprovados"])
+
+    def test_previa_de_modelo_aponta_variavel_desconhecida_e_preenche_a_valida(self):
+        banco = self.banco()
+        with open(self.db, "w", encoding="utf-8") as arquivo:
+            json.dump(banco, arquivo)
+        lem = banco["escalas"][0]["lembretes"][1]  # véspera
+        status, _, corpo = self.autorizado("POST", "/modelo/previa", {
+            "id": "teste-ficticio", "lembrete": lem, "texto": "Oi {nme} {data}", "data": "2026-12-27"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(corpo)["erros"], ["variável desconhecida: {nme}"])
+        status, _, corpo = self.autorizado("POST", "/modelo/previa", {
+            "id": "teste-ficticio", "lembrete": lem, "texto": "Oi {nome}, {dia} {data} {turno}\nàs {horario}",
+            "data": "2026-12-27", "horarios": {"Noite": "19:30"}})
+        r = json.loads(corpo)
+        self.assertEqual(r["erros"], [])
+        self.assertEqual(r["exemplos"][0]["mensagem"], "Oi Fictícia, segunda-feira 28/12/2026 Noite\nàs 19:30")
+
+    def test_gerar_modelo_usa_o_motor_e_nao_salva(self):
+        chamadas = []
+
+        def motor(carga, rede):
+            chamadas.append((carga["corpo"]["model"], rede))
+            return "Olá {nome}! {turnos} {desconhecida}"
+        self.encerrar_servidor()
+        self.server = api_escalas.criar_servidor("127.0.0.1", 0, self.db, self.bloqueios, self.token,
+                                                 env_arquivo=self.env, ambiente={"LITELLM_KEY": "simulada"},
+                                                 motor=motor)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.porta = self.server.server_address[1]
+        status, _, corpo = self.autorizado("POST", "/modelo/gerar", {
+            "objetivo": "Resumo fraterno", "tamanho": "curto", "cobertura": "semana", "escala": "Equipe", "atual": ""})
+        self.assertEqual(status, 200)
+        r = json.loads(corpo)
+        self.assertEqual(r["erros"], ["variável desconhecida: {desconhecida}"])
+        self.assertEqual(chamadas, [("claude", "evonet")])
+        self.assertFalse(os.path.exists(self.db))  # gerar não grava nada
+        status, _, _ = self.autorizado("POST", "/modelo/gerar", {"objetivo": "", "tamanho": "curto", "cobertura": "semana"})
+        self.assertEqual(status, 400)
+
+    def test_a7_lembrete_salvo_nao_e_excluido(self):
+        banco = self.banco()
+        with open(self.db, "w", encoding="utf-8") as arquivo:
+            json.dump(banco, arquivo)
+        sem = json.loads(json.dumps(banco))
+        sem["escalas"][0]["lembretes"] = sem["escalas"][0]["lembretes"][:1]
+        status, _, corpo = self.autorizado("PUT", "/escalas", sem)
+        self.assertEqual(status, 400)
+        self.assertIn("desligue", json.loads(corpo)["erro"])
+
+    def test_put_recusa_troca_de_modelo_sem_historico(self):
+        banco = self.banco()
+        with open(self.db, "w", encoding="utf-8") as arquivo:
+            json.dump(banco, arquivo)
+        alterado = json.loads(json.dumps(banco))
+        modelo = alterado["escalas"][0]["lembretes"][0]["modelo"]
+        anterior = {"texto": modelo["texto"], "versao": modelo["versao"]}
+        modelo["texto"] = "Novo {nome}\n{turnos}"
+        status, _, corpo = self.autorizado("PUT", "/escalas", alterado)
+        self.assertEqual(status, 400)
+        self.assertIn("nova versão", json.loads(corpo)["erro"])
+        modelo.update({"versao": 2, "historico": [anterior]})
+        status, _, corpo = self.autorizado("PUT", "/escalas", alterado)
+        self.assertEqual(status, 200, corpo)
+        modelo["texto"] = "Novo {nme}\n{turnos}"
+        modelo.update({"versao": 3, "historico": [anterior, {"texto": "Novo {nome}\n{turnos}", "versao": 2}]})
+        alterado["revisao"] = 1
+        status, _, corpo = self.autorizado("PUT", "/escalas", alterado)
+        self.assertEqual(status, 400)
+        self.assertIn("{nme}", json.loads(corpo)["erro"])
 
 
 if __name__ == "__main__":

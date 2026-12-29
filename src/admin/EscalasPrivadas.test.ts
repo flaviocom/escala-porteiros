@@ -10,7 +10,7 @@ import {
 } from './EscalasPrivadas'
 
 const banco = (teste: boolean): BancoEscalas => ({
-  versao: 1,
+  versao: 2,
   revisao: 2,
   escalas: [{
     ...criarEscalaLocal('equipe-teste', teste),
@@ -22,8 +22,12 @@ const banco = (teste: boolean): BancoEscalas => ({
 describe('cadastro privado de escalas', () => {
   it('valida a estrutura completa e recusa dados incompletos da API', () => {
     expect(validarBancoEscalas(banco(false))).toBe(true)
-    expect(validarBancoEscalas({ versao: 1, revisao: 0, escalas: [{ id: 'quebrada' }] })).toBe(false)
-    expect(validarBancoEscalas({ versao: 1, revisao: -1, escalas: [] })).toBe(false)
+    expect(validarBancoEscalas({ versao: 2, revisao: 0, escalas: [{ id: 'quebrada' }] })).toBe(false)
+    expect(validarBancoEscalas({ versao: 2, revisao: -1, escalas: [] })).toBe(false)
+    // Cadastro sem lembretes (formato R3) não é aceito pela tela: a API já devolve normalizado.
+    const semLembretes = banco(false)
+    expect(validarBancoEscalas({ ...semLembretes, escalas: [{ ...semLembretes.escalas[0], lembretes: undefined }] })).toBe(false)
+    expect(validarBancoEscalas({ ...semLembretes, versao: 1 })).toBe(false)
   })
 
   it('cria escala manual e escala de teste com modos explícitos', () => {

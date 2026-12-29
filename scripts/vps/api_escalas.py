@@ -15,9 +15,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 try:
     from scripts.vps import avisos_whatsapp, escalas
+    from scripts.vps import mensagens, motor_modelo
 except ModuleNotFoundError:
     import avisos_whatsapp
     import escalas
+    import mensagens
+    import motor_modelo
+
+VIDA_CODIGO_SEGUNDOS = 120   # código de um uso que o atalho entrega ao navegador (SOL-20261229-28)
+MAX_TROCAS_ERRADAS = 5
+ROTAS = ("/escalas", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar")
 
 
 ORIGEM_PERMITIDA = "https://flaviocom.github.io"
@@ -77,10 +84,11 @@ def ler_banco(caminho):
             banco = json.load(arquivo)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise ErroRequisicao(500, "banco indisponível")
-    if (not isinstance(banco, dict) or banco.get("versao") != 1
+    if (not isinstance(banco, dict) or banco.get("versao") not in (1, 2)
             or type(banco.get("revisao")) is not int or not isinstance(banco.get("escalas"), list)):
         raise ErroRequisicao(500, "banco indisponível")
-    return banco
+    # R3 (versão 1) ganha lembretes e horários na leitura; o disco só muda no próximo salvamento.
+    return mensagens.normalizar_banco(banco)
 
 
 def gravar_banco_atomico(caminho, banco):
@@ -144,18 +152,44 @@ def validar_protecao(origem, novo):
             raise ErroRequisicao(400, "cadastro de pessoas inválido")
         if ids_antigos - ids_novos:
             raise ErroRequisicao(400, "não é permitido remover pessoas")
+        novos_lembretes = {l.get("id"): l for l in atual.get("lembretes", []) or [] if isinstance(l, dict)}
+        for lem in antiga.get("lembretes", []) or []:
+            if isinstance(lem, dict) and lem.get("id") not in novos_lembretes:
+                # Excluir e recriar com o mesmo id zeraria o histórico (achado A7): desligue em vez disso.
+                raise ErroRequisicao(400, "lembrete salvo não pode ser excluído; desligue-o")
+            if isinstance(lem, dict) and lem.get("id") in novos_lembretes:
+                try:
+                    mensagens.conferir_alteracao_de_modelo(lem.get("modelo"), novos_lembretes[lem["id"]].get("modelo"))
+                except mensagens.ModeloInvalido as e:
+                    raise ErroRequisicao(400, str(e))
     if sum(1 for escala in novas.values() if escala.get("origem") == "publicada") > 1:
         raise ErroRequisicao(400, "é permitido apenas uma escala publicada")
 
 
 def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                    bloqueios=BLOQUEIOS_PADRAO, token=None, expira_em=None,
-                   env_arquivo=ENV_PADRAO, ambiente=None):
+                   env_arquivo=ENV_PADRAO, ambiente=None, motor=None, publicado=None):
     token = token or secrets.token_urlsafe(32)
     expira_em = expira_em if expira_em is not None else time.monotonic() + VIDA_TOKEN_SEGUNDOS
     caminho_banco = os.path.abspath(banco)
     caminho_bloqueios = os.path.abspath(bloqueios)
     caminho_env = os.path.abspath(env_arquivo)
+    # Código de um uso: o atalho pede com a chave; o navegador troca pela chave UMA vez.
+    sessao = {"codigo": None, "validade": 0.0, "erradas": 0, "trava": threading.Lock()}
+    cache_publicado = {"em": 0.0, "dados": None}
+
+    def ler_publicado():
+        if publicado is not None:
+            return publicado()
+        if time.monotonic() - cache_publicado["em"] > 60 or cache_publicado["dados"] is None:
+            cache_publicado["dados"] = avisos_whatsapp.carregar_publicado(avisos_whatsapp.SITE_PADRAO)
+            cache_publicado["em"] = time.monotonic()
+        return cache_publicado["dados"]
+
+    def ambiente_motor():
+        conf = dict(os.environ if ambiente is None else ambiente)
+        avisos_whatsapp.carregar_env_arquivo(caminho_env, conf)
+        return conf
 
     class Manipulador(BaseHTTPRequestHandler):
         timeout = 10
@@ -233,7 +267,70 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 if metodo == "OPTIONS":
                     self.preflight(rota)
                     return
+                if metodo == "POST" and rota == "/sessao/trocar":
+                    self.trocar_codigo()
+                    return
                 self.validar_token()
+                if metodo == "POST" and rota == "/sessao/par":
+                    with sessao["trava"]:
+                        sessao["codigo"] = secrets.token_urlsafe(32)
+                        sessao["validade"] = time.monotonic() + VIDA_CODIGO_SEGUNDOS
+                        sessao["erradas"] = 0
+                        codigo = sessao["codigo"]
+                    self.resposta(200, {"codigo": codigo, "validadeSegundos": VIDA_CODIGO_SEGUNDOS})
+                    return
+                if metodo == "GET" and rota == "/modelos":
+                    self.resposta(200, {
+                        "variaveis": mensagens.VARIAVEIS, "opcionais": sorted(mensagens.OPCIONAIS),
+                        "tamanhos": mensagens.TAMANHOS,
+                        "aprovados": {k: {"nome": v["nome"], "texto": v["texto"]} for k, v in mensagens.MODELOS_APROVADOS.items()},
+                    })
+                    return
+                if metodo == "POST" and rota == "/modelo/gerar":
+                    p = self.corpo_json()
+                    if not isinstance(p, dict):
+                        raise ErroRequisicao(400, "pedido inválido")
+                    try:
+                        r = motor_modelo.gerar(p.get("objetivo"), p.get("tamanho"), p.get("cobertura"),
+                                               str(p.get("escala") or "")[:80], str(p.get("atual") or "")[:2000],
+                                               ambiente_motor(), **({"executar": motor} if motor else {}))
+                    except ValueError as e:
+                        raise ErroRequisicao(400, str(e))
+                    except motor_modelo.MotorIndisponivel as e:
+                        raise ErroRequisicao(503, str(e))
+                    self.resposta(200, r)
+                    return
+                if metodo == "POST" and rota == "/modelo/previa":
+                    p = self.corpo_json()
+                    if not isinstance(p, dict) or not isinstance(p.get("lembrete"), dict):
+                        raise ErroRequisicao(400, "pedido inválido")
+                    lem = p["lembrete"]
+                    if lem.get("cobertura") not in mensagens.COBERTURAS or type(lem.get("antecedencia")) is not int \
+                            or not 0 <= lem["antecedencia"] <= 14:
+                        raise ErroRequisicao(400, "tipo ou antecedência inválidos")
+                    with trava_arquivo(caminho_banco):
+                        atual = ler_banco(caminho_banco)
+                    escala = next((e for e in atual.get("escalas", []) if e.get("id") == p.get("id")), None)
+                    if escala is None:
+                        raise ErroRequisicao(404, "escala não encontrada")
+                    horarios = p.get("horarios")
+                    if horarios is not None:
+                        try:
+                            escala = {**escala, "horarios": mensagens.validar_horarios(horarios)}
+                        except mensagens.ModeloInvalido as e:
+                            raise ErroRequisicao(400, str(e))
+                    bloqueios_atuais = carregar_bloqueios(caminho_bloqueios, caminho_env, ambiente)
+                    try:
+                        import datetime as _dt
+                        data = p.get("data")
+                        if not isinstance(data, str) or _dt.date.fromisoformat(data).isoformat() != data:
+                            raise ValueError
+                        pub = ler_publicado() if escala.get("origem") == "publicada" else None
+                        r = escalas.previa_de_modelo(escala, lem, p.get("texto"), data, bloqueios_atuais, pub)
+                    except (ValueError, TypeError, KeyError):
+                        raise ErroRequisicao(400, "prévia não pôde ser montada")
+                    self.resposta(200, r)
+                    return
                 if metodo == "GET" and rota == "/escalas":
                     with trava_arquivo(caminho_banco):
                         atual = ler_banco(caminho_banco)
@@ -256,6 +353,8 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                         bloqueios_atuais = carregar_bloqueios(caminho_bloqueios, caminho_env, ambiente)
                         try:
                             escalas.validar(recebido, bloqueios_atuais)
+                        except mensagens.ModeloInvalido as e:
+                            raise ErroRequisicao(400, str(e))
                         except (ValueError, TypeError, KeyError):
                             raise ErroRequisicao(400, "banco inválido")
                         salvo = copy.deepcopy(recebido)
@@ -278,7 +377,11 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                             raise ErroRequisicao(404, "escala não encontrada")
                         bloqueios_atuais = carregar_bloqueios(caminho_bloqueios, caminho_env, ambiente)
                         try:
-                            previas = escalas.previa(escala, pedido.get("data"), bloqueios_atuais)
+                            pub = ler_publicado() if escala.get("origem") == "publicada" else None
+                            previas = escalas.previa(escala, pedido.get("data"), bloqueios_atuais,
+                                                     pedido.get("lembrete") or "semanal", pub)
+                        except mensagens.ModeloInvalido as e:
+                            raise ErroRequisicao(400, str(e))
                         except (ValueError, TypeError, KeyError):
                             raise ErroRequisicao(400, "pedido inválido")
                     resultado = [{"pessoaId": item["pessoaId"], "mensagem": item["mensagem"]}
@@ -293,8 +396,28 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
             except Exception:
                 self.erro(500, "falha interna")
 
+        def trocar_codigo(self):
+            """Sem chave: o navegador entrega o código de um uso e recebe a chave da sessão.
+            Código errado conta; depois de 5 erros a troca fica fechada até o atalho pedir outro."""
+            if time.monotonic() >= expira_em:
+                raise ErroRequisicao(401, "token expirado")
+            pedido = self.corpo_json()
+            fornecido = pedido.get("codigo") if isinstance(pedido, dict) else None
+            with sessao["trava"]:
+                codigo = sessao["codigo"]
+                valido = (isinstance(fornecido, str) and codigo is not None and sessao["erradas"] < MAX_TROCAS_ERRADAS
+                          and time.monotonic() < sessao["validade"]
+                          and hmac.compare_digest(fornecido.encode("utf-8"), codigo.encode("utf-8")))
+                if not valido:
+                    sessao["erradas"] += 1
+                    if sessao["erradas"] >= MAX_TROCAS_ERRADAS:
+                        sessao["codigo"] = None
+                    raise ErroRequisicao(401, "código de acesso inválido ou expirado")
+                sessao["codigo"] = None  # um uso só
+            self.resposta(200, {"chave": token})
+
         def preflight(self, rota):
-            if rota not in ("/escalas", "/previa"):
+            if rota not in ROTAS:
                 raise ErroRequisicao(404, "rota não encontrada")
             metodo = self.headers.get("Access-Control-Request-Method", "")
             if metodo not in ("GET", "PUT", "POST"):

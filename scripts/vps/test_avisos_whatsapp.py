@@ -183,6 +183,11 @@ class TestSelecao(unittest.TestCase):
 
 
 class TestMensagens(unittest.TestCase):
+    """REGRESSÃO DO FORMATO DA IGREJA (SOL-20261229-29). A R3 trocou este texto por um modelo
+    genérico ("Olá, {tratamento}!") e perdeu o lembrete de véspera; estes casos travam o texto
+    aprovado às 09:15 de 29/12/2026, com os quatro ajustes aceitos: «Ensaio» sem caixa alta, linha
+    em branco antes de «Peço que confira», «seu dia» no lembrete e horário só quando cadastrado."""
+
     def test_diaria_prefere_como_chamar_a_nome_completo(self):
         p, c = pessoas()["pessoas"][0], CONTATOS["ana"]
         msg = aw.montar_mensagem_diaria(p, c, "2026-12-30", [turno("2026-12-30", "NOITE", "ana")], "Escala Teste", SITE)
@@ -190,8 +195,8 @@ class TestMensagens(unittest.TestCase):
         self.assertEqual(linhas[0], "🔔 *Escala Teste* — lembrete de escala")
         self.assertIn("🕊️ A paz de Deus, irmão Ana!", msg)
         self.assertIn("*Amanhã:* quarta-feira, 30/12/2026", msg)
-        self.assertIn("Peço que confira seus dias também pelo site da escala.", msg)
-        self.assertIn("*Turno:* noite", msg)
+        self.assertIn("Peço que confira seu dia também pelo site da escala.", msg)
+        self.assertIn("*Turno:* Noite", msg)
         self.assertEqual(linhas[-1], SITE)
 
     def test_sem_nome_completo_usa_o_nome_curto(self):
@@ -199,31 +204,54 @@ class TestMensagens(unittest.TestCase):
         msg = aw.montar_mensagem_diaria(p, CONTATOS["bruno"], "2026-12-30", [turno("2026-12-30", "NOITE", "bruno")], "T", SITE)
         self.assertIn("🕊️ A paz de Deus, irmão Bruno!", msg)
 
-    def test_mensagem_diaria_exata_com_nome_informado_para_chamada(self):
+    def test_mensagem_diaria_exata_sem_horario_cadastrado(self):
         p, c = pessoas()["pessoas"][0], {**CONTATOS["ana"], "comoChamar": "Nina"}
         msg = aw.montar_mensagem_diaria(p, c, "2026-12-30", [turno("2026-12-30", "NOITE", "ana")], "Escala Teste", SITE)
         self.assertEqual(msg, "\n".join([
             "🔔 *Escala Teste* — lembrete de escala", "",
             "🕊️ A paz de Deus, irmão Nina!",
             "Espero que esteja bem, pela misericórdia do Criador.", "",
-            "📋 *Amanhã:* quarta-feira, 30/12/2026", "*Turno:* noite",
-            "Peço que confira seus dias também pelo site da escala.", "",
+            "📋 *Amanhã:* quarta-feira, 30/12/2026", "*Turno:* Noite", "",
+            "Peço que confira seu dia também pelo site da escala.", "",
             "🙏 Que Deus abençoe o seu serviço!", "", SITE,
         ]))
 
-    def test_rotulo_especial_vence_o_tipo(self):
+    def test_mensagem_diaria_exata_com_horario_cadastrado(self):
+        p, c = pessoas()["pessoas"][0], {**CONTATOS["ana"], "comoChamar": "Nina"}
+        msg = aw.montar_mensagem_diaria(p, c, "2027-01-02", [turno("2027-01-02", "TARDE", "ana", rotulo="ENSAIO")],
+                                        "Escala Teste", SITE, horarios={"ENSAIO": "15:00"})
+        self.assertEqual(msg, "\n".join([
+            "🔔 *Escala Teste* — lembrete de escala", "",
+            "🕊️ A paz de Deus, irmão Nina!",
+            "Espero que esteja bem, pela misericórdia do Criador.", "",
+            "📋 *Amanhã:* sábado, 02/01/2027", "*Turno:* Ensaio", "*Horário:* 15:00", "",
+            "Peço que confira seu dia também pelo site da escala.", "",
+            "🙏 Que Deus abençoe o seu serviço!", "", SITE,
+        ]))
+
+    def test_rotulo_especial_vence_o_tipo_sem_caixa_alta(self):
         p = pessoas()["pessoas"][0]
         msg = aw.montar_mensagem_diaria(p, CONTATOS["ana"], "2027-01-02", [turno("2027-01-02", "TARDE", "ana", rotulo="ENSAIO")], "T", SITE)
-        self.assertIn("*Turno:* ENSAIO", msg)
+        self.assertIn("*Turno:* Ensaio", msg)
+        self.assertNotIn("ENSAIO", msg)
+        self.assertNotIn("Horário", msg)  # sem horário no cadastro, o sistema não inventa
 
-    def test_semanal_usa_marcador_digitado_e_nao_sintaxe_de_lista(self):
+    def test_mensagem_semanal_exata(self):
         p = pessoas()["pessoas"][0]
         msg = aw.montar_mensagem_semanal(p, CONTATOS["ana"], "2026-12-28", "2027-01-03",
-                                         [turno("2026-12-30", "NOITE", "ana")], "T", SITE)
-        self.assertIn("🕊️ A paz de Deus, irmão Ana!", msg)
-        self.assertIn("Peço que confira seus dias também pelo site da escala.", msg)
-        self.assertEqual(msg.splitlines()[-1], SITE)
-        self.assertIn("• qua, 30/12/2026 — noite", msg)
+                                         [turno("2026-12-30", "NOITE", "ana"),
+                                          turno("2027-01-02", "TARDE", "ana", rotulo="ENSAIO")],
+                                         "Escala Teste", SITE, horarios={"NOITE": "19:30"})
+        self.assertEqual(msg, "\n".join([
+            "📅 *Escala Teste* — sua escala da semana", "",
+            "🕊️ A paz de Deus, irmão Ana!",
+            "Espero que esteja bem, pela misericórdia do Criador.", "",
+            "📋 *Sua escala da semana:* de 28/12/2026 a 03/01/2027", "",
+            "• qua, 30/12/2026 — Noite às 19:30",
+            "• sáb, 02/01/2027 — Ensaio", "",
+            "Peço que confira seus dias também pelo site da escala.", "",
+            "🙏 Que a semana seja abençoada!", "", SITE,
+        ]))
         self.assertNotIn("\n- ", msg)
 
     def test_chave_do_aviso(self):
@@ -633,75 +661,16 @@ class TestPrincipal(unittest.TestCase):
 
 
 class TestAgendaPrivada(unittest.TestCase):
-    """Nenhum teste abre a rede. Até a identidade da instância é simulada."""
+    """O envio saiu do escalas.py (R3) para o disparo.py (R5): um caminho de envio só.
+    Os casos de entrega, STOP, teste e remetente vivem em test_disparo.py."""
 
-    def setUp(self):
-        import hashlib
-        from pathlib import Path
-        from unittest.mock import patch
+    def test_escalas_py_recusa_envio(self):
         from scripts.vps import escalas
-        self.motor = escalas
-        pasta = tempfile.TemporaryDirectory()
-        self.addCleanup(pasta.cleanup)
-        self.raiz = Path(pasta.name)
-        self.origem = self.raiz / "escalas.json"
-        self.stop = self.raiz / "STOP"
-        self.tel = "11" + "9" * 9
-        bloqueios = self.raiz / "bloqueios.json"
-        bloqueios.write_text(json.dumps({"versao": 1, "ids": ["fora"], "telefones": [self.tel]}))
-        self.amb = {"ESCALAS_BLOQUEIOS_SHA256": hashlib.sha256(bloqueios.read_bytes()).hexdigest(),
-                    "EVOLUTION_API_URL": "http://localhost", "EVOLUTION_INSTANCE": "simulada", "EVOLUTION_API_KEY": "simulada",
-                    "EVOLUTION_NUMERO_SUFIXO": self.tel[-9:]}
-        self.equipe = {"id": "som", "nome": "Equipe fictícia", "tipo": "Áudio", "origem": "manual",
-                       "teste": False, "turnos": ["Tarde"], "funcoes": ["Mesa"],
-                       "agenda": {"dia": 1, "hora": "08:00"}, "modelo": "{tratamento}: {turnos}",
-                       "pessoas": [{"id": "p1", "nomeCompleto": "Participante fictício", "comoChamar": "Teste",
-                                    "telefone": "11" + "9" * 8 + "7", "ativo": True, "bloqueado": False}],
-                       "alocacoes": [{"pessoaId": "p1", "data": "2026-12-30", "turno": "Tarde", "funcao": "Mesa"}]}
-        def substituir(obj, campo, *args):
-            p = patch.object(obj, campo, *args)
-            self.addCleanup(p.stop)
-            return p.start()
-        substituir(escalas, "__file__", str(self.raiz / "escalas.py"))
-        self.agora = substituir(escalas.aw, "hoje_sao_paulo")
-        from datetime import datetime
-        self.agora.return_value = datetime(2026, 12, 28, 8, 0)
-        self.cliente = substituir(escalas.aw, "Evolution").return_value
-        self.cliente.conferir_remetente.return_value = {"dono": "55" + self.tel, "estado": "open"}
-        self.cliente.enviar_texto.return_value = {"resultado": "enviado"}
-
-    def executar(self):
-        self.origem.write_text(json.dumps({"versao": 1, "revisao": 0, "escalas": [self.equipe]}))
-        texto = io.StringIO()
-        with redirect_stdout(texto):
-            retorno = self.motor.principal(["--escala", self.equipe["id"], "--enviar"], ambiente=self.amb)
-        self.assertNotIn(self.equipe["pessoas"][0]["telefone"], texto.getvalue())
-        return retorno
-
-    def test_entrega_simulada_uma_vez_por_equipe_e_semana(self):
-        self.assertEqual(self.executar(), 0)
-        self.assertEqual(self.executar(), 0)
-        self.cliente.enviar_texto.assert_called_once()
-        self.assertIn("30/12/2026", self.cliente.enviar_texto.call_args.args[1])
-        self.equipe["id"] = "outra"
-        self.assertEqual(self.executar(), 0)
-        self.assertEqual(self.cliente.enviar_texto.call_count, 2)
-
-    def test_stop_teste_e_horario_barram_transporte(self):
-        self.stop.touch()
-        self.assertEqual(self.executar(), 2)
-        self.stop.unlink()
-        self.equipe["teste"] = True
-        self.assertEqual(self.executar(), 2)
-        self.equipe["teste"] = False
-        self.equipe["agenda"]["hora"] = "08:01"
-        self.assertEqual(self.executar(), 2)
-        self.cliente.enviar_texto.assert_not_called()
-
-    def test_remetente_fora_dos_bloqueios_nao_envia(self):
-        self.cliente.conferir_remetente.return_value = {"dono": "55" + "11" + "9" * 8 + "7", "estado": "open"}
-        self.assertEqual(self.executar(), 2)
-        self.cliente.enviar_texto.assert_not_called()
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            retorno = escalas.principal(["--escala", "qualquer", "--enviar"], ambiente={})
+        self.assertEqual(retorno, 2)
+        self.assertIn("nenhuma mensagem enviada", saida.getvalue())
 
 
 if __name__ == "__main__":

@@ -10,7 +10,61 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
-## R3 · Procedimento vigente para resumos semanais (S-078)
+## R5 · Vigente desde 29/12/2026 (S-080 · SOL-20261229-28, 29 e 30)
+
+**Formato.** Volta o formato aprovado da igreja (*"A paz de Deus, irmão…"*), que a R3 tinha trocado
+por um modelo genérico. Vale para o **resumo semanal** (segunda, 08:00) e para o **lembrete de
+véspera** (18:00), no fuso de São Paulo, saindo pelo número final **4950**. Ajustes aceitos: tipo de
+culto sem caixa alta ("Ensaio"), linha em branco antes de "Peço que confira", "seu dia" no lembrete e
+horário do turno **só quando cadastrado** — sem horário, a linha some. O texto vive em
+[`scripts/vps/modelos-aprovados.json`](../scripts/vps/modelos-aprovados.json) (dado, não código) e é
+travado pelo teste de regressão `TestMensagens` de `scripts/vps/test_avisos_whatsapp.py`.
+
+**Editor de mensagens.** Na tela [Escalas privadas](telas/ESCALAS_PRIVADAS.md), cada escala tem seus
+tipos de lembrete: ligar/desligar, resumo da semana ou antes de cada turno, dias, horário e
+antecedência. O **motor** (LiteLLM da VPS, chave só no servidor) sugere o MODELO a partir do objetivo
+e do tamanho; o dono revisa e salva. **No envio o sistema só preenche variáveis** — o motor nunca é
+chamado. Variáveis: `{nome}` `{escala}` `{dia}` `{data}` `{turno}` `{horario}` `{periodo}` `{turnos}`
+`{funcao}` `{link}`; variável desconhecida é recusada na tela e no servidor. Trocar um texto salvo
+exige versão nova com o anterior no histórico (botão *Voltar ao modelo anterior*); o modelo aprovado
+da igreja só muda por ação do dono, com confirmação, e pode ser restaurado.
+
+**Disparo.** Um caminho só: [`scripts/vps/disparo.py`](../scripts/vps/disparo.py), chamado pelo cron a
+cada 15 minutos. Ele lê o cadastro, acha os lembretes que vencem (janela de 3 h depois do horário) e
+**só envia com o envio geral ligado**. Desligado, registra apenas a contagem em `agenda.jsonl`, sem
+nome nem telefone. Mantém STOP, bloqueios, conferência do remetente, trava de execução e registro
+idempotente (`registro-escalas.jsonl`, uma chave por escala + lembrete + data + pessoa).
+O `escalas.py` só faz prévia; o `avisos_whatsapp.py --enviar` recusa desde a migração do cadastro.
+
+```sh
+cd /root/escala_lembrete
+python3 disparo.py --envio-geral estado                       # mostra ligado/desligado
+python3 disparo.py --envio-geral ligar --confirmo LIGAR       # SÓ com aprovação do dono (SOL-20261228-15)
+python3 disparo.py --envio-geral desligar                     # recoloca o STOP
+python3 disparo.py --agendado --ensaio --exemplo --agora 2027-01-04T08:00   # ensaio, nada sai
+python3 disparo.py --teste --lembrete vespera --rotulo SOL-X --enviar       # 1 mensagem [TESTE] ao final 2614
+```
+
+Cron instalado (VPS em UTC; o script calcula a hora de São Paulo):
+`*/15 * * * * cd /root/escala_lembrete && /usr/bin/python3 disparo.py --agendado >> disparo.log 2>&1`
+
+**Modo de teste.** Manda **uma** mensagem marcada `[TESTE]` só para o número dono da instância
+`TESTE_INSTANCIA_DESTINO`, conferido contra `TESTE_DESTINO_SUFIXO` (privado, no `.env` da VPS) e o
+final 2614. Sai do 4950, funciona com o envio geral desligado e recusa destino que seja de alguém da
+escala ou do próprio remetente. Cada teste tem chave no `registro-testes.jsonl`: numa retomada, não
+reenvia.
+
+**Regras de teste (29/12/2026).** O destino 2614 foi confirmado pelo dono às **09:11**; os testes
+manuais chegaram às **09:12** (formato genérico) e **09:16** (resumo e lembrete no formato da igreja).
+Teste só para o Flavio tem aprovação implícita; mensagem a terceiros exige aprovação dele; antes de
+testar, definem-se horário, formato e número de saída. *(A nota de 29/12 abaixo, "teste bloqueado",
+descreve a tentativa anterior a essa confirmação.)*
+
+**Atalho de um clique.** `Abrir-Escalas.cmd` (apoio privado) abre o administrador já conectado: o
+atalho pede um código de um uso (2 min) e a página o troca pela chave no túnel local. Sem colar
+chave, sem porta externa, sem chave em log ou histórico.
+
+## R3 · Procedimento de resumos semanais (S-078) — substituído pela R5 nos itens 3 e 4
 
 1. Na estação autorizada, usar o atalho do guia privado. Em [Escalas privadas](telas/ESCALAS_PRIVADAS.md),
    conectar, escolher a equipe e conferir o modelo, os participantes e a data de referência.
@@ -159,8 +213,7 @@ rm STOP && python3 avisos_whatsapp.py --modo diario --enviar   # ENVIO REAL — 
 touch STOP                                                     # desliga tudo, sem mexer no cron
 ```
 
-Cron proposto (horário de São Paulo; a VPS roda em UTC), **instalado só depois do primeiro envio
-real aprovado**:
+Cron da R2 (histórico; **não instalar** — a R5 usa o `disparo.py` acima, com o envio geral desligado):
 
 ```
 0 21 * * *  cd /root/escala_lembrete && /usr/bin/python3 avisos_whatsapp.py --modo diario  --enviar >> avisos.log 2>&1
@@ -169,7 +222,7 @@ real aprovado**:
 
 ## Testes e portões
 
-- `npm run whatsapp:teste`: 61 casos, dado fabricado, Evolution simulada, **nenhuma chamada de
+- `npm run whatsapp:teste`: 105 casos (R5), dado fabricado, Evolution simulada, **nenhuma chamada de
   rede**. Roda no `npm run gate` (logo depois do `npm run test`) e no workflow
   [`testes.yml`](../.github/workflows/testes.yml) de cada PR.
 - Prova de mordida (28/12/2026): 8 defeitos injetados, um por vez, todos **reprovaram** a suíte:

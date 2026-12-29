@@ -4,6 +4,10 @@ import './index.css'
 import App from './App.tsx'
 import { carregarDados, paraShifts, type DadosPublicados } from './dados/carregar'
 import { Admin } from './admin/Admin'
+import { capturarCodigoDeAcesso } from './admin/acesso-um-clique'
+
+// Antes de tudo: o código de um uso do atalho sai do endereço (SOL-20261229-28).
+capturarCodigoDeAcesso()
 
 /**
  * Os dados são carregados ANTES de montar a tela.

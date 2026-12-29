@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, LockKeyhole, LogOut, Plus, RefreshCw, Save, ShieldCheck, Users } from 'lucide-react'
+import { consumirCodigoDeAcesso } from './acesso-um-clique'
+import { EditorDeLembretes } from './EditorDeLembretes'
+import { lembretesIniciais, validarLembrete, versionarModelos, type CatalogoModelos, type Lembrete } from './lembretes'
 
 export type PessoaEscala = {
   id: string
@@ -19,22 +22,21 @@ export type EscalaPrivada = {
   teste: boolean
   turnos: string[]
   funcoes: string[]
-  modelo: string
-  agenda: { dia: number; hora: string }
+  lembretes: Lembrete[]
+  horarios: Record<string, string>
   pessoas: PessoaEscala[]
   alocacoes: AlocacaoEscala[]
 }
-export type BancoEscalas = { versao: 1; revisao: number; escalas: EscalaPrivada[] }
+export type BancoEscalas = { versao: 2; revisao: number; escalas: EscalaPrivada[] }
 export type PreviaEscala = { pessoaId: string; mensagem: string }
 
 export const ESCALAS_API = 'http://127.0.0.1:18763'
-export const MODELO_PADRAO = 'Olá, {tratamento}! {escala}\n{turnos}'
 
-export function criarEscalaLocal(id: string, teste = false): EscalaPrivada {
+export function criarEscalaLocal(id: string, teste = false, catalogo: CatalogoModelos | null = null): EscalaPrivada {
   return {
     id, nome: teste ? 'Escala de teste' : 'Nova escala', tipo: 'Equipe', origem: 'manual', teste,
-    turnos: ['Turno 1'], funcoes: ['Responsabilidade 1'], modelo: MODELO_PADRAO,
-    agenda: { dia: 1, hora: '08:00' }, pessoas: [], alocacoes: [],
+    turnos: ['Turno 1'], funcoes: ['Responsabilidade 1'], lembretes: lembretesIniciais(catalogo),
+    horarios: {}, pessoas: [], alocacoes: [],
   }
 }
 
@@ -57,11 +59,12 @@ export function validarParaSalvar(banco: BancoEscalas): string | null {
 export function validarBancoEscalas(valor: unknown): valor is BancoEscalas {
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return false
   const banco = valor as Partial<BancoEscalas>
-  if (banco.versao !== 1 || !Number.isInteger(banco.revisao) || (banco.revisao ?? -1) < 0 || !Array.isArray(banco.escalas)) return false
+  if (banco.versao !== 2 || !Number.isInteger(banco.revisao) || (banco.revisao ?? -1) < 0 || !Array.isArray(banco.escalas)) return false
   return banco.escalas.every((e) => {
     if (!e || typeof e !== 'object' || !Array.isArray(e.turnos) || !Array.isArray(e.funcoes) || !Array.isArray(e.pessoas) || !Array.isArray(e.alocacoes)) return false
-    if (typeof e.id !== 'string' || typeof e.nome !== 'string' || typeof e.tipo !== 'string' || !['publicada', 'manual'].includes(e.origem) || typeof e.teste !== 'boolean' || typeof e.modelo !== 'string') return false
-    if (!e.agenda || !Number.isInteger(e.agenda.dia) || e.agenda.dia < 1 || e.agenda.dia > 7 || !/^\d{2}:\d{2}$/.test(e.agenda.hora)) return false
+    if (typeof e.id !== 'string' || typeof e.nome !== 'string' || typeof e.tipo !== 'string' || !['publicada', 'manual'].includes(e.origem) || typeof e.teste !== 'boolean') return false
+    if (!Array.isArray(e.lembretes) || !e.lembretes.every(validarLembrete)) return false
+    if (!e.horarios || typeof e.horarios !== 'object' || Array.isArray(e.horarios) || !Object.values(e.horarios).every((h) => typeof h === 'string')) return false
     if (!e.turnos.every((t) => typeof t === 'string') || !e.funcoes.every((f) => typeof f === 'string')) return false
     if (!e.pessoas.every((p) => p && typeof p.id === 'string' && typeof p.nomeCompleto === 'string' && typeof p.comoChamar === 'string' && typeof p.telefone === 'string' && typeof p.ativo === 'boolean' && typeof p.bloqueado === 'boolean')) return false
     return e.alocacoes.every((a) => a && typeof a.pessoaId === 'string' && typeof a.data === 'string' && typeof a.turno === 'string' && typeof a.funcao === 'string')
@@ -116,6 +119,9 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
   const [chaveDigitada, setChaveDigitada] = useState('')
   const [chave, setChave] = useState('')
   const [banco, setBanco] = useState<BancoEscalas | null>(null)
+  const [salvo, setSalvo] = useState<BancoEscalas | null>(null)
+  const [catalogo, setCatalogo] = useState<CatalogoModelos | null>(null)
+  const [lembretePrevia, setLembretePrevia] = useState('semanal')
   const [alterado, setAlterado] = useState(false)
   const [selecionada, setSelecionada] = useState('')
   const [mensagem, setMensagem] = useState('')
@@ -139,9 +145,7 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
     setAlocacaoPessoa(''); setAlocacaoData(''); setAlocacaoTurno(''); setAlocacaoFuncao('')
   }, [escala?.id])
 
-  const conectar = async () => {
-    const credencial = chaveDigitada.trim()
-    if (!credencial) { setErro('Informe a chave temporária da API.'); return }
+  const carregarComChave = async (credencial: string, origemTexto: string) => {
     const idGeracao = ++geracao.current
     controlador.current?.abort()
     controlador.current = new AbortController()
@@ -150,32 +154,68 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
       const carregado = await requisicao<unknown>(credencial, '/escalas', 'GET', undefined, controlador.current.signal)
       if (idGeracao !== geracao.current) return
       if (!validarBancoEscalas(carregado)) throw new Error('O cadastro recebido está em formato inválido.')
-      setBanco(carregado); setAlterado(false); setChave(credencial); setSelecionada(carregado.escalas[0]?.id ?? ''); setChaveDigitada('')
-      setMensagem('Cadastro privado carregado nesta sessão.')
+      const modelos = await requisicao<CatalogoModelos>(credencial, '/modelos', 'GET', undefined, controlador.current.signal).catch(() => null)
+      if (idGeracao !== geracao.current) return
+      setCatalogo(modelos)
+      setBanco(carregado); setSalvo(carregado); setAlterado(false); setChave(credencial); setSelecionada(carregado.escalas[0]?.id ?? ''); setChaveDigitada('')
+      setMensagem(origemTexto)
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível carregar o cadastro.') }
     finally { if (idGeracao === geracao.current) setOcupado(false) }
   }
 
+  const conectar = async () => {
+    const credencial = chaveDigitada.trim()
+    if (!credencial) { setErro('Informe a chave temporária da API.'); return }
+    await carregarComChave(credencial, 'Cadastro privado carregado nesta sessão.')
+  }
+
+  // Atalho de um clique (SOL-20261229-28): troca o código de um uso pela chave da sessão.
+  useEffect(() => {
+    const codigo = consumirCodigoDeAcesso()
+    if (!codigo) return
+    setOcupado(true); setMensagem('Conectando pelo atalho da estação…')
+    fetch(`${ESCALAS_API}/sessao/trocar`, { method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) })
+      .then(async (r) => {
+        const corpo: unknown = await r.json().catch(() => null)
+        const chaveRecebida = corpo && typeof corpo === 'object' && 'chave' in corpo && typeof corpo.chave === 'string' ? corpo.chave : ''
+        if (!r.ok || !chaveRecebida) throw new Error('O código do atalho expirou ou já foi usado. Abra o atalho de novo.')
+        await carregarComChave(chaveRecebida, 'Conectado pelo atalho. O cadastro fica só na memória desta página.')
+      })
+      .catch((falha: unknown) => { setOcupado(false); setMensagem(''); setErro(falha instanceof Error && falha.message.startsWith('O código') ? falha.message : 'Não foi possível conectar pelo atalho. Confira se a janela do atalho continua aberta.') })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const desconectar = () => {
     geracao.current += 1
     controlador.current?.abort(); controlador.current = null
-    setChave(''); setChaveDigitada(''); setBanco(null); setAlterado(false); setSelecionada(''); setPrevias([]); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')
+    setChave(''); setChaveDigitada(''); setBanco(null); setSalvo(null); setCatalogo(null); setAlterado(false); setSelecionada(''); setPrevias([]); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')
   }
+
+  const api = useCallback(<T,>(rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal) => requisicao<T>(chave, rota, metodo, corpo, signal), [chave])
 
   const salvar = async () => {
     if (!banco || !chave || ocupado) return
     const motivo = validarParaSalvar(banco)
     if (motivo) { setErro(motivo); return }
+    // Carimbo da versão no relógio de São Paulo (registro, não decide dia de turno).
+    const agoraIso = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date()).replace(' ', 'T')
+    const rascunho: BancoEscalas = { ...banco, escalas: banco.escalas.map((e) => ({
+      ...e, lembretes: versionarModelos(salvo?.escalas.find((s) => s.id === e.id)?.lembretes ?? [], e.lembretes, agoraIso) })) }
+    const aprovadosAlterados = rascunho.escalas.flatMap((e) => e.lembretes.filter((l) => {
+      const antes = salvo?.escalas.find((s) => s.id === e.id)?.lembretes.find((x) => x.id === l.id)
+      const aprovado = antes?.modelo.padrao ? catalogo?.aprovados[antes.modelo.padrao] : undefined
+      return !!antes && !!aprovado && antes.modelo.texto === aprovado.texto && l.modelo.texto !== antes.modelo.texto
+    }).map((l) => `«${l.nome}» (${e.nome})`))
+    if (aprovadosAlterados.length && !window.confirm(`Você está trocando o modelo APROVADO de ${aprovadosAlterados.join(', ')}. O texto anterior fica guardado e pode ser restaurado. Confirmar a troca?`)) return
     const idGeracao = geracao.current
-    const rascunho = banco
     controlador.current?.abort()
     controlador.current = new AbortController()
     setErro(''); setMensagem(''); setOcupado(true)
     try {
-      const salvo = await requisicao<unknown>(chave, '/escalas', 'PUT', rascunho, controlador.current.signal)
+      const gravado = await requisicao<unknown>(chave, '/escalas', 'PUT', rascunho, controlador.current.signal)
       if (idGeracao !== geracao.current) return
-      if (!validarBancoEscalas(salvo)) throw new Error('A API salvou, mas devolveu um cadastro em formato inválido.')
-      setBanco(salvo); setAlterado(false); setMensagem('Alterações salvas na VPS.')
+      if (!validarBancoEscalas(gravado)) throw new Error('A API salvou, mas devolveu um cadastro em formato inválido.')
+      setBanco(gravado); setSalvo(gravado); setAlterado(false); setMensagem('Alterações salvas na VPS.')
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar as alterações.') }
     finally { if (idGeracao === geracao.current) setOcupado(false) }
   }
@@ -188,7 +228,7 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
 
   const criarEscala = (teste = false) => {
     if (!banco) return
-    const nova = criarEscalaLocal(crypto.randomUUID(), teste)
+    const nova = criarEscalaLocal(crypto.randomUUID(), teste, catalogo)
     setBanco({ ...banco, escalas: [...banco.escalas, nova] }); setAlterado(true); setSelecionada(nova.id); setPrevias([]); setMensagem('')
   }
 
@@ -210,7 +250,7 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
     try {
       controlador.current?.abort()
       controlador.current = new AbortController()
-      const r = await requisicao<{ previas: PreviaEscala[] }>(chave, '/previa', 'POST', { id: escala.id, data: dataPrevia, revisao: banco.revisao }, controlador.current.signal)
+      const r = await requisicao<{ previas: PreviaEscala[] }>(chave, '/previa', 'POST', { id: escala.id, data: dataPrevia, revisao: banco.revisao, lembrete: lembretePrevia }, controlador.current.signal)
       if (idGeracao !== geracao.current) return
       setPrevias(r.previas); setMensagem(`${r.previas.length} prévia(s) individual(is) para a semana selecionada.`)
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível gerar as prévias.') }
@@ -255,20 +295,12 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
         {!escala ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center"><Users className="mx-auto h-7 w-7 text-gray-400" /><p className="mt-2 text-sm font-semibold text-gray-800">Nenhuma escala cadastrada</p><p className="mt-1 text-sm text-gray-500">Crie uma equipe para configurar as pessoas e as funções.</p></div> : <>
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-              <h3 className="text-base font-bold text-gray-900">Identificação e mensagem</h3>
+              <h3 className="text-base font-bold text-gray-900">Identificação</h3>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className={estilos.label}>Nome da escala<input className={estilos.campo} value={escala.nome} onChange={(e) => atualizarEscala({ nome: e.target.value })} title="Nome que identifica esta equipe" /></label>
                 <label className={estilos.label}>Tipo de equipe<input className={estilos.campo} value={escala.tipo} onChange={(e) => atualizarEscala({ tipo: e.target.value })} title="Ex.: limpeza, som ou recepção" /></label>
               </div>
-              <label className={`${estilos.label} mt-4`}>Modelo da mensagem
-                <textarea className={`${estilos.campo} min-h-24`} value={escala.modelo} onChange={(e) => atualizarEscala({ modelo: e.target.value })} title="Use {tratamento}, {escala} e {turnos} para inserir os dados de cada pessoa" />
-              </label>
-              <p className="mt-2 text-xs leading-relaxed text-gray-500">Campos disponíveis: <code>{'{tratamento}'}</code>, <code>{'{escala}'}</code> e <code>{'{turnos}'}</code>. A prévia mostra só os turnos de cada pessoa.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className={estilos.label}>Dia do aviso<select className={estilos.campo} value={escala.agenda.dia} onChange={(e) => atualizarEscala({ agenda: { ...escala.agenda, dia: Number(e.target.value) } })} title="Dia da semana em que a prévia entra na agenda"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="7">Domingo</option></select></label>
-                <label className={estilos.label}>Horário local<input type="time" className={estilos.campo} value={escala.agenda.hora} onChange={(e) => atualizarEscala({ agenda: { ...escala.agenda, hora: e.target.value } })} title="Horário programado no fuso de São Paulo" /></label>
-              </div>
-              <p className="mt-2 text-xs text-gray-500">A agenda fica registrada como configuração. O disparo real depende do agendador protegido da VPS.</p>
+              <p className="mt-3 text-xs leading-relaxed text-gray-500">Mensagens, dias e horários dos avisos ficam em <strong>Mensagens e lembretes</strong>, logo abaixo. O envio às pessoas da escala só acontece com o envio geral ligado na VPS.</p>
             </section>
 
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -278,6 +310,12 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
               <label className={`${estilos.label} mt-4`}>Funções ou responsabilidades<input className={estilos.campo} value={funcoesTexto} onChange={(e) => setFuncoesTexto(e.target.value)} onBlur={() => atualizarEscala({ funcoes: separarOpcoes(funcoesTexto) })} title="Digite funções separadas por vírgula. As alterações só são salvas ao escolher Salvar cadastro." placeholder="Ex.: recepção, áudio, apoio" /></label>
             </section>
           </div>
+
+          <EditorDeLembretes key={escala.id} escalaId={escala.id} escalaNome={escala.nome}
+            salva={!!salvo?.escalas.some((s) => s.id === escala.id)} idsSalvos={salvo?.escalas.find((s) => s.id === escala.id)?.lembretes.map((l) => l.id) ?? []} lembretes={escala.lembretes} horarios={escala.horarios}
+            turnos={escala.turnos} catalogo={catalogo} ocupado={ocupado} api={api}
+            nomeDe={(id) => { const p = escala.pessoas.find((x) => x.id === id); return p?.comoChamar || p?.nomeCompleto || 'Pessoa da escala' }}
+            aoMudar={(mudanca) => atualizarEscala(mudanca)} />
 
           <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -335,9 +373,12 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
           </section>
 
           <section className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5">
-            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-indigo-700" /><h3 className="text-base font-bold text-gray-900">Prévia semanal individual</h3></div>
-            <p className="mt-1 text-sm text-gray-600">A VPS prepara uma mensagem para cada pessoa ativa com os dias em que ela está escalada.</p>
+            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-indigo-700" /><h3 className="text-base font-bold text-gray-900">Prévia individual de todos</h3></div>
+            <p className="mt-1 text-sm text-gray-600">A VPS prepara, com o modelo salvo, a mensagem de cada pessoa ativa escalada no período do lembrete escolhido.</p>
             <div className="mt-4 flex flex-wrap items-end gap-3">
+              <label className={`${estilos.label} min-w-48`}>Lembrete<select className={estilos.campo} value={lembretePrevia} disabled={ocupado} onChange={(e) => { setLembretePrevia(e.target.value); setPrevias([]) }} title="Escolhe qual lembrete simular">
+                {escala.lembretes.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
+              </select></label>
               <label className={`${estilos.label} min-w-48`}>Data de referência<input type="date" className={estilos.campo} value={dataPrevia} disabled={ocupado} onChange={(e) => { geracao.current += 1; controlador.current?.abort(); setOcupado(false); setDataPrevia(e.target.value); setPrevias([]); setMensagem('') }} title="Escolhe uma data dentro da semana que deseja conferir" /></label>
               <button type="button" disabled={ocupado || alterado || !dataPrevia} onClick={() => void gerarPrevia()} title={alterado ? 'Salve as alterações antes de preparar as prévias' : 'Gera apenas prévias. Não envia mensagens'} className={estilos.botao}><RefreshCw className="h-4 w-4" /> {ocupado ? 'Preparando…' : 'Gerar prévias'}</button>
               <span className="text-xs text-gray-500">Prévia apenas · nenhum envio</span>
