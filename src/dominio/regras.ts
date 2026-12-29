@@ -489,8 +489,9 @@ const D8: Regra = {
  * decisão é REPROVAR. Falhar fechado é a única saída honesta — sem o calendário, uma regra que
  * "aprova porque não tinha o que conferir" é indistinguível de uma regra desligada.
  */
-function gradeEsperada(ctx: Contexto): Turno[] | null | 'data-impossivel' {
+function gradeEsperada(ctx: Contexto, capacidadePadrao?: number): Turno[] | null | 'data-impossivel' {
   if (!ctx.config) return null
+  const capacidade = capacidadePadrao ?? ctx.config.capacidadePadrao
   /*
     🔴 `construirGrade` passou a RECUSAR data impossível em 05/08/2026 (ver lá o porquê). Uma regra,
     porém, não pode estourar: quem chama a validação espera um relatório, e um erro atravessando D11
@@ -502,7 +503,7 @@ function gradeEsperada(ctx: Contexto): Turno[] | null | 'data-impossivel' {
       inicio: ctx.bloco.inicio,
       fim: ctx.bloco.fim,
       malha: ctx.bloco.malha,
-      capacidadePadrao: ctx.config.capacidadePadrao,
+      capacidadePadrao: capacidade,
       santaCeia: ctx.config.santaCeia,
     })
   } catch {
@@ -677,7 +678,8 @@ const D11: Regra = {
   explicacao:
     'A escala cobre todos os dias e turnos que o período exige — nem falta dia, nem sobra dia que não é de culto. É o que impede publicar uma escala vazia ou pela metade.',
   avaliar(ctx) {
-    const esperada = gradeEsperada(ctx)
+    // -1 identifica regra sem capacidade explícita e preserva a capacidade gravada no turno.
+    const esperada = gradeEsperada(ctx, -1)
     if (esperada === 'data-impossivel')
       return {
         id: D11.id, titulo: D11.titulo, familia: 'DURA', status: 'falha',
@@ -714,18 +716,28 @@ const D11: Regra = {
         violacoes: [],
       }
 
-    const chave = (t: Turno) => `${t.data}|${t.tipo}`
-    const noBloco = new Set(ctx.bloco.turnos.map(chave))
-    const devidos = new Set(esperada.map(chave))
-    const faltando = esperada.filter((t) => !noBloco.has(chave(t)))
-    const sobrando = ctx.bloco.turnos.filter((t) => !devidos.has(chave(t)))
+    const chaveBase = (t: Turno) => JSON.stringify([t.data, t.tipo, t.rotulo ?? ''])
+    const pendentes = ctx.bloco.turnos.slice()
+    const faltando: Turno[] = []
+    for (let i = 0; i < esperada.length; i++) {
+      const t = esperada[i]
+      const capacidadeExplicita = t.capacidade !== -1
+      const indice = pendentes.findIndex((real) => chaveBase(real) === chaveBase(t) &&
+        (!capacidadeExplicita || real.capacidade === t.capacidade))
+      if (indice < 0) faltando.push(t)
+      else pendentes.splice(indice, 1)
+    }
+    const sobrando = pendentes
 
     // Poucos exemplos, e o total ao lado: cem violações iguais não informam mais que três.
-    for (const t of faltando.slice(0, 5))
-      v.push({ data: t.data, mensagem: `falta o turno de ${formatarBR(t.data)} ${ROTULO_TURNO[t.tipo]}` })
+    for (let i = 0; i < Math.min(faltando.length, 5); i++) {
+      const t = faltando[i]
+      const capacidadeExplicita = t.capacidade !== -1
+      v.push({ data: t.data, mensagem: `falta o turno de ${formatarBR(t.data)} ${ROTULO_TURNO[t.tipo]}${t.rotulo ? ` (${t.rotulo})` : ''}${capacidadeExplicita ? ` com ${t.capacidade} vaga(s)` : ''}` })
+    }
     if (faltando.length > 5) v.push({ mensagem: `… e mais ${faltando.length - 5} turno(s) faltando` })
     for (const t of sobrando.slice(0, 5))
-      v.push({ data: t.data, mensagem: `${formatarBR(t.data)} ${ROTULO_TURNO[t.tipo]} não é dia de culto nesta malha` })
+      v.push({ data: t.data, mensagem: `${formatarBR(t.data)} ${ROTULO_TURNO[t.tipo]}${t.rotulo ? ` (${t.rotulo})` : ''} com ${t.capacidade} vaga(s) não corresponde a uma regra da malha` })
     if (sobrando.length > 5) v.push({ mensagem: `… e mais ${sobrando.length - 5} turno(s) sobrando` })
 
     return ok(

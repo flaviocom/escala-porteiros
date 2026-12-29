@@ -44,6 +44,9 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 **Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos aos irmãos continuam
 **desligados** (envio geral desligado, STOP presente); o agendador já está instalado e só conta.
 
+## 29/12 · SOL-20261229-131 — capacidades por dia e turno
+Simulação 2027: 220 turnos, 544 vagas, piso e menor distância de 7 dias incluindo dezembro. Catálogo: 17 regras, zero falhas obrigatórias e Q4 avisando repetição de grupos (32 das 75 formações distintas ocorreram 3+ vezes). Conferência: oito promessas, zero furos. Bloco publicado intacto. Ver [`docs/VAGAS_POR_TURNO.md`](docs/VAGAS_POR_TURNO.md).
+
 ## 29/12 · Acesso em um clique sem pedido de permissão (S-081)
 
 SOL-20261229-72. Na R5, o atalho falhava de duas formas: caía sem console e a página pública pedia

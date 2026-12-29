@@ -120,6 +120,8 @@ try {
   // ── Gerar uma escala, que é o que se publica ───────────────────────────────────────────────────
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(900)
+  await pagina.getByLabel('Domingo · Manhã').fill('2')
+  await pagina.getByLabel('Domingo · Noite').fill('4')
   // ⚠️ UM MÊS, não dois. Este passo entrou no gate gerando 01/01 → 28/02 e virou o mais lento de
   // todos — o gate deixou de caber numa espera razoável, e gate que ninguém consegue rodar é gate
   // desligado. Um mês exercita exatamente as mesmas peças: o botão, o `fetch`, o base64, a ordem das
@@ -150,6 +152,21 @@ try {
   conferir('🔴 chegou nas DUAS pastas (subir em só uma é o erro que não avisa)',
     caminhos.some((c) => c.startsWith('public/')) && caminhos.some((c) => c.startsWith('docs/')),
     caminhos.join(' · ') || 'NADA chegou ao servidor')
+
+  const arquivosConfig = recebido.filter((r) => r.caminho.endsWith('dados/config.json'))
+  let capacidadesDivergentesGravadas = false
+  if (arquivosConfig.length === 2) {
+    try {
+      const configuracao = JSON.parse(arquivosConfig[0].conteudo)
+      const domingo = configuracao.malhaPadrao.regras.filter((regra) => regra.diaSemana === 0)
+      capacidadesDivergentesGravadas = domingo.length === 2 &&
+        domingo.find((regra) => regra.turnos.includes('MANHA'))?.capacidade === 2 &&
+        domingo.find((regra) => regra.turnos.includes('NOITE'))?.capacidade === 4 &&
+        arquivosConfig.every((r) => r.conteudo === arquivosConfig[0].conteudo)
+    } catch { capacidadesDivergentesGravadas = false }
+  }
+  conferir('🔴 config.json guarda capacidades distintas para manhã e noite', capacidadesDivergentesGravadas,
+    capacidadesDivergentesGravadas ? 'domingo manhã=2 · domingo noite=4 nas duas pastas' : `${arquivosConfig.length} arquivo(s) de configuração recebidos`)
 
   const iguais = blocos.length === 2 && blocos[0].conteudo === blocos[1].conteudo
   conferir('🔴 o conteúdo das duas pastas é IDÊNTICO', iguais,

@@ -33,9 +33,10 @@ como parametrizar, de forma geral, um evento que ocorre num dia da semana e hor�
 
 1. **Horário de início e fim** — hoje o evento é um TIPO fixo (`MANHA`/`TARDE`/`NOITE`); o pedido é
    hora real (`inicio: "09:00"`, `fim: "11:30"`), com o tipo virando rótulo derivado ou livre;
-2. **Tela para editar a malha** — hoje a `MALHA_ATUAL` é cravada em `src/dominio/malha.ts`; o
-   administrador precisa criar/editar regras sem tocar código (mesma família da identidade, que já
-   é dado);
+2. **Tela para editar os dias, turnos e recorrência da malha** — a quantidade de pessoas por regra
+   já pode ser ajustada na área de gerar, inclusive separando turnos do mesmo dia. Ainda falta ao
+   administrador criar/editar os dias, turnos e recorrências sem tocar código (mesma família da
+   identidade, que já é dado);
 3. **Evento avulso em DATA específica** (culto extra, evento único) — hoje só há recorrência + o
    dia especial *sem* expediente; falta o avulso *com* expediente;
 4. **Vocabulário neutro configurável** — "culto" → "evento/atividade", "ensaio" → rótulo livre,

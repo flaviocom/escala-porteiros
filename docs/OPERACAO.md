@@ -44,13 +44,16 @@ Em **github.com → Settings → Developer settings → Personal access tokens �
 
 1. Escolha **de** e **até**. Datas anteriores a hoje ficam bloqueadas — passado divulgado não se
    reescreve.
-2. Clique em **Gerar escala**.
-3. Leia a conferência. **Vermelho trava a publicação; amarelo é informação.**
-4. Se não gostar, **Gerar outra combinação** — muda o sorteio e monta outras oito. Se a escala sair
+2. Em **Pessoas necessárias por dia e turno**, confira a quantidade de cada linha da malha. Dias
+   e turnos repetidos aparecem separados e podem ter quantidades diferentes. A escolha fica no
+   rascunho até o fim do dia em São Paulo e acompanha a publicação em `config.json`.
+3. Clique em **Gerar escala**.
+4. Leia a conferência. **Vermelho trava a publicação; amarelo é informação.**
+5. Se não gostar, **Gerar outra combinação** — muda o sorteio e monta outras oito. Se a escala sair
    **idêntica**, a tela avisa: não é defeito, é o sistema dizendo que já achou a melhor que consegue
    para este período e este elenco. Para obter outra de verdade, mude a **entrada** (o período, quem
    está ativo, as restrições, as pessoas por turno).
-5. **Publicar.**
+6. **Publicar.**
 
 ⚠️ **Gerar de novo produz uma combinação diferente.** Se a escala atual já foi divulgada e está boa,
 não gere: só publique quando quiser mesmo mudar.

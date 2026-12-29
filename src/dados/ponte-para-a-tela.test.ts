@@ -34,6 +34,14 @@ describe('paraShifts — a conversão que a tela inteira consome', () => {
     expect(s[0].assignedBrothers).toEqual(['ana', 'luiz', 'caio'])
   })
 
+  it('cada capacidade configurada chega intacta à tela', () => {
+    const s = paraShifts([
+      turno('2026-09-06', 'MANHA', ['ana', 'luiz'], { capacidade: 2 }),
+      turno('2026-09-06', 'NOITE', ['caio', 'ana', 'luiz'], { capacidade: 3 }),
+    ])
+    expect(s.map((x) => x.capacity)).toEqual([2, 3])
+  })
+
   it('🔴 a DATA chega inteira, e é lida em hora local — não em UTC', () => {
     const s = paraShifts([turno('2026-09-06', 'NOITE', ['ana'])])
     // Valores absolutos: `getMonth()` é base zero, então 8 é setembro.

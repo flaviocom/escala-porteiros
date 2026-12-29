@@ -17,6 +17,12 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MES = process.argv[2] ?? '2026-08'
 const PORTA = 4179
 const SAIDA = join(RAIZ, 'capturas')
+const dadosPublicados = JSON.parse(readFileSync(join(RAIZ, 'docs', 'dados', 'blocos.json'), 'utf8'))
+const turnosPublicados = dadosPublicados.blocos.flatMap((bloco) => bloco.turnos)
+const capacidadesEsperadas = [...new Set(turnosPublicados
+  .filter((turno) => !turno.santaCeia && (MES === 'tudo' || turno.data.startsWith(`${MES}-`)))
+  .map((turno) => turno.capacidade ?? turno.pessoas.length)
+  .filter((capacidade) => capacidade > 0))].sort((a, b) => a - b)
 
 mkdirSync(SAIDA, { recursive: true })
 console.log(`GERANDO A IMAGEM PELO BOTÃO — mês ${MES}\n`)
@@ -87,12 +93,14 @@ try {
         if (linhas.length === 2 && linhas[0] === linhas[1]) duplicados.push(linhas[0].slice(0, 40))
       }
       const texto = raiz.textContent ?? ''
-      const rodape = texto.match(/(\d+)\s+\S+\s+por turno/)
+      const textoRodape = texto.split('Gerado em').at(-1)?.split('·').slice(1).join('·') ?? ''
+      const rodape = [...textoRodape.matchAll(/(\d+(?:\s+ou\s+\d+)*)\s+.+?\s+por turno/g)]
+        .flatMap((m) => m[1].split(/\s+ou\s+/).map(Number))
       w.__medidasDaImagem.push({
         caracteres: texto.length,
         cortados: [...new Set(cortados)],
         duplicados: [...new Set(duplicados)],
-        rodape: rodape ? Number(rodape[1]) : null,
+        rodape,
       })
     }
     new MutationObserver((muts) => {
@@ -164,11 +172,16 @@ try {
     erros.push('a medição de conteúdo da imagem não rodou')
   }
   for (const [i, m] of medidas.entries()) {
-    console.log(`    imagem ${i + 1}: ${m.caracteres} caracteres · cortados ${m.cortados.length} · duplicados ${m.duplicados.length} · rodapé "${m.rodape ?? '(não achei)'} por turno"`)
+    console.log(`    imagem ${i + 1}: ${m.caracteres} caracteres · cortados ${m.cortados.length} · duplicados ${m.duplicados.length} · capacidades no rodapé [${(m.rodape ?? []).join(', ')}]`)
     if (m.cortados.length) { console.log(`       🔴 cortado: ${m.cortados.slice(0, 3).join(' | ')}`); erros.push(`texto cortado na imagem: ${m.cortados[0]}`) }
     if (m.duplicados.length) { console.log(`       🔴 duplicado: ${m.duplicados.join(' | ')}`); erros.push(`rótulo duplicado na imagem: ${m.duplicados[0]}`) }
-    if (m.rodape == null) erros.push('o rodapé da imagem não diz quantos por turno')
+    if (!m.rodape?.length) erros.push('o rodapé da imagem não diz quantos por turno')
   }
+  const capacidadesMedidas = [...new Set(medidas.flatMap((m) => m.rodape ?? []))].sort((a, b) => a - b)
+  console.log(`  capacidades esperadas pelos turnos publicados no período: [${capacidadesEsperadas.join(', ')}]`)
+  console.log(`  capacidades medidas em todos os rodapés: [${capacidadesMedidas.join(', ')}]`)
+  if (JSON.stringify(capacidadesMedidas) !== JSON.stringify(capacidadesEsperadas))
+    erros.push('a lista completa de capacidades no rodapé diverge dos turnos publicados no período')
 
   console.log(`  nome sugerido pelo site: ${download.suggestedFilename()}`)
   console.log(`  salvo em .............. ${destino}  (${kb} KB)`)

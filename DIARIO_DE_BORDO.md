@@ -1032,3 +1032,17 @@ já divulgados evita duplicar a escala e transferir cadastros pelo repositório.
 **Alteração.** [API de sessão e prévia](docs/telas/ESCALAS_PRIVADAS.md). A trava antiga aceitava
 a nova base vazia pelo nome. O teste reproduz essa falha.
 **Reverter.** Fechar a sessão e manter STOP. Preservar edições e seguir a [reversão](docs/AVISOS_WHATSAPP.md).
+
+## SOL-20261229-131 · 29/12/2026 · Capacidades por dia e turno
+
+A quantidade pertence à regra individual da malha, mantendo `capacidadePadrao` como fallback. O
+administrador precisa preservar essas regras no rascunho e persistir a escolha em `config.json`.
+Dias, turnos e recorrências continuam configurados por arquivo, conforme a fase 2.
+
+Simulação isolada de 2027: 220 turnos, 544 vagas, 14 ativos, piso 7 e distância mínima observada
+7 dias contando dezembro. O catálogo avaliou 17 regras, sem falhas obrigatórias e com aviso Q4 por
+repetição de grupos: 32 das 75 formações distintas apareceram três ou mais vezes. A conferência independente encontrou zero furos em oito
+promessas. Testes reportados: geração 36/36, publicação interceptada 10/10; sem publicação real.
+A inspeção SSH somente leitura dos avisos conferiu 5/5 arquivos. Bloco publicado de 2027 intacto.
+
+Registro: [`docs/VAGAS_POR_TURNO.md`](docs/VAGAS_POR_TURNO.md) · [`diário da solicitação`](docs/historico/SOLICITACOES/2026-12-29.md).

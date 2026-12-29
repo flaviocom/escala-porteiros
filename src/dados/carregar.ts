@@ -289,6 +289,7 @@ export function paraShifts(turnos: Turno[]): Shift[] {
     date: dataLocal(t.data),
     type: t.santaCeia ? 'SANTA_CEIA' : TIPO_PARA_TELA[t.tipo],
     assignedBrothers: t.pessoas,
+    capacity: t.capacidade,
     // A etiqueta do dado, e não uma cravada no componente. Ver `Shift.rotulo`.
     ...(t.rotulo ? { rotulo: t.rotulo } : {}),
   }))

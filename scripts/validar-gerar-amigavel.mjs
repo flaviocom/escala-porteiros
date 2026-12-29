@@ -388,14 +388,18 @@ try {
   }
   const temAviso = async () => /em andamento/.test(await pagina.locator('body').innerText())
 
-  await pagina.locator('#capacidade-padrao').fill('4')
+  const capacidadeManhaDomingo = pagina.getByLabel('Domingo · Manhã')
+  const capacidadeNoiteDomingo = pagina.getByLabel('Domingo · Noite')
+  await capacidadeManhaDomingo.fill('4')
+  await capacidadeNoiteDomingo.fill('2')
   await campoDe.fill(TRIMESTRE.ini)
   await pagina.waitForTimeout(900)
   await recarregar()
   const deVolta = await campoDe.inputValue()
-  const porTurno = await pagina.locator('#capacidade-padrao').inputValue()
+  const porTurno = [await capacidadeManhaDomingo.inputValue(), await capacidadeNoiteDomingo.inputValue()]
   conferir('🔴 o que ele digitou SOBREVIVE ao recarregar',
-    deVolta === TRIMESTRE.ini && porTurno === '4', `De=${deVolta} · por turno=${porTurno}`)
+    deVolta === TRIMESTRE.ini && porTurno[0] === '4' && porTurno[1] === '2',
+    `De=${deVolta} · domingo manhã=${porTurno[0]} · domingo noite=${porTurno[1]}`)
   conferir('🔴 e a tela AVISA que está mostrando rascunho, não o publicado', await temAviso(),
     'rascunho invisível seria pior que nenhum')
 
@@ -405,7 +409,9 @@ try {
   if (await e3.count()) { await e3.click(); await pagina.waitForTimeout(1600) }
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(1100)
-  const semRascunho = !(await temAviso()) && (await pagina.locator('#capacidade-padrao').inputValue()) === '3'
+  const semRascunho = !(await temAviso()) &&
+    (await capacidadeManhaDomingo.inputValue()) === '3' &&
+    (await capacidadeNoiteDomingo.inputValue()) === '3'
   conferir('🔴 "Descartar" devolve o publicado, e o aviso some', semRascunho,
     'sem o descarte ele ficaria preso ao rascunho')
 

@@ -48,6 +48,28 @@ function diaEmSaoPaulo(instante: string): string {
   }
 }
 
+function configMinimamenteValida(config: unknown): config is Configuracao {
+  if (!config || typeof config !== 'object') return false
+  const c = config as Partial<Configuracao>
+  const turnosValidos = new Set(['MANHA', 'TARDE', 'NOITE'])
+  const identidade = c.identidade
+  const pessoa = identidade?.pessoa
+  if (c.versao !== 1 || !Number.isInteger(c.capacidadePadrao) || (c.capacidadePadrao ?? 0) < 1 ||
+    (c.pisoMinimo != null && (!Number.isInteger(c.pisoMinimo) || c.pisoMinimo < 1)) ||
+    !Array.isArray(c.santaCeia) || !c.santaCeia.every((data) => typeof data === 'string') ||
+    !identidade || typeof identidade.titulo !== 'string' || typeof identidade.subtitulo !== 'string' ||
+    typeof identidade.logo !== 'string' || !pessoa || typeof pessoa.singular !== 'string' || typeof pessoa.plural !== 'string' ||
+    !c.malhaPadrao || !Array.isArray(c.malhaPadrao.regras)) return false
+  return c.malhaPadrao.regras.every((regra) => !!regra && Number.isInteger(regra.diaSemana) &&
+      regra.diaSemana >= 0 && regra.diaSemana <= 6 && Array.isArray(regra.turnos) &&
+      regra.turnos.length > 0 && regra.turnos.every((turno) => turnosValidos.has(turno)) &&
+      (regra.capacidade == null || (Number.isInteger(regra.capacidade) && regra.capacidade > 0)) &&
+      (regra.somenteOcorrencia == null || (Number.isInteger(regra.somenteOcorrencia) && regra.somenteOcorrencia > 0)) &&
+      (regra.cadaNDias == null || (Number.isInteger(regra.cadaNDias) && regra.cadaNDias > 0)) &&
+      (regra.ancora == null || typeof regra.ancora === 'string') &&
+      (regra.rotulo == null || typeof regra.rotulo === 'string'))
+}
+
 export interface Rascunho {
   de: string
   ate: string
@@ -73,7 +95,7 @@ export function lerRascunho(): Rascunho | null {
     if (!cru) return null
     const r = JSON.parse(cru) as Partial<Rascunho>
     // Rascunho de uma versão anterior, ou corrompido, não derruba a tela: é ignorado.
-    if (!r || typeof r.de !== 'string' || typeof r.ate !== 'string' || !r.config || !Array.isArray(r.pessoas)) {
+    if (!r || typeof r.de !== 'string' || typeof r.ate !== 'string' || !configMinimamenteValida(r.config) || !Array.isArray(r.pessoas)) {
       return null
     }
     /*
