@@ -31,9 +31,10 @@ VARIAVEIS = {
     "turnos": "lista dos turnos da pessoa no período, um por linha",
     "funcao": "função ou responsabilidade da pessoa",
     "link": "endereço do site da escala",
+    "mudancas": "lista das alterações nos turnos futuros comunicados",
 }
 OPCIONAIS = {"horario", "funcao"}  # linha com variável opcional vazia é omitida
-COBERTURAS = {"semana", "turno"}
+COBERTURAS = {"semana", "turno", "alteracao"}
 TAMANHOS = {"curto": 350, "medio": 700, "longo": 1200}
 LIMITE_TEXTO = 2000
 LIMITE_HISTORICO = 20
@@ -82,6 +83,8 @@ def erros_do_texto(texto, cobertura=None):
         erros.append("o resumo semanal precisa de {turnos}")
     if cobertura == "turno" and not usadas & {"data", "turnos"}:
         erros.append("o lembrete precisa de {data} ou {turnos}")
+    if cobertura == "alteracao" and "mudancas" not in usadas:
+        erros.append("o aviso de alteração precisa de {mudancas}")
     return erros
 
 
@@ -127,7 +130,7 @@ def linha_do_turno(turno, horarios, com_funcao=False):
     return linha
 
 
-def contexto(pessoa_nome, escala_titulo, turnos, inicio, fim, link, horarios=None, com_funcao=False):
+def contexto(pessoa_nome, escala_titulo, turnos, inicio, fim, link, horarios=None, com_funcao=False, mudancas=""):
     """Variáveis de UMA pessoa. `turnos` = lista de {data, tipo, rotulo?, funcao?} ordenada."""
     if not turnos:
         raise ValueError("pessoa sem turno no período")
@@ -148,6 +151,7 @@ def contexto(pessoa_nome, escala_titulo, turnos, inicio, fim, link, horarios=Non
         "turnos": "\n".join(linha_do_turno(t, horarios, com_funcao) for t in turnos),
         "funcao": ", ".join(funcoes),
         "link": link or "",
+        "mudancas": mudancas or "",
     }
 
 
@@ -179,7 +183,22 @@ def lembretes_padrao(pacote="neutro"):
         {"id": "vespera", "nome": "Lembrete de véspera", "ativo": True, "cobertura": "turno",
          "dias": [], "antecedencia": 1, "hora": "18:00",
          "modelo": _modelo_de(f"{pacote}-vespera-v1", "Lembrete no dia anterior ao turno")},
+        {"id": "alteracao", "nome": "Aviso de alteração", "ativo": False, "cobertura": "alteracao",
+         "dias": [1], "antecedencia": 0, "hora": "09:00",
+         "modelo": _modelo_de(f"{pacote}-alteracao-v1", "Avisar somente mudanças nos turnos futuros de cada pessoa")},
     ]
+
+
+def lembrete_alteracao_padrao(pacote="neutro", lembretes_existentes=()):
+    """Cria um aviso de alteração desligado, sem repetir identificadores existentes."""
+    existentes = {item.get("id") for item in lembretes_existentes if isinstance(item, dict)}
+    n = 1
+    identificador = "alteracao"
+    while identificador in existentes:
+        n += 1
+        identificador = f"alteracao-{n}"
+    base = lembretes_padrao(pacote)[2]
+    return {**base, "id": identificador}
 
 
 def _hora_valida(hora):
@@ -293,6 +312,12 @@ def normalizar_escala(escala):
         if _hora_valida(agenda.get("hora")):
             lembretes[0]["hora"] = agenda["hora"]
         e["lembretes"] = lembretes
+    elif isinstance(e.get("lembretes"), list) and not any(
+            isinstance(item, dict) and item.get("cobertura") == "alteracao" for item in e["lembretes"]):
+        # R5 já tinha lembretes personalizados. Acrescenta o novo tipo desligado uma única vez,
+        # preservando o estado e o histórico dos modelos que já estavam salvos.
+        pacote = "igreja" if e.get("origem") == "publicada" else "neutro"
+        e["lembretes"] = [*e["lembretes"], lembrete_alteracao_padrao(pacote, e["lembretes"])]
     e.setdefault("horarios", {})
     e.pop("modelo", None)
     e.pop("agenda", None)
@@ -319,6 +344,8 @@ def vencimento(lembrete, agora):
     `antecedencia` dias à frente."""
     if not lembrete.get("ativo"):
         return None
+    if lembrete.get("cobertura") == "alteracao":
+        return None  # processado pelo detector de publicação, nunca pelo relógio de lembretes
     h, m = map(int, lembrete["hora"].split(":"))
     marcado = agora.replace(hour=h, minute=m, second=0, microsecond=0)
     if not (marcado <= agora < marcado + dt.timedelta(minutes=JANELA_MINUTOS)):

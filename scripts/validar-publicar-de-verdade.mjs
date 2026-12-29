@@ -54,6 +54,7 @@ console.log('📤 O BOTÃO PUBLICAR, APERTADO DE VERDADE\n')
 
 const servidor = await subirServidor({ raiz: RAIZ, porta: PORTA, modo: 'preview' })
 let navegador
+let mensagemPublicacaoFinal = false
 /** O que o "GitHub" recebeu. É sobre isto que as checagens falam. */
 const recebido = []
 
@@ -140,8 +141,42 @@ try {
   conferir('🔴 o botão Publicar está HABILITADO com token no cofre', habilitado,
     habilitado ? 'clicável' : 'desabilitado — o caminho com token não abriu')
   if (habilitado) {
+    let mensagemCancelamento = ''
+    pagina.once('dialog', async (dialogo) => {
+      if (dialogo.type() !== 'confirm') return dialogo.dismiss()
+      mensagemCancelamento = dialogo.message()
+      await dialogo.dismiss()
+    })
     await botaoPublicar.click()
-    await pagina.waitForTimeout(6000)
+    await pagina.waitForTimeout(300)
+    const cancelamentoSeguro = /confirma publicar/i.test(mensagemCancelamento) && recebido.length === 0
+    conferir('🔴 cancelar a confirmação não envia nem grava arquivos', cancelamentoSeguro,
+      cancelamentoSeguro ? 'confirmação descartada; servidor recebeu zero pedidos' : `${recebido.length} gravação(ões); diálogo: ${mensagemCancelamento || 'não apareceu'}`)
+
+    let mensagemConfirmacao = ''
+    pagina.once('dialog', async (dialogo) => {
+      if (dialogo.type() !== 'confirm') return dialogo.dismiss()
+      mensagemConfirmacao = dialogo.message()
+      await dialogo.accept()
+    })
+    await botaoPublicar.click()
+    const esperados = [
+      'public/dados/pessoas.json',
+      'docs/dados/pessoas.json',
+      'public/dados/blocos.json',
+      'docs/dados/blocos.json',
+    ]
+    const prazo = Date.now() + 15_000
+    const concluiu = () => pagina.getByText('O site mostra a escala nova em cerca de um minuto. Ele não saiu do ar em momento nenhum.').count()
+    const chegaramTodos = () => esperados.every((caminho) => recebido.some((arquivo) => arquivo.caminho === caminho))
+    while (Date.now() < prazo && (!(await concluiu()) || !chegaramTodos())) await pagina.waitForTimeout(100)
+    mensagemPublicacaoFinal = (await concluiu()) > 0
+    const todosEsperados = chegaramTodos()
+    conferir('🔴 confirmar a publicação autoriza a gravação no servidor simulado',
+      /confirma publicar/i.test(mensagemConfirmacao) && mensagemPublicacaoFinal && todosEsperados,
+      todosEsperados && mensagemPublicacaoFinal
+        ? `${esperados.length} gravação(ões) esperadas recebidas e mensagem final exibida`
+        : `${recebido.length} gravação(ões); resultado final ${mensagemPublicacaoFinal ? 'exibido' : 'ausente'}; arquivos completos ${todosEsperados ? 'sim' : 'não'}`)
   }
 
   // ── O QUE CHEGOU DO OUTRO LADO ────────────────────────────────────────────────────────────────
@@ -170,9 +205,8 @@ try {
   conferir('acentos sobreviveram à viagem (base64 de UTF-8, não de bytes soltos)', comAcento,
     comAcento ? 'acentos íntegros' : 'nenhum acento encontrado — suspeito')
 
-  const corpo = await pagina.locator('body').innerText()
-  conferir('🔴 a tela AVISA que publicou', /publicad|no ar|sucesso/i.test(corpo),
-    (corpo.split('\n').find((l) => /publicad|no ar|sucesso/i.test(l)) ?? '').trim().slice(0, 70) || 'nenhum aviso')
+  conferir('🔴 a tela mostra o resultado específico da publicação', mensagemPublicacaoFinal,
+    mensagemPublicacaoFinal ? 'confirmação final da nova escala' : 'mensagem de conclusão ausente')
 
   conferir('nenhum erro no console', errosDeConsole.length === 0, errosDeConsole.slice(0, 2).join(' · ') || 'limpo')
 } finally {

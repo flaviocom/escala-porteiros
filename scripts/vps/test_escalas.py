@@ -74,6 +74,18 @@ class TestEscalas(unittest.TestCase):
         self.assertEqual([x["pessoaId"] for x in saida], ["p1"])
         self.assertNotIn("telefone", saida[0])
 
+    def test_previa_de_modelo_alteracao_mostra_variavel_com_explicacao(self):
+        escala = self.escala()
+        lembrete = {"id": "alteracao", "nome": "Aviso de alteração", "ativo": False,
+                    "cobertura": "alteracao", "dias": [1], "antecedencia": 0, "hora": "09:00",
+                    "modelo": {"texto": "Olá {nome}!\n{mudancas}", "objetivo": "mudanças futuras",
+                               "tamanho": "medio", "padrao": None, "versao": 1, "historico": []}}
+        r = escalas.previa_de_modelo(escala, lembrete, lembrete["modelo"]["texto"],
+                                     "2026-12-28", self.bloqueios)
+        self.assertEqual(r["erros"], [])
+        self.assertIn("As mudanças específicas serão preenchidas após a publicação", r["exemplos"][0]["mensagem"])
+        self.assertIn("o aviso de alteração precisa de {mudancas}", escalas.msg.erros_do_texto("Olá {nome}", "alteracao"))
+
     def test_bloqueio_e_inativo_nao_recebem(self):
         escala = self.escala()
         escala["pessoas"][0]["bloqueado"] = True

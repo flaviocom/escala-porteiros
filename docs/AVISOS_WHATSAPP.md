@@ -10,7 +10,44 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
-## R5 · Vigente desde 29/12/2026 (S-080 · SOL-20261229-28, 29 e 30)
+## R6 · Envio geral ligado em 29/12/2026 · S-082
+
+A DEC-20261229-54 autorizou os avisos às 17h31. O envio geral foi ligado às 17h33.
+A [tela de escalas privadas](telas/ESCALAS_PRIVADAS.md) contém o cadastro e os modelos.
+O [diário](historico/SOLICITACOES/2026-12-29.md) registra a conferência do primeiro envio.
+
+**O que dispara o aviso.** Só uma mudança publicada em um período já informado por resumo ou
+lembrete de véspera. Gerar, ajustar ou salvar um rascunho não avisa ninguém. A pessoa recebe em
+uma mensagem os turnos em que entrou, as trocas com antes e depois e os turnos de que foi
+dispensada. Quem continua igual não recebe aviso. O resumo de segunda às 8h e a véspera às 18h
+continuam no horário de São Paulo.
+
+**Histórico privado.** O agendador registra identificadores internos, o intervalo e os turnos
+comunicados junto ao resultado de sucesso. A véspera atualiza apenas o dia correspondente e
+preserva o restante da semana. Testes têm registro separado. Em caso de retorno incerto, conferir a
+mensagem no canal de saída antes de qualquer nova tentativa. Se o site não responder ou a escala
+estiver incompleta, investigar a leitura antes de considerar uma ausência como dispensa.
+
+**Quando chega.** O agendador verifica a publicação a cada dois minutos. A mesma versão precisa
+permanecer estável por pelo menos cinco minutos. Uma nova versão reinicia a espera. O envio de
+mudanças ocorre das 6h até antes das 22h. À noite o sistema preserva a alteração e volta a conferir
+pela manhã. Um turno de hoje só entra antes do início configurado. Quando o horário está em branco,
+os limites locais de manhã, tarde e noite são 9h, 12h e 18h. Para outro período, cadastre o horário
+para que seja possível distingui-lo de um turno passado no próprio dia. Os limites de referência
+não aparecem na mensagem. Cadastre o horário real sempre que ele for conhecido.
+
+**Evitar repetição.** A véspera verifica se os turnos da pessoa já foram informados em uma mudança
+nos 30 minutos anteriores ao horário programado ou na própria janela de envio. Isso também vale para as novas tentativas dentro da janela do lembrete.
+Uma edição que devolve a escala ao estado anterior durante a espera não gera mensagem.
+Se uma pessoa nunca recebeu o lembrete, a comparação com a lista original distingue uma entrada
+nova de uma falha de entrega.
+
+**Operação.** Para suspender os avisos de mudança, desligue apenas esse modelo e salve o cadastro.
+A parada de emergência de todos os envios continua disponível por `python3 disparo.py --envio-geral desligar`.
+Preserve os registros ao restaurar o código. Não remova a lista de bloqueios nem refaça a migração
+da base. O roteiro privado contém a conferência de entrega, a recuperação e a localização dos arquivos.
+
+## R5 · Histórico anterior à ativação de 29/12/2026 (S-080 · SOL-20261229-28, 29 e 30)
 
 **Formato.** Volta o formato aprovado da igreja (*"A paz de Deus, irmão…"*), que a R3 tinha trocado
 por um modelo genérico. Vale para o **resumo semanal** (segunda, 08:00) e para o **lembrete de
@@ -45,7 +82,7 @@ python3 disparo.py --agendado --ensaio --exemplo --agora 2027-01-04T08:00   # en
 python3 disparo.py --teste --lembrete vespera --rotulo SOL-X --enviar       # 1 mensagem [TESTE] ao final 2614
 ```
 
-Cron instalado (VPS em UTC; o script calcula a hora de São Paulo):
+Cron da R5, substituído na R6 (VPS em UTC; o script calcula a hora de São Paulo):
 `*/15 * * * * cd /root/escala_lembrete && /usr/bin/python3 disparo.py --agendado >> disparo.log 2>&1`
 
 **Modo de teste.** Manda **uma** mensagem marcada `[TESTE]` só para o número dono da instância
@@ -80,7 +117,7 @@ encerra o túnel, que de qualquer forma expira em 1 h. Detalhes em [Escalas priv
 5. Em caso de falha, fechar o túnel, preservar a base e sua revisão, manter STOP e restaurar o conjunto
    anterior de scripts a partir da cópia privada. Reconciliar edições posteriores antes de voltar à R2.
 
-## 29/12/2026 · Acesso e teste
+## Histórico de 29/12/2026 · Acesso e teste antes da aprovação
 
 Abra o [administrador](https://flaviocom.github.io/escala-porteiros/#/admin) na estação autorizada.
 O cartão inicial dá acesso ao [cadastro privado](telas/ESCALAS_PRIVADAS.md) e às instruções de uso.
@@ -232,10 +269,3 @@ Cron da R2 (histórico; **não instalar** — a R5 usa o `disparo.py` acima, com
   idempotência desligada, timeout repetindo, dry-run deixando de ser padrão, Santa Ceia entrando,
   remetente não conferido e telefone sem máscara. No TypeScript, desligar a lista branca do
   `pessoasParaPublicar` reprova `src/dominio/pessoas-publicas.test.ts`.
-
-## O que falta para o primeiro envio real
-
-Ver [`BACKLOG.md`](../BACKLOG.md) §P0.3. O dry-run completo passou com `STOP` ligado e zero envios.
-Permanecem pendentes a aprovação do primeiro envio real pelo dono e a confirmação da programação. O
-cron segue ausente. Nomes, telefones e cruzamento individual permanecem somente na VPS. O apoio privado
-contém o guia e provas agregadas, sem dados individuais.

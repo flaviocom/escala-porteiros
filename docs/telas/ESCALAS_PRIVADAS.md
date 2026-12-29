@@ -26,6 +26,31 @@ cinco tentativas erradas fecham a troca. A chave não passa por endereço, hist�
 transferência nem log, e nenhuma porta é aberta para fora. O campo de chave manual continua como
 alternativa. A chave de publicação do site tem outra finalidade.
 
+## Gerar e publicar pelo atalho · S-082
+
+No cadastro conectado, use **Voltar ao gerador**. Escolha o período, gere as opções e confira a
+lista. Na aba de publicação, espere a verificação de acesso. Antes de confirmar, confira o período
+e as pessoas. Uma confirmação real atualiza o site e pode gerar avisos. Para apenas testar a
+geração, pare antes da confirmação e descarte somente o rascunho de teste.
+
+O endereço local e o site público têm armazenamentos separados. O atalho usa a sessão do GitHub
+já autorizada no computador, por um serviço temporário em `127.0.0.1:18764`. A chave de publicação
+não vai para o navegador ou a VPS. O serviço confere a sessão do cadastro, a origem, o repositório
+e a permissão de escrita. Só aceita os três arquivos de dados e suas duas pastas de publicação.
+Se a sessão expirar, reabra o atalho. Se uma gravação for interrompida, confira o histórico antes de
+tentar novamente.
+
+## Conferir mudanças de turno · S-082
+
+Em **Mensagens e lembretes**, selecione **Aviso de alteração**. Edite a saudação e o encerramento,
+mantendo `{mudancas}` no texto. Essa variável recebe as inclusões, trocas e dispensas da pessoa.
+Confira a prévia e use **Salvar cadastro** para aplicar o texto e o interruptor. O teste do modelo
+não altera a escala divulgada. Uma mensagem de dispensa informa o turno que deixou de valer.
+
+Confira também as pessoas dos próximos dias sem WhatsApp no cadastro privado. Se alguém estiver
+bloqueado, a falta do telefone não autoriza contato. O bloqueio continua valendo mesmo com número
+cadastrado. A relação fica restrita à sessão privada.
+
 ## Fluxo do administrador
 
 Escolha uma equipe ou crie uma. Defina nome, tipo, turnos e funções. Cadastre nome completo, forma
@@ -43,9 +68,9 @@ Inspirada na aba «Mensagem + Mídia» do painel de campanhas: à esquerda o que
 
 | Parte da tela | O que faz |
 |---|---|
-| Lista de lembretes | Cada escala tem os seus (porteiros: *Resumo semanal* e *Lembrete de véspera*). **Novo lembrete** cria um desligado |
+| Lista de lembretes | Cada escala tem os seus (porteiros: *Resumo semanal*, *Lembrete de véspera* e *Aviso de alteração*). **Novo lembrete** cria um desligado |
 | Ligado/Desligado | Liga o lembrete na agenda. O envio aos irmãos ainda depende do **envio geral** na VPS |
-| Tipo | *Resumo da semana* (turnos do dia do envio até domingo) ou *Antes de cada turno* |
+| Tipo | *Resumo da semana* (turnos do dia do envio até domingo), *Antes de cada turno* ou *Aviso de alteração* |
 | Quando enviar | Dias, horário (São Paulo) e antecedência em dias (1 = véspera) |
 | Objetivo + Tamanho | Orientação ao motor; **Gerar modelo com o motor** sugere um texto. Nada é salvo nem enviado |
 | Modelo da mensagem | Texto editável; as variáveis entram por clique. Variável desconhecida aparece em vermelho |
@@ -61,7 +86,7 @@ o lembrete escolhido. Nada desta tela envia mensagem.
 
 A API escuta apenas na interface local da VPS; o navegador usa a porta local 18763, encaminhada pelo
 SSH. A chave temporária vai no cabeçalho de autorização. O servidor restringe a origem, recusa
-credencial ausente ou inválida e responde sem cache. Rotas: `GET/PUT /escalas`, `POST /previa`,
+credencial ausente ou inválida e responde sem cache. Rotas: `GET/PUT /escalas`, `POST /escalas/pendencias-contato`, `POST /previa`,
 `GET /modelos`, `POST /modelo/previa`, `POST /modelo/gerar`, `POST /sessao/par` (com chave) e
 `POST /sessao/trocar` (código de um uso). Nenhuma delas publica a escala ou envia mensagem.
 

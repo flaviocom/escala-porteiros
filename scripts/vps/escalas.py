@@ -234,7 +234,7 @@ def titulo_da_escala(escala, publicado=None):
     return escala["nome"]
 
 
-def montar(escala, lembrete, inicio, fim, bloqueios, publicado=None, link=None, texto=None):
+def montar(escala, lembrete, inicio, fim, bloqueios, publicado=None, link=None, texto=None, mudancas=""):
     """Mensagens de um lembrete: [{pessoaId, mensagem}] para quem está ativo, sem bloqueio e
     escalado no período. Só preenche variáveis — não chama motor."""
     if escala["origem"] == "publicada" and publicado is None:
@@ -251,7 +251,7 @@ def montar(escala, lembrete, inicio, fim, bloqueios, publicado=None, link=None, 
         if not turnos:
             continue
         valores = msg.contexto(pessoa["comoChamar"], titulo, turnos, inicio, fim,
-                               link or aw.SITE_PADRAO, escala.get("horarios"), com_funcao)
+                               link or aw.SITE_PADRAO, escala.get("horarios"), com_funcao, mudancas)
         saida.append({"pessoaId": pessoa["id"], "mensagem": msg.preencher(modelo, valores)})
     return saida
 
@@ -278,7 +278,8 @@ def previa_de_modelo(escala, lembrete, texto, data_iso, bloqueios, publicado=Non
     if erros:
         return {"erros": erros, "exemplos": [], "periodo": None}
     _, inicio, fim = msg.periodo_de(lembrete, data_iso)
-    exemplos = montar(escala, lembrete, inicio, fim, bloqueios, publicado, texto=texto)
+    mudancas_exemplo = "[As mudanças específicas serão preenchidas após a publicação.]" if lembrete.get("cobertura") == "alteracao" else ""
+    exemplos = montar(escala, lembrete, inicio, fim, bloqueios, publicado, texto=texto, mudancas=mudancas_exemplo)
     return {"erros": [], "exemplos": exemplos[:3], "total": len(exemplos), "periodo": [inicio, fim]}
 
 

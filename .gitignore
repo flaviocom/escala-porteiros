@@ -59,3 +59,9 @@ contatos.json
 **/.escalas*.json*
 **/.escalas-*.tmp
 **/registro-escalas.jsonl*
+**/alteracoes-pendentes.json*
+**/.alteracoes-*.tmp
+**/registro-testes.jsonl*
+scripts/vps/agenda.jsonl
+scripts/vps/ENVIO_GERAL_LIGADO
+scripts/vps/disparo.log

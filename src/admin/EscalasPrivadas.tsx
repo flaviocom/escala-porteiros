@@ -3,6 +3,7 @@ import { CalendarDays, LockKeyhole, LogOut, Plus, RefreshCw, Save, ShieldCheck, 
 import { consumirCodigoDeAcesso } from './acesso-um-clique'
 import { EditorDeLembretes } from './EditorDeLembretes'
 import { lembretesIniciais, validarLembrete, versionarModelos, type CatalogoModelos, type Lembrete } from './lembretes'
+import { definirSessaoLocal } from './sessao-local'
 
 export type PessoaEscala = {
   id: string
@@ -29,6 +30,7 @@ export type EscalaPrivada = {
 }
 export type BancoEscalas = { versao: 2; revisao: number; escalas: EscalaPrivada[] }
 export type PreviaEscala = { pessoaId: string; mensagem: string }
+type PendenciaContato = { pessoaId: string; nome: string; status: string; bloqueado: boolean }
 
 export const ESCALAS_API = 'http://127.0.0.1:18763'
 
@@ -113,7 +115,7 @@ async function requisicao<T>(chave: string, rota: string, metodo = 'GET', corpo?
   return resultado as T
 }
 
-export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome: string; ativo: boolean }[] }) {
+export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicadas: { id: string; nome: string; ativo: boolean }[]; aoVoltarParaGeracao?: () => void }) {
   const geracao = useRef(0)
   const controlador = useRef<AbortController | null>(null)
   const [chaveDigitada, setChaveDigitada] = useState('')
@@ -129,6 +131,9 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
   const [ocupado, setOcupado] = useState(false)
   const [dataPrevia, setDataPrevia] = useState(() => proximaDataDoDia(1))
   const [previas, setPrevias] = useState<PreviaEscala[]>([])
+  const [pendenciasContato, setPendenciasContato] = useState<PendenciaContato[]>([])
+  const [erroPendencias, setErroPendencias] = useState('')
+  const [carregandoPendencias, setCarregandoPendencias] = useState(false)
   const escala = banco?.escalas.find((e) => e.id === selecionada) ?? banco?.escalas[0]
   const turnosAtuais = escala?.turnos.join(', ') ?? ''
   const funcoesAtuais = escala?.funcoes.join(', ') ?? ''
@@ -157,6 +162,7 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
       const modelos = await requisicao<CatalogoModelos>(credencial, '/modelos', 'GET', undefined, controlador.current.signal).catch(() => null)
       if (idGeracao !== geracao.current) return
       setCatalogo(modelos)
+      definirSessaoLocal(credencial)
       setBanco(carregado); setSalvo(carregado); setAlterado(false); setChave(credencial); setSelecionada(carregado.escalas[0]?.id ?? ''); setChaveDigitada('')
       setMensagem(origemTexto)
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível carregar o cadastro.') }
@@ -191,10 +197,22 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
       headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined)
     geracao.current += 1
     controlador.current?.abort(); controlador.current = null
-    setChave(''); setChaveDigitada(''); setBanco(null); setSalvo(null); setCatalogo(null); setAlterado(false); setSelecionada(''); setPrevias([]); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')
+    definirSessaoLocal(null)
+    setChave(''); setChaveDigitada(''); setBanco(null); setSalvo(null); setCatalogo(null); setAlterado(false); setSelecionada(''); setPrevias([]); setPendenciasContato([]); setErroPendencias(''); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')
   }
 
   const api = useCallback(<T,>(rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal) => requisicao<T>(chave, rota, metodo, corpo, signal), [chave])
+
+  useEffect(() => {
+    if (!chave || !escala || escala.origem !== 'publicada') { setPendenciasContato([]); setErroPendencias(''); setCarregandoPendencias(false); return }
+    const controle = new AbortController()
+    setErroPendencias(''); setCarregandoPendencias(true)
+    api<{ pendenciasContato: PendenciaContato[] }>('/escalas/pendencias-contato', 'POST', { id: escala.id }, controle.signal)
+      .then((r) => { setPendenciasContato(Array.isArray(r.pendenciasContato) ? r.pendenciasContato : []) })
+      .catch((falha: unknown) => { if (!controle.signal.aborted) setErroPendencias(falha instanceof Error ? falha.message : 'Não foi possível conferir os contatos dos próximos dias.') })
+      .finally(() => { if (!controle.signal.aborted) setCarregandoPendencias(false) })
+    return () => controle.abort()
+  }, [api, chave, escala?.id, escala?.origem, salvo?.revisao])
 
   const salvar = async () => {
     if (!banco || !chave || ocupado) return
@@ -269,7 +287,10 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
             <h2 id="titulo-escalas-privadas" className="text-2xl font-bold tracking-tight text-gray-900">Escalas e equipes</h2>
             <p className="mt-2 text-sm leading-relaxed text-gray-600">Cada equipe tem seus turnos, funções, pessoas e mensagem. O cadastro só aparece depois da conexão segura e é apagado desta página ao desconectar.</p>
           </div>
-          {banco && <button type="button" title="Apaga os dados privados desta sessão e fecha o acesso" onClick={desconectar} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"><LogOut className="h-4 w-4" /> Desconectar</button>}
+          {banco && <div className="flex flex-wrap gap-2">
+            {aoVoltarParaGeracao && <button type="button" title="Volta ao gerador mantendo a sessão privada na memória desta aba" onClick={aoVoltarParaGeracao} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-50">Voltar ao gerador</button>}
+            <button type="button" title="Apaga os dados privados desta sessão e fecha o acesso" onClick={desconectar} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"><LogOut className="h-4 w-4" /> Desconectar</button>
+          </div>}
         </div>
         {!banco && <form className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); void conectar() }}>
           <label className={`${estilos.label} flex-1`}>Chave temporária da API
@@ -321,6 +342,14 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
             aoMudar={(mudanca) => atualizarEscala(mudanca)} />
 
           <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            {escala.origem === 'publicada' && <aside className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-labelledby="titulo-pendencias-contato">
+              <h3 id="titulo-pendencias-contato" className="text-sm font-bold text-amber-950">Pessoas escaladas sem WhatsApp nos próximos dias</h3>
+              <p className="mt-1 text-xs text-amber-900">A conferência considera os próximos 7 dias e os bloqueios atuais. Bloqueio impede o aviso e não deve ser removido para contornar a pendência.</p>
+              {erroPendencias && <p role="alert" className="mt-2 text-xs font-semibold text-red-800">{erroPendencias}</p>}
+              {carregandoPendencias && <p className="mt-2 text-xs text-amber-900" aria-live="polite">Conferindo os próximos dias…</p>}
+              {!carregandoPendencias && !erroPendencias && !pendenciasContato.length && <p className="mt-2 text-xs text-amber-900">Nenhuma pendência de contato encontrada.</p>}
+              {!!pendenciasContato.length && <ul className="mt-2 space-y-1 text-sm text-amber-950">{pendenciasContato.map((p) => <li key={p.pessoaId} className="flex flex-wrap items-center gap-2"><strong>{p.nome}</strong><span>· sem WhatsApp ({p.status})</span>{p.bloqueado && <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">Bloqueado · não recebe avisos</span>}</li>)}</ul>}
+            </aside>}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h3 className="text-base font-bold text-gray-900">Pessoas desta escala</h3><p className="mt-1 text-xs text-gray-500">Dados privados. Desativar conserva o histórico; bloquear impede avisos.</p></div>
               {escala.origem === 'publicada' ? (
