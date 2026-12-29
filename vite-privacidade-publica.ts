@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
 import { ehChavePrivada } from './src/dominio/chaves-privadas'
 
-const ARQUIVO_PRIVADO = /(?:contatos|contacts|contactos|bloqueios|exclusoes|exclusions)(?:[._-].*)?\.json(?:\..*)?$/i
+const ARQUIVO_PRIVADO = /(?:escalas|contatos|contacts|contactos|bloqueios|exclusoes|exclusions)(?:[._-].*)?\.json(?:\..*)?$/i
 const TELEFONE_EM_TEXTO = /(?<!\d)(?:\+?55[\s().-]*)?\(?[1-9]\d\)?[\s().-]*(?:9\d{4}|[2-9]\d{3})[\s.-]?\d{4}(?!\d)/
 
 function textoPossuiChavePrivada(texto: string): boolean {
@@ -40,7 +40,7 @@ export function encontrarDadosPrivadosPublicaveis(raizes: readonly string[]): st
   const achados = new Set<string>()
   for (const raiz of raizes) {
     for (const arquivo of arquivosDaArvore(resolve(raiz))) {
-      if (ARQUIVO_PRIVADO.test(arquivo.split(/[\\/]/).pop() ?? '')) achados.add(arquivo)
+      if (/(?:^|[\\/])\.escalas-[^/]+\.tmp$/i.test(arquivo) || ARQUIVO_PRIVADO.test(arquivo.split(/[\\/]/).pop() ?? '')) achados.add(arquivo)
       if (extname(arquivo).toLowerCase() !== '.json') continue
       const texto = readFileSync(arquivo, 'utf8')
       try {

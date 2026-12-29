@@ -76,7 +76,7 @@
     "vivo:publicar": "node scripts/validar-publicar-de-verdade.mjs",
     "experimento:busca-local": "vite-node scripts/experimento-busca-local.mjs",
     "experimento:busca-local:escala": "vite-node scripts/experimento-busca-local-em-escala.mjs",
-    "whatsapp:teste": "python -m unittest scripts/vps/test_avisos_whatsapp.py"
+    "whatsapp:teste": "python -m unittest discover -s scripts/vps -p \"test_*.py\""
   },
   "dependencies": {
     "clsx": "^2.1.1",

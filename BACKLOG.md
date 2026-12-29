@@ -65,11 +65,10 @@ uso é a forma mais forte de aprovação — o item ficou aberto no papel por re
   Cola quando (e se) quiser o motor. Nada trava sem ela.
 
 ### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp (número 4950) 👤
-R1 foi instalada desligada segundo o registro S-075; a S-076 complementa localmente o admin com os
-campos nome completo, número e nome curto de saudação, além de importar/editar/baixar `contatos.json`.
-Este arquivo exportado é transferido para o local privado da VPS. O cadastro fica apenas na memória
-da página, fora dos rascunhos e dos arquivos publicados. O `bloqueios.json` é separado, cumulativo,
-obrigatório e nunca é sobrescrito por essa exportação; contém só IDs e telefones normalizados.
+A [R3](docs/telas/ESCALAS_PRIVADAS.md) usa cadastro autenticado por escala. O horário configurado
+não instala agenda. Antes de ativar, reconferir a prévia da semana, o modelo aprovado, a identidade do
+remetente e os bloqueios. Manter STOP ligado e sem cron até aprovação expressa. Não combinar o
+disparo legado com o novo para a mesma equipe.
 
 **Conferido em 28/12/2026:** na semana de 28/12/2026 a 03/01/2027, os 13 destinatários casaram com a
 escala (13/13), em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas. As três

@@ -617,6 +617,42 @@
       "gatilho": "npm run whatsapp:teste — no gate e no workflow testes.yml de cada PR",
       "proposito": "prova seleção (contato privado, ativo, Santa Ceia, turno passado, janela da semana S-066), mensagens, dry-run sem rede, recusa sem configuração, STOP, conferência do remetente, idempotência e retentativa",
       "portao": "todos os casos verdes; 8 defeitos injetados reprovam a suíte"
+    },
+    {
+      "id": "vps-escalas",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/escalas.py",
+      "ramo": "comunicacao",
+      "gatilho": "Administração de escalas privadas e validação antes da publicação",
+      "proposito": "Migrar a equipe publicada e montar resumos semanais com os bloqueios globais.",
+      "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-api-escalas",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/api_escalas.py",
+      "ramo": "comunicacao",
+      "gatilho": "Administração de escalas privadas e validação antes da publicação",
+      "proposito": "Consultar e editar equipes pelo túnel privado com revisão e prévia sem envio.",
+      "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-test-escalas",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/test_escalas.py",
+      "ramo": "comunicacao",
+      "gatilho": "Administração de escalas privadas e validação antes da publicação",
+      "proposito": "Conferir isolamento, seleção semanal e bloqueios com dados fictícios.",
+      "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-test-api-escalas",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/test_api_escalas.py",
+      "ramo": "comunicacao",
+      "gatilho": "Administração de escalas privadas e validação antes da publicação",
+      "proposito": "Provar autenticação, privacidade e integridade do cadastro com requisições locais.",
+      "portao": "npm run whatsapp:teste"
     }
   ]
 }

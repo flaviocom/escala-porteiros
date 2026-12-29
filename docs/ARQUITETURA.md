@@ -227,3 +227,9 @@ multi-tenant (dois clientes reais, dois bancos, dois logins): isso é a fase 2 c
 em [`FASE2.md`](FASE2.md) §P4.y, com backend e conta própria. Ver [`FASE2.md`](FASE2.md) §P4.w2
 para o que essa trilha destrava (uma malha de exemplo editável sem tocar produção) e o que ainda
 falta (tela de edição da malha, evento avulso — P4.w).
+
+## Sessão privada (S-078)
+
+[Escalas privadas](telas/ESCALAS_PRIVADAS.md) → túnel local autenticado → `scripts/vps/api_escalas.py`
+→ `scripts/vps/escalas.py` → transporte e bloqueios de `avisos_whatsapp.py`. O caminho de prévia
+termina antes do transporte. A publicação estática não depende de a sessão estar aberta.

@@ -10,6 +10,23 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
+## R3 · Procedimento vigente para resumos semanais (S-078)
+
+1. Na estação autorizada, usar o atalho do guia privado. Em [Escalas privadas](telas/ESCALAS_PRIVADAS.md),
+   conectar, escolher a equipe e conferir o modelo, os participantes e a data de referência.
+2. Salvar e gerar a prévia. Conferir separadamente cada destinatário e cada dia. A API não tem rota de envio.
+3. Manter STOP presente e sem cron. A agenda só informa o horário pretendido. O primeiro envio
+   depende de autorização expressa. Não disparar pela rotina anterior após migrar a base.
+4. Para reprodução, usar Python 3.12, o módulo de transporte da R2 e os dois módulos da R3 na mesma
+   pasta privada. Conservar os arquivos de origem e os bloqueios separados. Gerar a base uma única vez
+   com a migração do motor. Testar com `npm run whatsapp:teste` na raiz do projeto.
+5. Em caso de falha, fechar o túnel, preservar a base e sua revisão, manter STOP e restaurar o conjunto
+   anterior de scripts a partir da cópia privada. Reconciliar edições posteriores antes de voltar à R2.
+
+## Histórico das rodadas 1 e 2
+
+As instruções abaixo descrevem a implementação anterior. A troca manual de arquivo foi substituída pela sessão privada.
+
 ## O pedido
 
 *"Eu quero enviar mensagens via WhatsApp do meu número 4950 para os irmãos quando eles estão

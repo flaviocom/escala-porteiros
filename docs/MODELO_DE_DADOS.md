@@ -236,3 +236,13 @@ npm run vivo:conferir
 
 Abre o site publicado num navegador de verdade e compara, dia a dia e nome a nome, com o JSON.
 Hoje: **131 dias e 543 nomes, 0 divergências**.
+
+## Base privada de equipes (S-078)
+
+O arquivo privado `escalas.json` contém versão, revisão para concorrência e uma lista de escalas.
+Cada escala tem id, nome, tipo, origem publicada ou manual, indicação de teste, turnos, funções,
+modelo e agenda (dia ISO de 1 a 7 e hora de São Paulo). O id da pessoa liga nome completo,
+tratamento, telefone, estado ativo e bloqueio às alocações locais de data, turno e função.
+A base publicada mantém os identificadores anteriores. A migração consulta os contatos da R2
+e as exclusões independentes da VPS. A [tela](telas/ESCALAS_PRIVADAS.md) não grava na árvore pública.
+Reversão e sequência de instalação em [Avisos](AVISOS_WHATSAPP.md).

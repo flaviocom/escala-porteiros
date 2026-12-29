@@ -21,7 +21,7 @@ com `FECHADA em HH:MM SP — continua em <próximo arquivo>` e abre o próximo (
 | 04/09/2026 | [`2026-09-04.md`](2026-09-04.md) | Fechamento automático noturno — 3 commits do dia (`BACKLOG.md` §P0.0: campanhas de WhatsApp aqui seguem o desenho de Carteira de Envio fechado hoje no CHARMway-ERP), sem solicitação interativa registrada. |
 | 06/10/2026 | [`2026-10-06.md`](2026-10-06.md) | Fechamento automático noturno — 1 commit do dia (aviso no `AGENTS.md` sobre a revogação dos pare-e-pergunte de negócio, decisão do dono propagada de `_padroes-globais`), sem solicitação interativa registrada. |
 | 03/11/2026 | [`2026-11-03.md`](2026-11-03.md) | Distanciamento de 1 dia medido por fora (piso 4 em 10 períodos com os dados publicados — o 1 não reproduziu) e criado o campo "distância mínima" (`pisoMinimo`) na geração, com prova de mordida. |
-| 28/12/2026 | [`2026-12-28.md`](2026-12-28.md) | S-075: avisos individuais instalados desligados; S-076: cadastro privado e saudação complementados; S-077: dry-run semanal 13/13, sem faltantes, ambiguidades ou envios; `STOP` ligado, sem cron. Dados individuais e cruzamento nominal somente na VPS; apoio privado com guia e provas agregadas. Aprovação do primeiro envio e programação pendentes. |
+| 28/12/2026 | [`2026-12-28.md`](2026-12-28.md) | S-078 · equipes privadas e prévias por escala. S-075: avisos individuais instalados desligados; S-076: cadastro privado e saudação complementados; S-077: dry-run semanal 13/13, sem faltantes, ambiguidades ou envios; `STOP` ligado, sem cron. Dados individuais e cruzamento nominal somente na VPS; apoio privado com guia e provas agregadas. Aprovação do primeiro envio e programação pendentes. |
 
 ---
 

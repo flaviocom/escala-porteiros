@@ -542,6 +542,16 @@ class TestPrincipal(unittest.TestCase):
         self.assertIn("EVOLUTION_API_URL", err)
         self.assertEqual((falsa.posts, falsa.gets), ([], []))
 
+    def test_cadastro_migrado_recusa_envio_com_contatos_antigos(self):
+        from unittest.mock import patch
+        with patch.object(aw, "AQUI", self.dir.name):
+            with open(os.path.join(self.dir.name, "escalas.json"), "w", encoding="utf-8") as arq:
+                arq.write("{}")
+            rc, _, erro, falsa = self.cli("--modo", "semanal", "--data", "2026-12-28", "--enviar")
+        self.assertEqual(rc, aw.SAIDA_RECUSADO)
+        self.assertIn("migrado", erro)
+        self.assertEqual(falsa.gets + falsa.posts, [])
+
     def test_stop_bloqueia_envio_real(self):
         open(os.path.join(self.dir.name, "STOP"), "w").close()
         rc, _, err, falsa = self.cli("--modo", "diario", "--data", "2026-12-30", "--enviar")
@@ -619,6 +629,79 @@ class TestPrincipal(unittest.TestCase):
         self.assertEqual(rc, aw.SAIDA_RECUSADO)
         self.assertIn("bloqueios", err)
         self.assertEqual(falsa.gets, [])
+
+
+
+class TestAgendaPrivada(unittest.TestCase):
+    """Nenhum teste abre a rede. Até a identidade da instância é simulada."""
+
+    def setUp(self):
+        import hashlib
+        from pathlib import Path
+        from unittest.mock import patch
+        from scripts.vps import escalas
+        self.motor = escalas
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.raiz = Path(pasta.name)
+        self.origem = self.raiz / "escalas.json"
+        self.stop = self.raiz / "STOP"
+        self.tel = "11" + "9" * 9
+        bloqueios = self.raiz / "bloqueios.json"
+        bloqueios.write_text(json.dumps({"versao": 1, "ids": ["fora"], "telefones": [self.tel]}))
+        self.amb = {"ESCALAS_BLOQUEIOS_SHA256": hashlib.sha256(bloqueios.read_bytes()).hexdigest(),
+                    "EVOLUTION_API_URL": "http://localhost", "EVOLUTION_INSTANCE": "simulada", "EVOLUTION_API_KEY": "simulada",
+                    "EVOLUTION_NUMERO_SUFIXO": self.tel[-9:]}
+        self.equipe = {"id": "som", "nome": "Equipe fictícia", "tipo": "Áudio", "origem": "manual",
+                       "teste": False, "turnos": ["Tarde"], "funcoes": ["Mesa"],
+                       "agenda": {"dia": 1, "hora": "08:00"}, "modelo": "{tratamento}: {turnos}",
+                       "pessoas": [{"id": "p1", "nomeCompleto": "Participante fictício", "comoChamar": "Teste",
+                                    "telefone": "11" + "9" * 8 + "7", "ativo": True, "bloqueado": False}],
+                       "alocacoes": [{"pessoaId": "p1", "data": "2026-12-30", "turno": "Tarde", "funcao": "Mesa"}]}
+        def substituir(obj, campo, *args):
+            p = patch.object(obj, campo, *args)
+            self.addCleanup(p.stop)
+            return p.start()
+        substituir(escalas, "__file__", str(self.raiz / "escalas.py"))
+        self.agora = substituir(escalas.aw, "hoje_sao_paulo")
+        from datetime import datetime
+        self.agora.return_value = datetime(2026, 12, 28, 8, 0)
+        self.cliente = substituir(escalas.aw, "Evolution").return_value
+        self.cliente.conferir_remetente.return_value = {"dono": "55" + self.tel, "estado": "open"}
+        self.cliente.enviar_texto.return_value = {"resultado": "enviado"}
+
+    def executar(self):
+        self.origem.write_text(json.dumps({"versao": 1, "revisao": 0, "escalas": [self.equipe]}))
+        texto = io.StringIO()
+        with redirect_stdout(texto):
+            retorno = self.motor.principal(["--escala", self.equipe["id"], "--enviar"], ambiente=self.amb)
+        self.assertNotIn(self.equipe["pessoas"][0]["telefone"], texto.getvalue())
+        return retorno
+
+    def test_entrega_simulada_uma_vez_por_equipe_e_semana(self):
+        self.assertEqual(self.executar(), 0)
+        self.assertEqual(self.executar(), 0)
+        self.cliente.enviar_texto.assert_called_once()
+        self.assertIn("30/12/2026", self.cliente.enviar_texto.call_args.args[1])
+        self.equipe["id"] = "outra"
+        self.assertEqual(self.executar(), 0)
+        self.assertEqual(self.cliente.enviar_texto.call_count, 2)
+
+    def test_stop_teste_e_horario_barram_transporte(self):
+        self.stop.touch()
+        self.assertEqual(self.executar(), 2)
+        self.stop.unlink()
+        self.equipe["teste"] = True
+        self.assertEqual(self.executar(), 2)
+        self.equipe["teste"] = False
+        self.equipe["agenda"]["hora"] = "08:01"
+        self.assertEqual(self.executar(), 2)
+        self.cliente.enviar_texto.assert_not_called()
+
+    def test_remetente_fora_dos_bloqueios_nao_envia(self):
+        self.cliente.conferir_remetente.return_value = {"dono": "55" + "11" + "9" * 8 + "7", "estado": "open"}
+        self.assertEqual(self.executar(), 2)
+        self.cliente.enviar_texto.assert_not_called()
 
 
 if __name__ == "__main__":

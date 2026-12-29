@@ -1023,3 +1023,12 @@ depois, sem cron e sem envio.
 **Como reverter:** reverter o commit público da Rodada 2. Não remover arquivos privados da VPS, nem
 alterar a chave `STOP`.
 **Solicitação:** S-077.
+
+## DB-073 · 28/12/2026 — cadastro privado por equipe (S-078)
+
+**Pedido e pesquisa.** [Equipes, funções e resumo individual](docs/superpowers/specs/PESQUISA_2026-12-28-escalas-independentes.md).
+**Decisão e motivo.** Separar o editor privado do publicador e manter a primeira escala ligada aos turnos
+já divulgados evita duplicar a escala e transferir cadastros pelo repositório.
+**Alteração.** [API de sessão e prévia](docs/telas/ESCALAS_PRIVADAS.md). A trava antiga aceitava
+a nova base vazia pelo nome. O teste reproduz essa falha.
+**Reverter.** Fechar a sessão e manter STOP. Preservar edições e seguir a [reversão](docs/AVISOS_WHATSAPP.md).
