@@ -112,6 +112,40 @@ describe('D1 — capacidade', () => {
   })
 })
 
+describe('D11 — cobertura de regras distintas no mesmo dia e turno', () => {
+  it('reprova quando uma regra rotulada do mesmo dia/turno foi omitida', () => {
+    const malha = { regras: [
+      { diaSemana: 0, turnos: ['MANHA' as const], rotulo: 'Recepção', capacidade: 2 },
+      { diaSemana: 0, turnos: ['MANHA' as const], rotulo: 'Apoio', capacidade: 1 },
+    ] }
+    const r = rodar('D11', ctxDe([
+      turno('2026-09-06', 'MANHA', ['ana', 'bia'], { rotulo: 'Recepção', capacidade: 2 }),
+    ], TRES, { malha }))
+    expect(r.status).toBe('falha')
+    expect(r.violacoes.map((v) => v.mensagem).join(' ')).toContain('Apoio')
+  })
+
+  it('reprova capacidade reduzida junto com as pessoas quando a malha pede mais', () => {
+    const malha = { regras: [
+      { diaSemana: 0, turnos: ['MANHA' as const], rotulo: 'Recepção', capacidade: 3 },
+    ] }
+    const r = rodar('D11', ctxDe([
+      turno('2026-09-06', 'MANHA', ['ana', 'bia'], { rotulo: 'Recepção', capacidade: 2 }),
+    ], TRES, { malha }))
+    expect(r.status).toBe('falha')
+  })
+
+  it('não reinterpreta a capacidade publicada em malha histórica sem capacidade explícita', () => {
+    const r = rodar('D11', ctxDe([
+      turno('2026-09-06', 'MANHA', ['ana', 'bia', 'caio'], { capacidade: 3 }),
+    ], TRES, {
+      malha: { regras: [{ diaSemana: 0, turnos: ['MANHA'] }] },
+      config: { capacidadePadrao: 2 },
+    }))
+    expect(r.status).toBe('ok')
+  })
+})
+
 describe('D2 — sem repetição no mesmo dia', () => {
   it('reprova quem aparece de manhã e à noite no mesmo dia', () => {
     const r = rodar('D2', ctxDe([
