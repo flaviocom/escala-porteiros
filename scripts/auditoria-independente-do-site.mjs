@@ -383,7 +383,7 @@ try {
   await campos.nth(1).fill(ATE)
   await p.waitForTimeout(500)
   await p.getByRole('button', { name: /^Gerar escala$/ }).last().click()
-  await p.getByText(/Piso alcançado|não foi possível cobrir/i).first().waitFor({ timeout: 90_000 })
+  await p.getByText(/Piso alcançado:/i).first().waitFor({ timeout: 90_000 })
   await p.waitForTimeout(900)
 
   /** Lê "Nome  N turnos · mín. M dias" do cartão de distanciamento. */
@@ -412,7 +412,113 @@ try {
     acusar({ o: '🔴 não consegui ler um dos cartões na tela — o confronto ficaria vazio, e vazio não é acordo' })
   }
 
+  // O administrador mostra estatísticas da proposta que acabou de gerar. Capture o JSON de
+  // publicação manual em memória no navegador de teste, sem gravar arquivo nem publicar.
+  await p.getByRole('button', { name: 'Publicar', exact: true }).first().click()
+  await p.evaluate(() => {
+    window.__auditoriaBlobsJson = []
+    const criarUrl = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (blob) => {
+      if (blob?.type === 'application/json') blob.text().then((texto) => window.__auditoriaBlobsJson.push(texto))
+      return criarUrl(blob)
+    }
+    const clicar = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download) return
+      return clicar.call(this)
+    }
+  })
+  await p.getByRole('button', { name: /Baixar para publicar à mão/i }).click()
+  await p.waitForFunction(() => window.__auditoriaBlobsJson?.length >= 2, null, { timeout: 15_000 })
+  const arquivosPropostos = (await p.evaluate(() => window.__auditoriaBlobsJson)).map((texto) => JSON.parse(texto))
+  const blocosPropostos = arquivosPropostos.find((arquivo) => Array.isArray(arquivo.blocos))?.blocos
+  const pessoasPropostas = arquivosPropostos.find((arquivo) => Array.isArray(arquivo.pessoas))?.pessoas
+  if (!blocosPropostos || !pessoasPropostas) throw new Error('não consegui ler os dois JSONs da proposta em memória')
+  const [anoHoje, mesHoje, diaHoje] = hoje.split('-').map(Number)
+  const hojeAoMeioDiaEmSaoPaulo = new Date(`${String(anoHoje).padStart(4, '0')}-${String(mesHoje).padStart(2, '0')}-${String(diaHoje).padStart(2, '0')}T12:00:00-03:00`)
+  const amanhaCivil = new Date(hojeAoMeioDiaEmSaoPaulo.getTime() + 86_400_000)
+  const amanha = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(amanhaCivil)
+  const inicioEsperado = Date.parse(`${DE}T00:00:00Z`) < Date.parse(`${amanha}T00:00:00Z`) ? amanha : DE
+  const blocoProposto = blocosPropostos.find((bloco) => bloco.inicio === inicioEsperado && bloco.fim === ATE)
+  if (!blocoProposto) throw new Error('o JSON baixado não contém o bloco no início efetivo esperado')
+  const turnosPropostos = blocoProposto.turnos
+  if (!Array.isArray(turnosPropostos) || turnosPropostos.length === 0) {
+    throw new Error('o bloco baixado da proposta está vazio')
+  }
+  const deProposto = blocoProposto.inicio
+  const ateProposto = blocoProposto.fim
+  if (deProposto !== inicioEsperado || ateProposto !== ATE) {
+    acusar({ o: '🔴 o período efetivo da proposta não corresponde ao informado', esperado: `${DE} a ${ATE}`, veio: `${deProposto} a ${ateProposto}` })
+  }
+  console.log(`  período pedido ............. ${DE} a ${ATE}`)
+  console.log(`  início efetivo esperado .... ${inicioEsperado}`)
+  console.log(`  período efetivo da proposta  ${deProposto} a ${ateProposto}`)
+
+  const nomeProposto = new Map(pessoasPropostas.map((pessoa) => [pessoa.id, pessoa.nome]))
+  const ativasPropostas = pessoasPropostas.filter((pessoa) => pessoa.ativo)
+  const distProposta = new Map(ativasPropostas.map((pessoa) => [pessoa.id, {
+    id: pessoa.id,
+    nome: pessoa.nome,
+    ativo: true,
+    teto: pessoa.restricoes?.tetoMensal ?? null,
+    total: 0,
+    mes: {},
+    tipo: { MANHA: 0, TARDE: 0, NOITE: 0 },
+  }]))
+  for (const turno of turnosPropostos) {
+    for (const id of turno.pessoas) {
+      if (!distProposta.has(id)) distProposta.set(id, {
+        id,
+        nome: nomeProposto.get(id) ?? id,
+        ativo: false,
+        teto: null,
+        total: 0,
+        mes: {},
+        tipo: { MANHA: 0, TARDE: 0, NOITE: 0 },
+      })
+      const linha = distProposta.get(id)
+      const mes = turno.data.slice(0, 7)
+      linha.total++
+      linha.mes[mes] = (linha.mes[mes] ?? 0) + 1
+      linha.tipo[turno.tipo]++
+    }
+  }
+  const linhasDaProposta = [...distProposta.values()].sort(
+    (a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR'),
+  )
+  const mesesDaProposta = [...new Set(turnosPropostos.map((turno) => turno.data.slice(0, 7)))].sort()
+  if (mesesDaProposta.length === 0) throw new Error('a proposta não tem mês para conferir')
+  if (naTela.linhasTab.length !== linhasDaProposta.length || naTela.linhasDist.length !== linhasDaProposta.length) {
+    acusar({
+      o: '🔴 a população dos cartões do administrador não cobre todas as pessoas da proposta',
+      esperado: linhasDaProposta.length,
+      distribuicao: naTela.linhasTab.length,
+      distanciamento: naTela.linhasDist.length,
+    })
+  }
+
+  if (AUTOTESTE && linhasDaProposta.length && mesesDaProposta.length) {
+    const alvo = linhasDaProposta[0]
+    const tipo = turnosPropostos.find((turno) => turno.pessoas.includes(alvo.id))?.tipo ?? 'NOITE'
+    alvo.total++
+    alvo.mes[mesesDaProposta[0]] = (alvo.mes[mesesDaProposta[0]] ?? 0) + 1
+    alvo.tipo[tipo]++
+    console.log('  🧪 AUTOTESTE ADMIN ligado — uma alocação e um mínimo foram alterados só na recontagem.')
+  }
+
+  const ultimaDataAnteriorPorId = new Map()
+  for (const bloco of blocosPropostos) {
+    for (const turno of bloco.turnos) {
+      if (turno.data >= deProposto) continue
+      for (const id of turno.pessoas) {
+        const anterior = ultimaDataAnteriorPorId.get(id)
+        if (!anterior || turno.data > anterior) ultimaDataAnteriorPorId.set(id, turno.data)
+      }
+    }
+  }
+
   // ── distanciamento: "Nome N turnos · mín. M dias"
+  let minimoAdminMutanteAplicado = false
   for (const linha of naTela.linhasDist) {
     /*
       ⚠️ SEM `\s+` ENTRE O NOME E O NÚMERO. Os dois `<span>` são irmãos e o `textContent` os cola:
@@ -426,16 +532,26 @@ try {
     const m = linha.match(/^(.*?)\s*(\d+) turnos · mín\. (\d+|-) dias$/)
     if (!m) { acusar({ o: `não entendi a linha do cartão: "${linha}"` }); continue }
     const [, nome, totalTela, minTela] = m
-    const meu = linhas.find((l) => l.nome === nome.trim())
+    const meu = linhasDaProposta.find((l) => l.nome === nome.trim())
     if (!meu) { acusar({ o: `🔴 a tela mostra "${nome}" e a auditoria não tem essa pessoa no período` }); continue }
     if (Number(totalTela) !== meu.total) {
       acusar({ o: `🔴 TOTAL diverge — ${nome}`, tela: totalTela, auditoria: meu.total })
     }
-    // ⚠️ O cartão da tela conta a fronteira com o bloco anterior; a auditoria olha só o período.
-    // Divergir para MENOS na tela é legítimo (a escala anterior aproxima); para MAIS, não.
-    const meuMin = meu.menor
-    if (minTela !== '-' && meuMin != null && Number(minTela) > meuMin) {
-      acusar({ o: `🔴 MÍNIMO da tela é MAIOR que o medido — ${nome}`, tela: minTela, auditoria: meuMin })
+    const dataAnterior = ultimaDataAnteriorPorId.get(meu.id)
+    const datasDaProposta = turnosPropostos.filter((turno) => turno.pessoas.includes(meu.id)).map((turno) => turno.data)
+    const datasDaPessoa = [...new Set([...(dataAnterior ? [dataAnterior] : []), ...datasDaProposta])].sort()
+    let menorDaProposta = null
+    for (let i = 1; i < datasDaPessoa.length; i++) {
+      const dias = diasEntre(datasDaPessoa[i - 1], datasDaPessoa[i])
+      if (menorDaProposta == null || dias < menorDaProposta) menorDaProposta = dias
+    }
+    let minimoProposto = menorDaProposta == null ? '-' : String(menorDaProposta)
+    if (AUTOTESTE && !minimoAdminMutanteAplicado && minimoProposto !== '-') {
+      minimoProposto = String(Number(minimoProposto) + 1)
+      minimoAdminMutanteAplicado = true
+    }
+    if (minTela !== minimoProposto) {
+      acusar({ o: `🔴 MÍNIMO da tela diverge da proposta — ${nome}`, tela: minTela, auditoria: minimoProposto })
     }
   }
 
@@ -444,17 +560,26 @@ try {
   const indicePrimeiroMes = naTela.cabecalho.findIndex((rotulo, indice) => indice >= 2 && !TIPOS[rotulo])
   const rotulosTipo = indicePrimeiroMes < 0 ? naTela.cabecalho.slice(2) : naTela.cabecalho.slice(2, indicePrimeiroMes)
   const rotulosMes = indicePrimeiroMes < 0 ? [] : naTela.cabecalho.slice(indicePrimeiroMes)
+  const NOME_TIPO = { MANHA: 'Manhã', TARDE: 'Tarde', NOITE: 'Noite' }
+  const tiposEsperados = ['MANHA', 'TARDE', 'NOITE']
+    .filter((tipo) => turnosPropostos.some((turno) => turno.tipo === tipo))
+    .map((tipo) => NOME_TIPO[tipo])
+  if (JSON.stringify(rotulosTipo) !== JSON.stringify(tiposEsperados)) {
+    acusar({ o: '🔴 colunas de tipo do administrador não cobrem todos os tipos da proposta', esperado: tiposEsperados.join('/'), veio: rotulosTipo.join('/') })
+  }
   let mesesDasColunasAdmin = []
   try {
-    mesesDasColunasAdmin = mapearColunasMensais(meses, rotulosMes)
+    mesesDasColunasAdmin = mapearColunasMensais(mesesDaProposta, rotulosMes)
   } catch (e) {
     acusar({ o: `🔴 colunas mensais do administrador não cobrem o período: ${e.message}` })
   }
 
+  const idsDaTabelaAdmin = new Set()
   for (const tr of naTela.linhasTab) {
     const nome = tr[0].replace(/\s*saiu\s*$/, '').trim()
-    const meu = linhas.find((l) => l.nome === nome)
+    const meu = linhasDaProposta.find((l) => l.nome === nome)
     if (!meu) { acusar({ o: `🔴 a tabela mostra "${nome}" e a auditoria não tem essa pessoa` }); continue }
+    idsDaTabelaAdmin.add(meu.id)
     if (Number(tr[1]) !== meu.total) acusar({ o: `🔴 TOTAL na tabela diverge — ${nome}`, tela: tr[1], auditoria: meu.total })
     rotulosTipo.forEach((rotulo, i) => {
       const tipo = TIPOS[rotulo]
@@ -472,14 +597,61 @@ try {
       }
     })
   }
+  if (idsDaTabelaAdmin.size !== linhasDaProposta.length || linhasDaProposta.some((linha) => !idsDaTabelaAdmin.has(linha.id))) {
+    acusar({ o: '🔴 a população da tabela do administrador não cobre todas as pessoas da proposta', esperado: linhasDaProposta.length, veio: idsDaTabelaAdmin.size })
+  }
   console.log(`  equilíbrio na tela .......... ${naTela.equilibrio || '(não encontrado)'}`)
-  console.log(`  equilíbrio na auditoria ..... menor ${menorTotal}, maior ${maiorTotal}, diferença ${maiorTotal - menorTotal}`)
+  const comparaveisProposta = linhasDaProposta.filter((linha) => linha.ativo && linha.teto == null).map((linha) => linha.total)
+  const menorProposta = comparaveisProposta.length ? Math.min(...comparaveisProposta) : null
+  const maiorProposta = comparaveisProposta.length ? Math.max(...comparaveisProposta) : null
+  console.log(`  equilíbrio na auditoria ..... menor ${menorProposta ?? '-'}, maior ${maiorProposta ?? '-'}, diferença ${menorProposta == null ? '-' : maiorProposta - menorProposta}`)
   if (naTela.equilibrio) {
     const nums = naTela.equilibrio.match(/\d+/g)?.map(Number) ?? []
-    if (nums[0] !== menorTotal || nums[1] !== maiorTotal) {
-      acusar({ o: '🔴 a linha de equilíbrio da tela diverge', tela: nums.join('/'), auditoria: `${menorTotal}/${maiorTotal}` })
+    if (nums[0] !== menorProposta || nums[1] !== maiorProposta) {
+      acusar({ o: '🔴 a linha de equilíbrio da tela diverge da proposta', tela: nums.join('/'), auditoria: `${menorProposta}/${maiorProposta}` })
     }
   }
+
+  const turnosPublicadosNoPeriodo = todosOsTurnos.filter((turno) => turno.data >= deProposto && turno.data <= ateProposto)
+  const estatisticasPorTipo = (turnosBase) => {
+    const mapa = new Map()
+    for (const pessoa of pessoasPropostas.filter((p) => p.ativo)) mapa.set(pessoa.id, { MANHA: 0, TARDE: 0, NOITE: 0 })
+    for (const turno of turnosBase) for (const id of turno.pessoas) {
+      if (!mapa.has(id)) mapa.set(id, { MANHA: 0, TARDE: 0, NOITE: 0 })
+      mapa.get(id)[turno.tipo]++
+    }
+    return mapa
+  }
+  const tiposDaProposta = estatisticasPorTipo(turnosPropostos)
+  const tiposPublicados = estatisticasPorTipo(turnosPublicadosNoPeriodo)
+  let celulasDeTipoDiferentes = 0
+  for (const id of new Set([...tiposDaProposta.keys(), ...tiposPublicados.keys()])) {
+    for (const tipo of ['MANHA', 'TARDE', 'NOITE']) {
+      if ((tiposDaProposta.get(id)?.[tipo] ?? 0) !== (tiposPublicados.get(id)?.[tipo] ?? 0)) celulasDeTipoDiferentes++
+    }
+  }
+  const slots = (turnosBase) => {
+    const mapa = new Map()
+    for (const turno of turnosBase) mapa.set(`${turno.data}|${turno.tipo}`, new Set(turno.pessoas))
+    return mapa
+  }
+  const slotsDaProposta = slots(turnosPropostos)
+  const slotsPublicados = slots(turnosPublicadosNoPeriodo)
+  let turnosComComposicaoDiferente = 0
+  let atribuicoesDiferentes = 0
+  for (const chave of new Set([...slotsDaProposta.keys(), ...slotsPublicados.keys()])) {
+    const proposta = slotsDaProposta.get(chave) ?? new Set()
+    const publicado = slotsPublicados.get(chave) ?? new Set()
+    let mudou = false
+    for (const id of new Set([...proposta, ...publicado])) {
+      if (proposta.has(id) !== publicado.has(id)) {
+        mudou = true
+        atribuicoesDiferentes++
+      }
+    }
+    if (mudou) turnosComComposicaoDiferente++
+  }
+  console.log(`  proposta × publicado ....... ${celulasDeTipoDiferentes} célula(s) de tipo, ${turnosComComposicaoDiferente} turno(s) com composição diferente, ${atribuicoesDiferentes} atribuição(ões) diferente(s)`)
   confrontoAdminConcluido = true
   } // fim do confronto 2 (condicional ao período não ser retroativo)
 } finally {
