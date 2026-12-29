@@ -44,6 +44,14 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 **Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos aos irmãos continuam
 **desligados** (envio geral desligado, STOP presente); o agendador já está instalado e só conta.
 
+## 29/12 · Acesso em um clique sem pedido de permissão (S-081)
+
+SOL-20261229-72. Na R5, o atalho falhava de duas formas: caía sem console e a página pública pedia
+"acesso à rede local". Agora o túnel serve o próprio administrador em
+`http://127.0.0.1:18763/escala-porteiros/`, na mesma origem da API. O atalho roda escondido, e
+**Desconectar** encerra o túnel. A prova foi feita com o atalho real no Edge, o navegador padrão, e
+no Chrome logado, sem intervenção. Guia: [`docs/telas/ESCALAS_PRIVADAS.md`](docs/telas/ESCALAS_PRIVADAS.md).
+
 ## 29/12 · R5 — formato da igreja, editor de mensagens e acesso em um clique (S-080)
 
 SOL-20261229-28, 29 e 30. O formato da igreja voltou ao resumo semanal (segunda 08:00) e ao lembrete

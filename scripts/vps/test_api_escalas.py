@@ -25,14 +25,28 @@ class TestApiEscalas(unittest.TestCase):
         with open(self.env, "w", encoding="utf-8") as arquivo:
             arquivo.write("ESCALAS_BLOQUEIOS_SHA256=" + hash_bloqueios + "\n")
         self.token = secrets.token_urlsafe(32)
+        self.encerrado = threading.Event()
+        self.buscados = []
         self.server = api_escalas.criar_servidor(
             "127.0.0.1", 0, self.db, self.bloqueios, self.token,
-            env_arquivo=self.env, ambiente={}
+            env_arquivo=self.env, ambiente={},
+            buscar_site=self.site_falso, encerrar=self.encerrado.set,
         )
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.addCleanup(self.encerrar_servidor)
         self.porta = self.server.server_address[1]
+
+    def site_falso(self, caminho):
+        self.buscados.append(caminho)
+        arquivos = {
+            "/escala-porteiros/index.html": ("text/html; charset=utf-8", b"<html>escala</html>"),
+            "/escala-porteiros/assets/app-abc.js": ("application/javascript", b"console.log(1)"),
+            "/escala-porteiros/estranho.bin": ("application/x-msdownload", b"MZ"),
+        }
+        if caminho in arquivos:
+            return (200,) + arquivos[caminho]
+        return 404, "text/plain", b""
 
     def encerrar_servidor(self):
         self.server.shutdown()
@@ -42,7 +56,9 @@ class TestApiEscalas(unittest.TestCase):
     def pedido(self, metodo, caminho, corpo=None, token=None, origem="https://flaviocom.github.io",
                host=None, extras=None):
         conexao = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=2)
-        cabecalhos = {"Origin": origem, "Host": host or f"127.0.0.1:{self.porta}"}
+        cabecalhos = {"Host": host or f"127.0.0.1:{self.porta}"}
+        if origem is not None:
+            cabecalhos["Origin"] = origem
         if token is not None:
             cabecalhos["Authorization"] = "Bearer " + token
         dados = None
@@ -218,6 +234,49 @@ class TestApiEscalas(unittest.TestCase):
         for _ in range(5):
             self.assertEqual(self.pedido("POST", "/sessao/trocar", {"codigo": "errado"})[0], 401)
         self.assertEqual(self.pedido("POST", "/sessao/trocar", {"codigo": codigo})[0], 401)
+
+    # ── SOL-20261229-72: administrador na mesma origem da API (sem pedido de rede local) ──
+    def local(self):
+        return f"http://127.0.0.1:{self.porta}"
+
+    def test_pagina_do_site_e_servida_na_origem_local_sem_chave(self):
+        status, cab, _ = self.pedido("GET", "/", origem=None)
+        self.assertEqual((status, cab.get("Location")), (302, "/escala-porteiros/"))
+        status, cab, corpo = self.pedido("GET", "/escala-porteiros/", origem=None)
+        self.assertEqual((status, corpo), (200, b"<html>escala</html>"))
+        self.assertTrue(cab["Content-Type"].startswith("text/html"))
+        self.assertEqual(cab.get("X-Frame-Options"), "DENY")
+        self.assertEqual(self.pedido("GET", "/escala-porteiros/assets/app-abc.js", origem=None)[0], 200)
+        self.assertEqual(self.pedido("GET", "/escala-porteiros/assets/app-abc.js", origem=None)[0], 200)
+        self.assertEqual(self.buscados.count("/escala-porteiros/assets/app-abc.js"), 1)  # arquivo com hash fica em cache
+
+    def test_site_local_recusa_caminho_fora_do_prefixo_tipo_estranho_e_host_errado(self):
+        for caminho in ("/escala-porteiros/../segredo", "/outro/index.html", "/escala-porteiros/a%2f..%2fb"):
+            self.assertEqual(self.pedido("GET", caminho, origem=None)[0], 404, caminho)
+        self.assertEqual(self.pedido("GET", "/escala-porteiros/estranho.bin", origem=None)[0], 502)
+        self.assertEqual(self.pedido("POST", "/escala-porteiros/index.html", {}, origem=None)[0], 404)
+        self.assertEqual(self.pedido("GET", "/escala-porteiros/", origem=None, host="evil.example:80")[0], 403)
+        self.assertFalse(any(".." in c for c in self.buscados))
+
+    def test_pagina_local_conecta_pela_mesma_origem(self):
+        _, _, corpo = self.autorizado("POST", "/sessao/par", {})
+        codigo = json.loads(corpo)["codigo"]
+        status, _, corpo = self.pedido("POST", "/sessao/trocar", {"codigo": codigo}, origem=self.local())
+        self.assertEqual((status, json.loads(corpo)), (200, {"chave": self.token}))
+        # GET da mesma origem: o navegador não manda Origin, mas manda Sec-Fetch-Site.
+        status, _, _ = self.autorizado("GET", "/escalas", origem=None, extras={"Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(status, 200)
+        status, _, _ = self.autorizado("GET", "/escalas", origem=None, extras={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(status, 403)
+        self.assertEqual(self.autorizado("GET", "/escalas", origem=None)[0], 403)
+        self.assertEqual(self.autorizado("GET", "/escalas", origem="http://localhost:18763")[0], 403)
+
+    def test_encerrar_exige_a_chave_e_desliga_o_tunel(self):
+        self.assertEqual(self.pedido("POST", "/sessao/encerrar", {}, origem=self.local())[0], 401)
+        self.assertFalse(self.encerrado.is_set())
+        status, _, corpo = self.autorizado("POST", "/sessao/encerrar", {}, origem=self.local())
+        self.assertEqual((status, json.loads(corpo)), (200, {"encerrado": True}))
+        self.assertTrue(self.encerrado.wait(2))
 
     # ── R5 · SOL-20261229-30: editor de modelos ──
     def test_modelos_lista_variaveis_e_aprovados(self):

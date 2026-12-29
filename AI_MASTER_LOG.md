@@ -1198,3 +1198,10 @@ inteiro). Declarados: B2 e B5. Passaram a ser 54 casos no Python e 438 no site. 
 [Escalas independentes](docs/telas/ESCALAS_PRIVADAS.md), prévia por pessoa e API restrita à sessão.
 [Registro do pedido](docs/historico/SOLICITACOES/2026-12-28.md) · [decisão DB-073](DIARIO_DE_BORDO.md).
 Nenhuma autorização de envio ou agendamento foi incorporada ao fluxo da tela.
+
+## 29/12/2026 (11:47 SP) · S-081 · SOL-20261229-72
+
+O acesso em um clique deixou de depender do pedido de rede local. O túnel serve o administrador na
+mesma origem da API, o atalho roda escondido e **Desconectar** encerra o túnel. As duas causas da R5
+foram reproduzidas. Skills: padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail. Detalhe:
+[`docs/historico/SOLICITACOES/2026-12-29.md`](docs/historico/SOLICITACOES/2026-12-29.md).
