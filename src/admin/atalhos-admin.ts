@@ -12,7 +12,7 @@ export const ATALHOS_ADMIN = {
     href: 'https://github.com/flaviocom/escala-porteiros/blob/main/BACKLOG.md',
   },
   historico: {
-    texto: 'Histórico de alterações',
+    texto: 'Histórico das solicitações',
     href: 'https://github.com/flaviocom/escala-porteiros/blob/main/docs/historico/SOLICITACOES/INDICE.md',
   },
 } as const
