@@ -41,25 +41,36 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 
 **O produto está no ar, divulgado e em uso: os irmãos consultam a própria escala pelo site**
 (palavras do dono, 08/08 — S-054). Auditado por fora CINCO vezes, escala de 06/08 a 31/12 publicada
-e conferida, o nome do cliente fora do código. **P0 e P1 estão sem item aberto** — a única
+e conferida, o nome do cliente fora do código. **P0.3 segue aberto** — a única
 credencial em aberto é a chave do motor, **opcional**; nada trava sem ela. **20/08:** o produto
 virou dois — nasceu [`escala-geral`](https://github.com/flaviocom/escala-geral), motor genérico
 para vender, sem tocar neste repositório de produção. Detalhe completo do dia inteiro:
 [`HANDOFF_2026-08-20.md`](docs/handoff/HANDOFF_2026-08-20.md).
 
-## 28/12: avisos individuais no WhatsApp pelo número 4950 — prontos e instalados DESLIGADOS
+## 28/12: avisos individuais no WhatsApp — R1 desligada; cadastro privado S-076
 
 Pedido do dono (S-075 · SOL-20261228-15): mandar, pelo número dedicado 4950, mensagem para cada
 irmão escalado, no padrão-ouro. **Entregue:** `scripts/vps/avisos_whatsapp.py`, que lê a escala
 publicada, cruza com um cadastro **privado** de contatos na VPS, roda em **dry-run por padrão**, tem
 registro idempotente (nunca dois avisos iguais), retentativa só quando é seguro e confere o remetente
-antes de enviar. Tem 54 testes sem rede, no gate e no CI novo de PR (`testes.yml`). 🔴 Dois defeitos do
-desenho de agosto foram consertados: o telefone iria para o site **público** (agora o admin publica
-por lista branca e o campo saiu da tela) e o nome da chave da Evolution estava errado (HTTP 401).
-**Ao vivo:** dry-run com a escala real e contatos fictícios; na VPS a instância está `open`, o
-remetente foi conferido e `--enviar` é recusado pelo `STOP`. **Nenhuma mensagem foi enviada.**
-**Falta só do dono:** a lista de telefones, a aprovação do 1º envio e os horários (`BACKLOG.md`
-§P0.3). Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
+antes de enviar. A R1 tem 54 testes sem rede e foi instalada desligada segundo o registro S-075.
+O complemento S-076 acrescenta no admin os campos de nome completo, número e saudação,
+com importação/edição e download do cadastro privado. Os dados ficam na memória da página, fora do
+rascunho e dos arquivos publicados. A barreira pública também remove campos privados aninhados e
+interrompe download/publicação se o nome ou identificador parecer telefone.
+
+`bloqueios.json` é um arquivo privado separado, cumulativo e obrigatório, com IDs e telefones, sem
+nomes. `contatos.json` pode ser exportado sem alterar esse bloqueio. A saudação individual usa
+`comoChamar`, com fallback ao nome público da escala, seguindo [`COMUNICACOES.md`](docs/COMUNICACOES.md)
+e [`LEMBRETE_WHATSAPP.md`](docs/LEMBRETE_WHATSAPP.md). Verificação local do TS: 22 testes direcionados
+e `typecheck`, ambos rc=0. O `npm run gate` passou com 453 testes TypeScript, 61 testes Python, as duas
+compilações e o selo conferido. No dry-run semanal de 28/12/2026 a 03/01/2027, 13/13 destinatários
+casaram com a escala em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas; 0/3
+excluídos e 0 remetente ficaram na fila. `STOP` estava ligado antes e depois, sem cron e com zero envio.
+Nomes, telefones e cruzamento individual ficam somente na VPS. O apoio privado contém o guia e provas
+agregadas, sem dados individuais. Permanecem pendentes apenas aprovação do primeiro envio real e
+confirmação da programação. Estado e próximos passos: [`BACKLOG.md`](BACKLOG.md) §P0.3 e
+[`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
 
 ## 03/11 (noite): gerar QUALQUER período — sobrepõe, cria, ou os dois
 

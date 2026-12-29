@@ -1,5 +1,5 @@
 {
-  "_leia": "MODELO. Os números abaixo são FICTÍCIOS (5511900000001…). O arquivo real se chama contatos.json, vive SÓ na VPS ao lado do avisos_whatsapp.py, com permissão 600, e NUNCA entra em repositório. O id é o mesmo id da pessoa no pessoas.json publicado.",
+  "_leia": "MODELO. Os números abaixo são FICTÍCIOS. O arquivo real se chama contatos.json, vive SÓ na VPS ao lado do avisos_whatsapp.py, com permissão 600, e NUNCA entra em repositório. O id é o mesmo id da pessoa no pessoas.json publicado. Use comoChamar para definir a forma de tratamento preferida na saudação.",
   "versao": 1,
   "contatos": [
     { "id": "exemplo_um", "telefone": "(11) 90000-0001", "nomeCompleto": "Irmão Exemplo Um" },

@@ -11,7 +11,7 @@
  * campo a corrigir, não o código HTTP.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { COMO_CRIAR_O_TOKEN, conferirToken, prepararParaPublicar, publicarDados } from './github'
+import { baixarJSON, COMO_CRIAR_O_TOKEN, conferirToken, prepararParaPublicar, publicarDados } from './github'
 
 const respostaFalsa = (status: number, corpo: unknown = {}) =>
   vi.fn().mockResolvedValue({
@@ -105,13 +105,37 @@ describe('prepararParaPublicar — TODO caminho que grava pessoas.json passa pel
   })
 
   it('pessoas.json sem lista não quebra', () => {
-    expect(prepararParaPublicar('pessoas.json', null)).toBeNull()
+    expect(() => prepararParaPublicar('pessoas.json', null)).toThrow(/lista de pessoas/i)
+  })
+
+  it('baixarJSON de pessoas.json aplica a lista branca e remove campos aninhados', async () => {
+    const telefoneSintetico = `55${'1'.repeat(2)}${'9'.repeat(8)}`
+    let blobBaixado: Blob | null = null
+    vi.stubGlobal('document', { createElement: () => ({ click: vi.fn() }) })
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobBaixado = blob
+        return 'blob:sintetico'
+      }),
+      revokeObjectURL: vi.fn(),
+    })
+    baixarJSON('pessoas.json', {
+      versao: 1,
+      pessoas: [{ id: 'sintetico', nome: 'Pessoa de Teste', ativo: true, restricoes: { nota: telefoneSintetico } }],
+      extra: telefoneSintetico,
+    })
+    const textoBaixado = await blobBaixado!.text()
+    expect(textoBaixado).not.toContain(telefoneSintetico)
+    expect(textoBaixado).toContain('Pessoa de Teste')
   })
 })
 
 describe('publicarDados — a porta de gravação aplica a lista branca', () => {
   it('o que vai no PUT para o GitHub não tem telefone, nas duas pastas', async () => {
     const corpos: string[] = []
+    const telefoneSintetico = `55${'1'.repeat(2)}${'9'.repeat(8)}`
+    const nomeCompletoSintetico = 'Nome Completo Sintético'
+    const nomeCurtoSintetico = 'Nome Curto Sintético'
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
@@ -125,13 +149,15 @@ describe('publicarDados — a porta de gravação aplica a lista branca', () => 
     const r = await publicarDados(
       't',
       'pessoas.json',
-      { versao: 1, pessoas: [{ id: 'ana', nome: 'Ana', ativo: true, restricoes: {}, telefone: '5511900000001' }] },
+      { versao: 1, pessoas: [{ id: 'ana', nome: 'Ana', ativo: true, restricoes: { observacao: telefoneSintetico }, telefone: telefoneSintetico, nomeCompleto: nomeCompletoSintetico, comoChamar: nomeCurtoSintetico }] },
       'teste',
     )
     expect(r.ok).toBe(true)
     expect(corpos.length).toBe(2)
     for (const c of corpos) {
-      expect(c).not.toContain('5511900000001')
+      expect(c).not.toContain(telefoneSintetico)
+      expect(c).not.toContain(nomeCompletoSintetico)
+      expect(c).not.toContain(nomeCurtoSintetico)
       expect(c).toContain('"id": "ana"')
     }
   })

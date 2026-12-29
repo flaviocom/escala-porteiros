@@ -73,7 +73,7 @@ ponta:**
 4. **`ESTADO.md` estourou o teto do regime "vivo"** (400 linhas) com as seções que este registro
    acrescentou. Rotacionado por assunto — regra do método, não decisão: o narrativo de 04/08 a
    08/08 (as seis auditorias, "o que entrou em cada dia") mudou para
-   [`docs/HISTORICO_ESTADO_2026-08.md`](../docs/HISTORICO_ESTADO_2026-08.md) (regime referência,
+    [`docs/HISTORICO_ESTADO_2026-08.md`](docs/HISTORICO_ESTADO_2026-08.md) (regime referência,
    800 linhas). `ESTADO.md` ficou com 154 linhas — só o estado atual. Isso moveu uma citação do
    nome do cliente e mudou a contagem de "documentos vivos" (22→23); os dois portões que dependem
    desses números (`generico:docs`, `fatos:conferir`) foram reconferidos e ficaram verdes.
@@ -1004,3 +1004,22 @@ publicado (`src/dominio/tipos.ts`), a publicação passou por lista branca
 **Como reverter:** `git revert` do commit do PR. Na VPS: `rm -rf /root/escala_lembrete` (não há cron
 a remover).
 **Solicitação:** S-075.
+
+## DB-072 · 28/12/2026 — validação do cadastro privado e do dry-run, sem envio
+
+**O que mudou:** o publicador e a trava de build usam a mesma normalização de campos privados. Pessoas
+sem identificador ou nome válido são recusadas antes de gerar publicação. A documentação registra o
+cruzamento agregado da escala e o dry-run semanal, mantendo dados individuais fora do repositório.
+
+**Por quê:** nomes completos e telefones são necessários para o aviso privado, mas não pertencem aos
+JSONs públicos. O sanitizador precisa cobrir variações de chave e o build precisa detectar as mesmas
+chaves. Um cadastro malformado deve parar com explicação antes de qualquer gravação.
+
+**Verificação:** `npm run gate` rc=0; suíte TypeScript 453/453, teste Python 61/61, ambas as compilações,
+15/15 validações locais e selo conferido. Dry-run semanal 13/13, 14 alocações, sem faltantes,
+duplicações, ambiguidades ou problemas; 0/3 excluídos e 0 remetente na fila. `STOP` ligado antes e
+depois, sem cron e sem envio.
+
+**Como reverter:** reverter o commit público da Rodada 2. Não remover arquivos privados da VPS, nem
+alterar a chave `STOP`.
+**Solicitação:** S-077.

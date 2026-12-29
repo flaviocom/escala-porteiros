@@ -28,4 +28,39 @@ describe('pessoasParaPublicar — só o que pode ir para o site público', () =>
     expect(pessoasParaPublicar(null)).toEqual([])
     expect(pessoasParaPublicar(undefined)).toEqual([])
   })
+
+  it('remove telefones em campos aninhados e texto livre antes de publicar', () => {
+    const telefoneSintetico = `55${'1'.repeat(2)}${'9'.repeat(8)}`
+    const pessoa = {
+      id: 'sintetico',
+      nome: 'Pessoa de Teste',
+      ativo: true,
+      restricoes: {
+        observacao: `Contato: ${telefoneSintetico}`,
+        detalhe: { telefone: telefoneSintetico, nota: 'sem telefone' },
+      },
+    } as unknown as Pessoa
+
+    const saida = JSON.stringify(pessoasParaPublicar([pessoa]))
+    expect(saida).not.toContain(telefoneSintetico)
+    expect(saida).toContain('sem telefone')
+  })
+
+  it('remove aliases de nome e contato com chave normalizada e preserva o controle legítimo', () => {
+    const aliases = ['fullName', 'preferredName', 'callingName', 'phoneNumber', 'mobileNumber', 'whatsappNumber', 'fone', 'celular', 'whatsapp']
+    const restricoes = Object.fromEntries(aliases.map((chave) => [chave, `VALOR-SINTETICO-${chave}`]))
+    restricoes.observacao = 'CONTROLE-PUBLICAVEL'
+    const pessoa = { ...comContato, restricoes }
+
+    const saida = JSON.stringify(pessoasParaPublicar([pessoa]))
+    for (const chave of aliases) expect(saida).not.toContain(`VALOR-SINTETICO-${chave}`)
+    expect(saida).toContain('CONTROLE-PUBLICAVEL')
+  })
+
+  it('recusa telefone colocado no campo de nome sem apagar o vínculo da pessoa', () => {
+    const telefoneSintetico = `55${'1'.repeat(2)}${'9'.repeat(8)}`
+    const pessoa = { ...comContato, nome: telefoneSintetico }
+
+    expect(() => pessoasParaPublicar([pessoa])).toThrow(/corrija o elenco/i)
+  })
 })

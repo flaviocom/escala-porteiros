@@ -96,9 +96,42 @@ describe('publicar — as duas pastas, e o conteúdo exato', () => {
   it('acentos sobrevivem à viagem — o base64 é de UTF-8, não de bytes soltos', async () => {
     const gravadas = githubDeMentira({ existentes: { 'public/dados/pessoas.json': 'x', 'docs/dados/pessoas.json': 'y' } })
     const comAcento = { pessoas: [{ nome: 'Luíz Cezar · São Luiz — Ceia' }] }
-    await publicarDados(TOKEN_FALSO, 'pessoas.json', comAcento, 'elenco')
+    await publicarDados(TOKEN_FALSO, 'pessoas.json', {
+      versao: 1,
+      pessoas: comAcento.pessoas.map((p) => ({ ...p, id: 'exemplo', ativo: true, restricoes: {} })),
+    }, 'elenco')
 
     expect(JSON.parse(gravadas[0].conteudo).pessoas[0].nome).toBe('Luíz Cezar · São Luiz — Ceia')
+  })
+
+  it('lista de pessoas malformada é recusada antes de qualquer gravação', async () => {
+    const gravadas = githubDeMentira()
+    const resultado = await publicarDados(TOKEN_FALSO, 'pessoas.json', { pessoas: [{ nome: 'Sem identificador' }] }, 'elenco')
+
+    expect(resultado.ok).toBe(false)
+    expect(resultado.erro).toMatch(/identificador|id/i)
+    expect(gravadas).toHaveLength(0)
+  })
+
+  it('remove variantes de campos privados das restrições no caminho real de publicação', async () => {
+    const gravadas = githubDeMentira()
+    const marcadoresPrivados = [
+      'fullName', 'full_name', 'preferredName', 'callingName', 'phoneNumber', 'PHONE_NUMBER',
+      'mobileNumber', 'Mobile-Number', 'whatsappNumber', 'fone', 'celular', 'whatsapp',
+    ]
+    const restricoes = Object.fromEntries(marcadoresPrivados.map((chave) => [chave, `VALOR-PRIVADO-${chave}`]))
+    restricoes.observacao = 'CONTROLE-RESTRICAO-PUBLICAVEL'
+    const resultado = await publicarDados(TOKEN_FALSO, 'pessoas.json', {
+      versao: 1,
+      pessoas: [{ id: 'pessoa-sintetica', nome: 'Pessoa Sintética', ativo: true, restricoes }],
+    }, 'teste de privacidade')
+
+    expect(resultado.ok).toBe(true)
+    expect(gravadas).toHaveLength(2)
+    for (const gravacao of gravadas) {
+      for (const chave of marcadoresPrivados) expect(gravacao.conteudo).not.toContain(`VALOR-PRIVADO-${chave}`)
+      expect(gravacao.conteudo).toContain('CONTROLE-RESTRICAO-PUBLICAVEL')
+    }
   })
 
   it('arquivo que JÁ existe é substituído com o sha; arquivo novo vai sem sha', async () => {

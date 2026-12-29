@@ -158,10 +158,14 @@ const QUEBRA = String.fromCharCode(10)
  * da auditoria: reverter gravava o arquivo antigo cru) ou qualquer caminho que venha a existir.
  */
 export function prepararParaPublicar(nome: string, conteudo: unknown): unknown {
-  if (nome !== 'pessoas.json' || !conteudo || typeof conteudo !== 'object') return conteudo
+  if (nome !== 'pessoas.json') return conteudo
+  if (!conteudo || typeof conteudo !== 'object') {
+    throw new Error('O arquivo do elenco está inválido. Confira a lista de pessoas antes de baixar ou publicar.')
+  }
   const arquivo = conteudo as { pessoas?: Pessoa[] }
   // Só `versao` + `pessoas` filtradas: chave extra no topo também não passa (achado B4 da REVISA).
-  return Array.isArray(arquivo.pessoas) ? { versao: 1, pessoas: pessoasParaPublicar(arquivo.pessoas) } : conteudo
+  if (!Array.isArray(arquivo.pessoas)) throw new Error('A lista de pessoas está inválida. Confira o elenco antes de baixar ou publicar.')
+  return { versao: 1, pessoas: pessoasParaPublicar(arquivo.pessoas) }
 }
 
 export async function publicarDados(
@@ -170,9 +174,9 @@ export async function publicarDados(
   conteudo: unknown,
   descricao: string,
 ): Promise<ResultadoPublicacao> {
-  const texto = JSON.stringify(prepararParaPublicar(nome, conteudo), null, 2) + '\n'
   const commits: { caminho: string; sha: string }[] = []
   try {
+    const texto = JSON.stringify(prepararParaPublicar(nome, conteudo), null, 2) + '\n'
     for (const pasta of PASTAS) {
       const caminho = `${pasta}/${nome}`
       const sha = await gravarArquivo(token, caminho, texto, `dados: ${descricao}\n\nPublicado pela área administrativa.`)
@@ -377,7 +381,7 @@ export async function reverterPara(
 
 /** Baixar o JSON — a rede para o dia em que o token expirar ou a API falhar. */
 export function baixarJSON(nome: string, conteudo: unknown): void {
-  baixarTexto(nome, JSON.stringify(conteudo, null, 2) + '\n', 'application/json')
+  baixarTexto(nome, JSON.stringify(prepararParaPublicar(nome, conteudo), null, 2) + '\n', 'application/json')
 }
 
 function baixarTexto(nome: string, texto: string, tipo: string): void {

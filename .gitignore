@@ -45,3 +45,11 @@ scripts/vps/contatos.json
 scripts/vps/registro-envios.jsonl*
 scripts/vps/STOP
 contatos.json
+**/contatos*.json*
+**/contacts*.json*
+**/contactos*.json*
+**/bloqueios*.json*
+**/exclusoes*.json*
+**/exclusions*.json*
+!scripts/vps/contatos.exemplo.json
+!scripts/vps/bloqueios.exemplo.json
