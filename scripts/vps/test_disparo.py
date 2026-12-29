@@ -218,6 +218,45 @@ class TestDisparo(unittest.TestCase):
         self.assertEqual(self.rodar("--teste", "--enviar", agora=quando("2027-01-04T10:00"))[0], 2)
         self.assertEqual(EvolutionFalsa.enviados, [])
 
+    def test_calcular_mudancas_separa_entrada_troca_e_dispensa(self):
+        conhecidos = [
+            {"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"},
+            {"data": "2027-01-09", "tipo": "TARDE", "funcao": "Porteiro"},
+        ]
+        atuais = [
+            {"data": "2027-01-07", "tipo": "NOITE", "funcao": "Porteiro"},
+            {"data": "2027-01-10", "tipo": "NOITE", "funcao": "Porteiro"},
+        ]
+        r = disparo.calcular_mudancas(conhecidos, atuais)
+        self.assertEqual(len(r["adicionados"]), 1)
+        self.assertEqual(len(r["alterados"]), 1)
+        self.assertEqual(len(r["removidos"]), 1)
+        self.assertEqual(r["alterados"][0]["antes"]["data"], "2027-01-06")
+        self.assertEqual(r["alterados"][0]["depois"]["data"], "2027-01-07")
+
+    def test_conhecimento_so_usa_eventos_enviados_e_suporta_volta_a_estado_anterior(self):
+        caminho = os.path.join(self.raiz, "registro-escalas.jsonl")
+        primeira = [{"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"}]
+        segunda = [{"data": "2027-01-07", "tipo": "TARDE", "funcao": "Porteiro"}]
+        disparo.registrar_conhecimento(caminho, "k1", "porteiros", "ana", "2027-01-01", "2027-12-31", primeira)
+        with open(caminho, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"chave": "k2", "estado": "incerto", "escalaId": "porteiros",
+                                "pessoaId": "ana", "janela": ["2027-01-01", "2027-12-31"],
+                                "turnos": segunda}) + "\n")
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], primeira)
+        disparo.registrar_conhecimento(caminho, "k3", "porteiros", "ana", "2027-01-01", "2027-12-31", segunda)
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], segunda)
+        disparo.registrar_conhecimento(caminho, "k4", "porteiros", "ana", "2027-01-01", "2027-12-31", primeira)
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], primeira)
+
+    def test_turno_do_dia_e_futuro_ate_o_horario_configurado_e_tem_ultimo_turno_como_reserva(self):
+        turnos = [
+            {"data": "2027-01-06", "tipo": "MANHA", "funcao": "Porteiro"},
+            {"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"},
+        ]
+        self.assertEqual(len(disparo.turnos_futuros(turnos, quando("2027-01-06T17:59"), {"NOITE": "18:00"})), 1)
+        self.assertEqual(disparo.turnos_futuros(turnos, quando("2027-01-06T18:00"), {"NOITE": "18:00"}), [])
+
 
 if __name__ == "__main__":
     unittest.main()
