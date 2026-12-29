@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import type { DadosPublicados } from '../dados/carregar';
 import { distribuir } from '../dominio/estatisticas';
-import { formatarBR, ROTULO_MES } from '../dominio/datas';
+import { formatarBR } from '../dominio/datas';
+import { rotulosDosMeses } from '../dominio/rotulos-meses';
 import { clsx } from 'clsx';
 import { BarChart3 } from 'lucide-react';
 
@@ -36,6 +37,7 @@ interface StatsViewProps {
  */
 export const StatsView: React.FC<StatsViewProps> = ({ dados, vocabulario }) => {
   const d = useMemo(() => distribuir(dados.turnos, dados.pessoas), [dados]);
+  const rotulosMensais = useMemo(() => rotulosDosMeses(d.meses), [d.meses]);
 
   /*
     O período é DERIVADO dos turnos que chegaram — não passado por fora, não escrito à mão. Assim ele
@@ -83,9 +85,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ dados, vocabulario }) => {
             <tr>
               <th scope="col" className="px-space-4 py-space-3 text-left font-semibold text-text-secondary uppercase tracking-wider text-text-xs sticky left-0 top-0 bg-surface-subtle z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] border-b border-border-subtle">{vocabulario.singular}</th>
               <th scope="col" className="px-space-4 py-space-3 text-center font-semibold text-action-primary uppercase tracking-wider text-text-xs bg-surface-subtle border-b border-border-subtle">Total</th>
-              {d.meses.map(m => (
+              {d.meses.map((m, indice) => (
                 <th scope="col" key={m} className="px-space-2 py-space-3 text-center font-semibold text-text-secondary uppercase tracking-wider text-[10px] bg-surface-subtle border-b border-border-subtle">
-                  {ROTULO_MES[Number(m.slice(5, 7)) - 1]}
+                  {rotulosMensais[indice]}
                 </th>
               ))}
             </tr>

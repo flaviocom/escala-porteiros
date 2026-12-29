@@ -502,6 +502,24 @@
       "portao": "npm run vivo:no-ar — exit 0; autoteste próprio prova que ele mente de propósito para se testar"
     },
     {
+      "id": "mapear-colunas-mensais-auditoria",
+      "tipo": "ferramenta",
+      "caminho": "scripts/lib/mapear-colunas-mensais.mjs",
+      "ramo": "validacao-ao-vivo",
+      "gatilho": "importado por scripts/auditoria-independente-do-site.mjs",
+      "proposito": "valida a quantidade, ordem e rótulo de cada mês da tabela sem usar o código da interface",
+      "portao": "src/dominio/mapear-colunas-mensais.test.ts — mês repetido com ano, coluna ausente e ordem trocada"
+    },
+    {
+      "id": "historico-tetos-auditoria",
+      "tipo": "ferramenta",
+      "caminho": "scripts/lib/historico-tetos.mjs",
+      "ramo": "dados-e-algoritmo",
+      "gatilho": "importado por scripts/auditoria-independente-do-site.mjs",
+      "proposito": "aplica cada teto mensal conforme a versão do cadastro que vigorava naquele mês",
+      "portao": "src/dominio/historico-tetos.test.ts — fronteira Out/Nov, infração no mês de transição e histórico ausente"
+    },
+    {
       "id": "veredito-do-publicado",
       "tipo": "ferramenta",
       "caminho": "scripts/veredito-do-publicado.mjs",

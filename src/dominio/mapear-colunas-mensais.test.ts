@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapearColunasMensais } from './rotulos-meses.mjs'
+import { mapearColunasMensais } from '../../scripts/lib/mapear-colunas-mensais.mjs'
 
 describe('conferência independente das colunas públicas mensais', () => {
   it('associa cada coluna ao ano correspondente quando o rótulo do mês se repete', () => {

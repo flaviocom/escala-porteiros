@@ -25,15 +25,20 @@
  * a outra, o remédio é a definição em português no cabeçalho de cada medida, que fica exposta para o
  * dono conferir com os olhos.
  *
- * Uso: node scripts/auditoria-independente-do-site.mjs [--de 2026-08-06] [--ate 2026-12-31]
+ * Uso: node scripts/auditoria-independente-do-site.mjs [--site URL] [--de 2026-08-06] [--ate 2026-12-31]
  */
 import { chromium } from 'playwright'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { mapearColunasMensais } from './lib/mapear-colunas-mensais.mjs'
+import { excedeTetoMensal, tetoVigenteNoMes } from './lib/historico-tetos.mjs'
 
-const SITE = 'https://flaviocom.github.io/escala-porteiros/'
+const RAIZ = fileURLToPath(new URL('../', import.meta.url))
 const arg = (nome, padrao) => {
   const i = process.argv.indexOf(nome)
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : padrao
 }
+const SITE = arg('--site', 'https://flaviocom.github.io/escala-porteiros/')
 const DE = arg('--de', '2026-08-06')
 const ATE = arg('--ate', '2026-12-31')
 
@@ -61,11 +66,54 @@ async function baixar(caminho) {
   return r.json()
 }
 
+function carregarHistoricoCadastro() {
+  const raso = execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
+    cwd: RAIZ,
+    encoding: 'utf8',
+  }).trim()
+  if (raso === 'true') throw new Error('histórico Git raso: a vigência dos tetos não pode ser provada')
+
+  const registros = execFileSync(
+    'git',
+    ['log', '--first-parent', '--reverse', '--format=%H%x1f%ct', '--', 'public/dados/pessoas.json'],
+    { cwd: RAIZ, encoding: 'utf8' },
+  ).trim()
+  if (!registros) throw new Error('histórico versionado do cadastro está indisponível')
+
+  return registros.split(/\r?\n/).map((linha) => {
+    const [commit, timestamp] = linha.split('\x1f')
+    if (!/^[0-9a-f]{40}$/i.test(commit) || !/^\d+$/.test(timestamp)) {
+      throw new Error('registro inválido no histórico do cadastro')
+    }
+    const data = new Date(Number(timestamp) * 1000).toLocaleDateString('sv-SE', {
+      timeZone: 'America/Sao_Paulo',
+    })
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error('data inválida no histórico do cadastro')
+    const conteudo = execFileSync('git', ['show', `${commit}:public/dados/pessoas.json`], {
+      cwd: RAIZ,
+      encoding: 'utf8',
+    })
+    const arquivo = JSON.parse(conteudo)
+    if (!Array.isArray(arquivo.pessoas)) throw new Error('versão do cadastro sem lista de pessoas')
+    return { mes: data.slice(0, 7), pessoas: arquivo.pessoas }
+  })
+}
+
+function mesmaPopulacao(a, b) {
+  const ordenar = (pessoas) => [...pessoas].sort((x, y) => x.id.localeCompare(y.id))
+  return JSON.stringify(ordenar(a)) === JSON.stringify(ordenar(b))
+}
+
 console.log('🔎 AUDITORIA INDEPENDENTE DO SITE PUBLICADO\n')
 console.log(`  período auditado .......... ${DE} a ${ATE}`)
 
 const blocos = await baixar('dados/blocos.json')
 const pessoasArq = await baixar('dados/pessoas.json')
+const historicoCadastro = carregarHistoricoCadastro()
+if (!mesmaPopulacao(pessoasArq.pessoas, historicoCadastro.at(-1).pessoas)) {
+  throw new Error('cadastro publicado difere da última versão Git; vigência dos tetos inconclusiva')
+}
+console.log(`  versões do cadastro ....... ${historicoCadastro.length} (histórico Git completo e igual ao publicado)`)
 
 /*
   ── AS PESSOAS ────────────────────────────────────────────────────────────────────────────────────
@@ -196,9 +244,10 @@ for (const l of linhas) {
   if (!AUTOTESTE && somaMes !== l.total) acusar({ o: `${l.nome}: meses somam ${somaMes}, total diz ${l.total}` })
   if (!AUTOTESTE && somaTipo !== l.total) acusar({ o: `${l.nome}: tipos somam ${somaTipo}, total diz ${l.total}` })
   if (!l.ativo && l.total > 0) acusar({ o: `🔴 ${l.nome} SAIU do elenco e tem ${l.total} turnos no período` })
-  if (l.teto != null) {
-    for (const [m, n] of Object.entries(l.mes)) {
-      if (n > l.teto) acusar({ o: `🔴 ${l.nome} estourou o teto em ${m}`, esperado: `≤ ${l.teto}`, veio: n })
+  for (const [m, n] of Object.entries(l.mes)) {
+    const tetoNaEpoca = tetoVigenteNoMes(historicoCadastro, l.id, m)
+    if (excedeTetoMensal(n, tetoNaEpoca)) {
+      acusar({ o: `🔴 ${l.nome} estourou o teto em ${m}`, esperado: `≤ ${tetoNaEpoca}`, veio: n })
     }
   }
 }
@@ -232,6 +281,9 @@ for (const l of linhas.filter((l) => l.teto != null)) {
 */
 console.log('\n── CONFRONTO 1 · TELA PÚBLICA DE ESTATÍSTICAS (a escala publicada inteira) ────────\n')
 const todosOsTurnos = blocos.blocos.flatMap((b) => b.turnos)
+let linhasPublicasAferidas = 0
+let mesesPublicosAferidos = 0
+let confrontoAdminConcluido = false
 const distTudo = new Map()
 for (const t of todosOsTurnos) {
   for (const id of t.pessoas) {
@@ -269,14 +321,14 @@ try {
     acusar({ o: '🔴 a tabela de Estatísticas não foi encontrada na tela pública — confronto vazio não é acordo' })
   } else {
     console.log(`  linhas lidas da tabela pública ... ${tabela.corpo.length} · colunas: ${tabela.cab.join(' ')}`)
-    const MES_DE = { Mar: '03', Abr: '04', Mai: '05', Jun: '06', Jul: '07', Ago: '08', Set: '09', Out: '10', Nov: '11', Dez: '12', Jan: '01', Fev: '02' }
-    const anoDe = (rot) => {
-      // O cabeçalho traz "Ago/26" ou "Ago"; sem ano, vale o ano dos turnos publicados naquele mês.
-      const m = rot.match(/^([A-Za-zç]{3})[./]?(\d{2})?$/)
-      if (!m || !MES_DE[m[1]]) return null
-      if (m[2]) return `20${m[2]}-${MES_DE[m[1]]}`
-      const candidato = [...new Set(todosOsTurnos.map((t) => t.data.slice(0, 7)))].find((x) => x.slice(5) === MES_DE[m[1]])
-      return candidato ?? null
+    const mesesPublicados = [...new Set(todosOsTurnos.map((t) => t.data.slice(0, 7)))].sort()
+    let colunasMensais = []
+    try {
+      colunasMensais = mapearColunasMensais(mesesPublicados, tabela.cab.slice(2))
+      linhasPublicasAferidas = tabela.corpo.length
+      mesesPublicosAferidos = colunasMensais.length
+    } catch (e) {
+      acusar({ o: `🔴 colunas mensais públicas não cobrem a publicação inteira: ${e.message}` })
     }
     const nomesNaTela = new Set()
     for (const tr of tabela.corpo) {
@@ -293,9 +345,8 @@ try {
       if (!idDaPessoa) { acusar({ o: `🔴 a tabela pública mostra "${cru}" e o cadastro publicado não tem esse nome` }); continue }
       const meu = distTudo.get(idDaPessoa) ?? { total: 0, mes: {} }
       if (Number(tr[1]) !== meu.total) acusar({ o: `🔴 TOTAL público diverge — ${nome}`, tela: tr[1], auditoria: meu.total })
-      tabela.cab.slice(2).forEach((rot, i) => {
-        const chave = anoDe(rot)
-        if (!chave) return
+      colunasMensais.forEach((chave, i) => {
+        const rot = tabela.cab[i + 2]
         const valorTela = tr[i + 2] === '-' || tr[i + 2] === '' ? 0 : Number(tr[i + 2])
         const meuValor = meu.mes[chave] ?? 0
         if (valorTela !== meuValor) acusar({ o: `🔴 ${nome} · ${rot} (público)`, tela: valorTela, auditoria: meuValor })
@@ -388,21 +439,37 @@ try {
     }
   }
 
-  // ── distribuição: primeira coluna nome, segunda total, depois tipos e meses
+  // ── distribuição: a posição se separa em tipos e meses sem inferir o ano pelo rótulo.
+  const TIPOS = { 'Manhã': 'MANHA', 'Tarde': 'TARDE', 'Noite': 'NOITE' }
+  const indicePrimeiroMes = naTela.cabecalho.findIndex((rotulo, indice) => indice >= 2 && !TIPOS[rotulo])
+  const rotulosTipo = indicePrimeiroMes < 0 ? naTela.cabecalho.slice(2) : naTela.cabecalho.slice(2, indicePrimeiroMes)
+  const rotulosMes = indicePrimeiroMes < 0 ? [] : naTela.cabecalho.slice(indicePrimeiroMes)
+  let mesesDasColunasAdmin = []
+  try {
+    mesesDasColunasAdmin = mapearColunasMensais(meses, rotulosMes)
+  } catch (e) {
+    acusar({ o: `🔴 colunas mensais do administrador não cobrem o período: ${e.message}` })
+  }
+
   for (const tr of naTela.linhasTab) {
     const nome = tr[0].replace(/\s*saiu\s*$/, '').trim()
     const meu = linhas.find((l) => l.nome === nome)
     if (!meu) { acusar({ o: `🔴 a tabela mostra "${nome}" e a auditoria não tem essa pessoa` }); continue }
     if (Number(tr[1]) !== meu.total) acusar({ o: `🔴 TOTAL na tabela diverge — ${nome}`, tela: tr[1], auditoria: meu.total })
-    // As colunas seguem o cabeçalho: [pessoa, Total, ...tipos, ...meses]
-    const colunas = naTela.cabecalho.slice(2)
-    colunas.forEach((rot, i) => {
+    rotulosTipo.forEach((rotulo, i) => {
+      const tipo = TIPOS[rotulo]
+      if (!tipo) { acusar({ o: `coluna de tipo "${rotulo}" não reconhecida` }); return }
       const valorTela = tr[i + 2] === '-' ? 0 : Number(tr[i + 2])
-      const tipo = { 'Manhã': 'MANHA', 'Tarde': 'TARDE', 'Noite': 'NOITE' }[rot]
-      const mes = meses.find((m) => ROTULO_MES[+m.slice(5, 7) - 1] === rot)
-      const meuValor = tipo ? meu.tipo[tipo] : mes ? (meu.mes[mes] ?? 0) : null
-      if (meuValor == null) { acusar({ o: `coluna "${rot}" não reconhecida` }); return }
-      if (valorTela !== meuValor) acusar({ o: `🔴 ${nome} · coluna ${rot}`, tela: valorTela, auditoria: meuValor })
+      if (valorTela !== meu.tipo[tipo]) {
+        acusar({ o: `🔴 ${nome} · tipo ${rotulo}`, tela: valorTela, auditoria: meu.tipo[tipo] })
+      }
+    })
+    mesesDasColunasAdmin.forEach((mes, i) => {
+      const valorTela = tr[i + 2 + rotulosTipo.length] === '-' ? 0 : Number(tr[i + 2 + rotulosTipo.length])
+      const meuValor = meu.mes[mes] ?? 0
+      if (valorTela !== meuValor) {
+        acusar({ o: `🔴 ${nome} · mês ${rotulosMes[i]}`, tela: valorTela, auditoria: meuValor })
+      }
     })
   }
   console.log(`  equilíbrio na tela .......... ${naTela.equilibrio || '(não encontrado)'}`)
@@ -413,6 +480,7 @@ try {
       acusar({ o: '🔴 a linha de equilíbrio da tela diverge', tela: nums.join('/'), auditoria: `${menorTotal}/${maiorTotal}` })
     }
   }
+  confrontoAdminConcluido = true
   } // fim do confronto 2 (condicional ao período não ser retroativo)
 } finally {
   await nav.close()
@@ -420,8 +488,11 @@ try {
 
 console.log('\n────────────────────────────────────────────────────────────────────────────────────')
 if (achados.length === 0) {
-  console.log(`\n✅ NENHUMA DIVERGÊNCIA. A segunda contagem, escrita sem uma linha de \`src/\`, chegou aos`)
-  console.log(`   mesmos números que a tela mostra — pessoa a pessoa, mês a mês, tipo a tipo.`)
+  console.log(`\n✅ 0 divergências: ${linhasPublicasAferidas} linhas × ${mesesPublicosAferidos} meses na tabela pública.`)
+  console.log('   Totais e valores mensais conferidos contra todos os dados publicados.')
+  console.log(confrontoAdminConcluido
+    ? '   Totais, distanciamento, tipos e meses do administrador também foram conferidos.'
+    : '   O administrador foi pulado porque o período auditado já passou; tipos do administrador não foram comparados.')
   process.exit(0)
 }
 console.log(`\n🔴 ${achados.length} DIVERGÊNCIA(S):\n`)

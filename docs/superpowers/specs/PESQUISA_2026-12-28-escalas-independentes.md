@@ -12,8 +12,13 @@ Editar contatos pela aba de elenco também aproxima duas ações com públicos d
 
 | Alvo | O que a fonte permite concluir | Aplicação na tela |
 |---|---|---|
-| [Planning Center Services, equipes e posições](https://help.planningcenter.com/en/140130-create-or-edit-a-team.html) e [planejamento](https://help.planningcenter.com/en/138435-introduction-for-schedulers.html) | Equipes têm funções, participantes e vínculos com planos. Uma comunicação pode reunir várias datas. | Escolher a escala antes de editar e agrupar as alocações da pessoa numa prévia. |
+| [Planning Center Services, equipes e posições](https://help.planningcenter.com/en/140130-create-or-edit-a-team.html) e [planejamento](https://help.planningcenter.com/en/138435-introduction-for-schedulers.html) | Equipes têm posições e participantes, entram em planos e podem receber comunicação por equipe ou plano. | Escolher a escala antes de editar e agrupar as alocações da pessoa numa prévia. |
 | [IDE Escalas, descrição do desenvolvedor no Brasil](https://apps.apple.com/br/app/ide-escalas-escala-de-igreja/id6761855631) | Funções por ministério, inclusive porta e câmera, lembretes e comunicação por WhatsApp. | Permitir funções livres e mostrar data, turno e responsabilidade numa mensagem individual. |
+
+### As duas âncoras e o motivo da escolha
+
+- **Prática consagrada, em sentido amplo:** Planning Center Services. A documentação oficial descreve a organização de equipes e posições ligadas a planos e ao trabalho de agendamento. Foi escolhido como referência geral para a estrutura de equipes, funções e datas. Essa leitura usa o alcance amplo do fluxo documentado, sem afirmar liderança de mercado.
+- **Player especializado:** IDE Escalas. A listagem da App Store brasileira descreve um produto focado em escalas de igreja e cita funções por ministério, lembretes e WhatsApp. Entre as duas fontes consultadas, é a referência mais especializada para escala congregacional e comunicação individual.
 
 ## Critério e limites
 

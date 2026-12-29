@@ -3,7 +3,7 @@
 > **O que falta fazer, em ordem.** Lugar único: item que não está aqui não existe como pendência.
 > Documento **vivo** — item concluído sai daqui e vira registro no histórico.
 >
-> **Última atualização:** 28/12/2026
+> **Última atualização:** 29/12/2026
 >
 > **Cadeia de navegação, nesta ordem:**
 > [`ESTADO.md`](ESTADO.md) → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → **`BACKLOG.md` (você está aqui)**
@@ -64,7 +64,7 @@ uso é a forma mais forte de aprovação — o item ficou aberto no papel por re
   normalmente — o que não liga é a proposta paralela do **motor**, com explicação e placar.
   Cola quando (e se) quiser o motor. Nada trava sem ela.
 
-### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp (número 4950) 👤
+### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp 👤
 A [R3](docs/telas/ESCALAS_PRIVADAS.md) usa cadastro autenticado por escala. O horário configurado
 não instala agenda. Antes de ativar, reconferir a prévia da semana, o modelo aprovado, a identidade do
 remetente e os bloqueios. Manter STOP ligado e sem cron até aprovação expressa. Não combinar o
@@ -85,6 +85,16 @@ apoio privado contém o guia e provas agregadas, sem dados individuais.
 telefones e cruzamento individual permanecem somente na VPS. O apoio privado contém o guia e provas
 agregadas, sem dados individuais. Guia:
 [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
+
+**Teste controlado de 29/12:** a proteção impediu o envio ao próprio remetente. Nenhuma mensagem foi
+enviada e `STOP` permaneceu ligado. O destino alternativo para repetir o teste ainda precisa de
+confirmação privada do Flavio. Não criar agenda nem remover bloqueio durante esta confirmação.
+
+### P0.4 🆕 ABERTO 29/12/2026 — confirmar destino alternativo para o teste privado 👤
+
+**Ação do Flavio:** confirmar em canal privado o destino alternativo para repetir o teste. Até lá,
+manter `STOP` ligado, sem envio e sem agenda. Este item complementa o resultado acima, em P0.3. Registro:
+[`diário de 29/12`](docs/historico/SOLICITACOES/2026-12-29.md).
 
 ---
 
@@ -149,6 +159,16 @@ Fechados entre 06 e 07/08/2026, com prova. Detalhe completo, imutável:
 Cresceu até virar assunto: **[`docs/FASE2.md`](docs/FASE2.md)** — malha parametrizável, vocabulário
 neutro, logotipo, lembrete de véspera (3 rotas), pares proibidos, e as sugestões do assistente.
 Nada de lá começa sem decisão do dono.
+
+### P4.0 🆕 SEQUENCIAMENTO APROVADO 29/12/2026 — terminar esta escala antes do `escala-geral`
+
+Às 09:08 SP, o Flavio decidiu concluir primeiro o Padrão Ouro de `escala-porteiros`. Somente depois,
+na etapa seguinte, serão levadas ao `flaviocom/escala-geral` as melhorias genéricas de cadastro
+privado, várias escalas, resumo semanal individual e geração automática para qualquer tipo de escala.
+Não levar dados dos porteiros ao projeto geral nem portar do geral para a produção. O repositório
+`escala-geral` fica sem alterações nesta rodada. **A etapa seguinte continua aberta** e só começa
+depois de fechar e provar o Padrão Ouro desta escala. Ver [S-079](docs/solicitacoes/INDICE_DE_SOLICITACOES.md)
+e [diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md).
 
 ## P4 — Achados da auditoria independente, ainda abertos 🟠
 
