@@ -1,6 +1,6 @@
 export const ATALHOS_ADMIN = {
   cadastroPrivado: {
-    orientacao: 'Na estação autorizada, abra Abrir-Escalas.cmd e mantenha a janela aberta. Depois, volte aqui e escolha Abrir cadastro privado de escalas.',
+    orientacao: 'Na estação autorizada, dê dois cliques em Abrir-Escalas.cmd: o navegador abre o cadastro privado já conectado. Mantenha a janela do atalho aberta até desconectar.',
     operacao: 'https://github.com/flaviocom/escalas-apoio/blob/main/escala-porteiros/AVISOS_WHATSAPP_OPERACAO.md',
   },
   estado: {

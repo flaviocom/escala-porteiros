@@ -22,6 +22,7 @@ import { ROTULO_TURNO } from '../dominio/tipos'
 import { idDoNome } from '../utils/nomes'
 import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
 import { EscalasPrivadas } from './EscalasPrivadas'
+import { haCodigoPendente } from './acesso-um-clique'
 import { ATALHOS_ADMIN } from './atalhos-admin'
 import { construirGrade, diaTemCulto } from '../dominio/malha'
 import { gerarVariasVersoes } from '../dominio/gerador'
@@ -492,7 +493,8 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
 
   const [dados, setDados] = useState<DadosPublicados>(dadosIniciais)
   const [segredos, setSegredos] = useState<Segredos | null>(null)
-  const [abrirPrivadoSemCofre, setAbrirPrivadoSemCofre] = useState(false)
+  // Atalho de um clique: com código pendente, abre direto o cadastro privado (SOL-20261229-28).
+  const [abrirPrivadoSemCofre, setAbrirPrivadoSemCofre] = useState(haCodigoPendente)
   const [aba, setAba] = useState<Aba>('elenco')
   const [pessoas, setPessoas] = useState<Pessoa[]>(
     () => (rascunhoInicial?.pessoas ?? dados.pessoas).map((p) => ({ ...p, restricoes: { ...p.restricoes } })),

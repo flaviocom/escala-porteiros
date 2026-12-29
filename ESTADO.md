@@ -41,7 +41,19 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 
 A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/03/2026 a
 31/12/2027. No [administrador](https://flaviocom.github.io/escala-porteiros/#/admin), use
-**Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos continuam desligados.
+**Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos aos irmãos continuam
+**desligados** (envio geral desligado, STOP presente); o agendador já está instalado e só conta.
+
+## 29/12 · R5 — formato da igreja, editor de mensagens e acesso em um clique (S-080)
+
+SOL-20261229-28, 29 e 30. O formato da igreja voltou ao resumo semanal (segunda 08:00) e ao lembrete
+de véspera (18:00), com os quatro ajustes aceitos e teste de regressão. A tela **Escalas privadas**
+ganhou o editor **Mensagens e lembretes** (objetivo, tamanho, variáveis, prévia ao lado, salvar,
+voltar ao anterior); o motor só sugere o modelo, o envio só preenche variáveis. O atalho
+`Abrir-Escalas.cmd` abre o navegador já conectado, com código de um uso. O disparo agendado
+(`scripts/vps/disparo.py`) roda a cada 15 min com o **envio geral desligado**; o modo de teste manda
+só ao final 2614. Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) §R5. Pendências:
+[`BACKLOG.md`](BACKLOG.md) §P0.3 (SOL-20261228-15) e §P4.0 (SOL-20261229-26).
 
 ## 29/12 · Sequência aprovada para o Padrão Ouro (S-079)
 
@@ -55,8 +67,8 @@ diferentes e da aplicação de um limite antes da sua criação. A tabela distin
 a auditoria verifica o limite do mês. No ensaio local, as 16 linhas e os 22 meses conferiram
 sem alterar os dados publicados. Veja o [registro da conferência](docs/historico/SOLICITACOES/2026-12-29.md).
 
-**Avisos.** A proteção impediu o envio ao próprio remetente. É preciso confirmar o destino de teste
-antes de qualquer envio. Veja [P0.3 e P0.4](BACKLOG.md) e o [guia do administrador](docs/telas/ESCALAS_PRIVADAS.md).
+**Avisos.** Na manhã de 29/12 a proteção impediu o envio ao próprio remetente; às 09:11 o Flavio
+confirmou o destino final 2614 e os testes manuais chegaram às 09:12 e 09:16. Veja a R5 acima.
 
 ## 03/11 (noite): gerar QUALQUER período — sobrepõe, cria, ou os dois
 

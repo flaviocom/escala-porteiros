@@ -671,6 +671,51 @@
       "gatilho": "Administração de escalas privadas e validação antes da publicação",
       "proposito": "Provar autenticação, privacidade e integridade do cadastro com requisições locais.",
       "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-mensagens",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/mensagens.py",
+      "ramo": "comunicacao",
+      "gatilho": "Montagem de qualquer aviso (prévia, disparo, teste) e validação do cadastro",
+      "proposito": "Modelos com variáveis, tipos de lembrete, vencimento por dia/hora/antecedência e histórico de versões; só preenche, nunca chama o motor (S-080).",
+      "portao": "npm run whatsapp:teste (test_mensagens.py e regressão do formato em test_avisos_whatsapp.py)"
+    },
+    {
+      "id": "vps-disparo",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/disparo.py",
+      "ramo": "comunicacao",
+      "gatilho": "cron */15 na VPS (--agendado); --envio-geral ligar|desligar|estado; --teste ao final 2614",
+      "proposito": "Único caminho de envio dos lembretes: envio geral desligado por padrão, STOP, bloqueios, remetente, trava e registro idempotente; modo de teste travado no número do dono (S-080).",
+      "portao": "npm run whatsapp:teste (test_disparo.py)"
+    },
+    {
+      "id": "vps-motor-modelo",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/motor_modelo.py",
+      "ramo": "comunicacao",
+      "gatilho": "Botão Gerar modelo com o motor, na tela Escalas privadas (POST /modelo/gerar)",
+      "proposito": "Sugere um modelo pelo LiteLLM da VPS em contêiner descartável na rede interna; chave só no servidor; nada é salvo (S-080).",
+      "portao": "npm run whatsapp:teste (test_api_escalas.py com motor simulado)"
+    },
+    {
+      "id": "vps-test-mensagens",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/test_mensagens.py",
+      "ramo": "comunicacao",
+      "gatilho": "npm run whatsapp:teste",
+      "proposito": "Provar variáveis, linha de horário opcional, agenda, versões e migração do cadastro R3.",
+      "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-test-disparo",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/test_disparo.py",
+      "ramo": "comunicacao",
+      "gatilho": "npm run whatsapp:teste",
+      "proposito": "Provar envio geral desligado, ligar com confirmação, envio único, STOP, ensaio sem escrita e teste só no final 2614 sem reenvio.",
+      "portao": "npm run whatsapp:teste"
     }
   ]
 }

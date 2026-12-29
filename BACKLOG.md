@@ -64,11 +64,17 @@ uso é a forma mais forte de aprovação — o item ficou aberto no papel por re
   normalmente — o que não liga é a proposta paralela do **motor**, com explicação e placar.
   Cola quando (e se) quiser o motor. Nada trava sem ela.
 
-### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp 👤
-A [R3](docs/telas/ESCALAS_PRIVADAS.md) usa cadastro autenticado por escala. O horário configurado
-não instala agenda. Antes de ativar, reconferir a prévia da semana, o modelo aprovado, a identidade do
-remetente e os bloqueios. Manter STOP ligado e sem cron até aprovação expressa. Não combinar o
-disparo legado com o novo para a mesma equipe.
+### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp 👤 · SOL-20261228-15
+**R5 (29/12/2026):** tudo pronto e **desligado**. Formato da igreja restaurado, editor de mensagens no
+administrador, agendador `disparo.py --agendado` instalado no cron a cada 15 min com o envio geral
+desligado (STOP presente, só conta), modo de teste no final 2614. **Falta só o dono liberar**
+(SOL-20261228-15): na VPS, `python3 disparo.py --envio-geral ligar --confirmo LIGAR`; para voltar,
+`python3 disparo.py --envio-geral desligar`. Antes, conferir na tela a prévia de cada lembrete.
+O texto antigo abaixo descreve a R3.
+
+A [R3](docs/telas/ESCALAS_PRIVADAS.md) usa cadastro autenticado por escala. Antes de ativar,
+reconferir a prévia da semana, o modelo aprovado, a identidade do remetente e os bloqueios. Não
+combinar o disparo legado com o novo para a mesma equipe.
 
 **Conferido em 28/12/2026:** na semana de 28/12/2026 a 03/01/2027, os 13 destinatários casaram com a
 escala (13/13), em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas. As três
@@ -90,11 +96,12 @@ agregadas, sem dados individuais. Guia:
 enviada e `STOP` permaneceu ligado. O destino alternativo para repetir o teste ainda precisa de
 confirmação privada do Flavio. Não criar agenda nem remover bloqueio durante esta confirmação.
 
-### P0.4 🆕 ABERTO 29/12/2026 — confirmar destino alternativo para o teste privado 👤
+### P0.4 ✅ FECHADO 29/12/2026 — destino do teste privado confirmado (final 2614)
 
-**Ação do Flavio:** confirmar em canal privado o destino alternativo para repetir o teste. Até lá,
-manter `STOP` ligado, sem envio e sem agenda. Este item complementa o resultado acima, em P0.3. Registro:
-[`diário de 29/12`](docs/historico/SOLICITACOES/2026-12-29.md).
+O Flavio confirmou o final 2614 às 09:11; os testes manuais chegaram às 09:12 e 09:16. A R5 transformou
+isso em modo de teste travado nesse número (`disparo.py --teste`). Regras: teste só para o Flavio tem
+aprovação implícita; terceiros exigem aprovação; antes definir horário, formato e número de saída.
+Registro: [`diário de 29/12`](docs/historico/SOLICITACOES/2026-12-29.md).
 
 ---
 

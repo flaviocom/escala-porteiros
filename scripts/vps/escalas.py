@@ -12,9 +12,10 @@ try:
 except ModuleNotFoundError:  # Execução operacional via "python escalas.py" na VPS.
     import avisos_whatsapp as aw
 
-
-MODELO_PADRAO = "Olá, {tratamento}! {escala}\n{turnos}"
-_CAMPOS_MODELO = {"tratamento", "nome", "escala", "turnos", "funcoes"}
+try:
+    from scripts.vps import mensagens as msg
+except ModuleNotFoundError:
+    import mensagens as msg
 
 
 def _falhar():
@@ -37,7 +38,7 @@ def _telefone_bloqueado(pessoa, bloqueios):
 def validar(banco, bloqueios):
     """Valida o arquivo inteiro e falha sem interpolar conteúdo privado na mensagem de erro."""
     try:
-        if not _objeto(banco) or banco.get("versao") != 1 or type(banco.get("revisao")) is not int:
+        if not _objeto(banco) or banco.get("versao") != 2 or type(banco.get("revisao")) is not int:
             _falhar()
         escalas = banco.get("escalas")
         if not isinstance(escalas, list) or not escalas:
@@ -66,16 +67,8 @@ def validar(banco, bloqueios):
                 _falhar()
             if not isinstance(escala.get("funcoes"), list) or not escala["funcoes"] or not all(isinstance(x, str) and x.strip() for x in escala["funcoes"]):
                 _falhar()
-            modelo = escala.get("modelo")
-            if not isinstance(modelo, str) or not modelo.strip():
-                _falhar()
-            campos = set(re.findall(r"\{([^{}]+)\}", modelo))
-            if not campos or "turnos" not in campos or campos - _CAMPOS_MODELO or re.search(r"[{}]", re.sub(r"\{[a-z]+\}", "", modelo)):
-                _falhar()
-            agenda = escala.get("agenda")
-            if (not _objeto(agenda) or type(agenda.get("dia")) is not int or not 1 <= agenda["dia"] <= 7
-                    or not isinstance(agenda.get("hora"), str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", agenda["hora"])):
-                _falhar()
+            msg.validar_lembretes(escala.get("lembretes"))
+            msg.validar_horarios(escala.get("horarios"))
             pessoas = escala.get("pessoas")
             alocacoes = escala.get("alocacoes")
             if not isinstance(pessoas, list) or not isinstance(alocacoes, list):
@@ -125,6 +118,8 @@ def validar(banco, bloqueios):
                     _falhar()
                 unicas.add(chave)
         return banco
+    except msg.ModeloInvalido:
+        raise  # mensagens sem dado pessoal: dizem ao dono o que corrigir no modelo
     except (KeyError, TypeError, ValueError, OverflowError):
         raise ValueError("dados de escala inválidos ou incompletos") from None
 
@@ -179,11 +174,11 @@ def migrar(pasta):
             })
         if not pessoas:
             _falhar()
-        banco = {"versao": 1, "revisao": 0, "escalas": [{
+        banco = {"versao": 2, "revisao": 0, "escalas": [{
             "id": "porteiros", "nome": "Porteiros", "tipo": "portaria",
             "origem": "publicada", "teste": False,
             "turnos": ["MANHA", "TARDE", "NOITE"], "funcoes": ["Porteiro"],
-            "modelo": MODELO_PADRAO, "agenda": {"dia": 1, "hora": "08:00"},
+            "lembretes": msg.lembretes_padrao("igreja"), "horarios": {},
             "pessoas": pessoas, "alocacoes": [],
         }]}
         return validar(banco, {"ids": set(), "telefones": set()})
@@ -195,50 +190,96 @@ def _domingo(data):
     return data + dt.timedelta(days=6 - data.weekday())
 
 
-def _mensagem(escala, pessoa, alocacoes):
-    turnos = "\n".join(f"• {dt.date.fromisoformat(a['data']).strftime('%d/%m/%Y')} — {a['turno']} — {a['funcao']}" for a in alocacoes)
-    funcoes = ", ".join(dict.fromkeys(a["funcao"] for a in alocacoes))
-    try:
-        return escala["modelo"].format(tratamento=pessoa["comoChamar"], nome=pessoa["nomeCompleto"],
-                                       escala=escala["nome"], turnos=turnos, funcoes=funcoes)
-    except (KeyError, ValueError, IndexError):
-        raise ValueError("modelo de mensagem inválido") from None
+def lembrete_da_escala(escala, lembrete_id):
+    lem = next((x for x in escala.get("lembretes", []) if x.get("id") == lembrete_id), None)
+    if lem is None:
+        raise ValueError("lembrete não encontrado")
+    return lem
 
 
-def previa(escala, data_iso, bloqueios):
-    """Prévia pessoal do dia indicado até domingo ISO, com a publicação consultada novamente."""
+def turnos_da_escala(escala, inicio, fim, publicado=None):
+    """{pessoaId: [turno, …]} entre `inicio` e `fim` (inclusive). Escala publicada: lê o que está
+    no site AGORA (nunca turno salvo em migração); manual: as alocações do cadastro privado."""
+    por_pessoa = {}
+    ids = {p["id"] for p in escala["pessoas"]}
+    if escala["origem"] == "publicada":
+        atuais, blocos, _ = publicado if publicado is not None else aw.carregar_publicado(aw.SITE_PADRAO)
+        ativos = {p["id"] for p in atuais.get("pessoas", []) if p.get("ativo") is True}
+        for b in (blocos or {}).get("blocos", []):
+            for t in b.get("turnos", []):
+                if not (inicio <= t.get("data", "") <= fim) or t.get("santaCeia"):
+                    continue
+                for pid in t.get("pessoas") or []:
+                    if pid in ids and pid in ativos:
+                        por_pessoa.setdefault(pid, []).append(
+                            {"data": t["data"], "tipo": t.get("tipo"), "rotulo": t.get("rotulo"),
+                             "funcao": escala["funcoes"][0]})
+    else:
+        for a in escala["alocacoes"]:
+            if inicio <= a["data"] <= fim and a["pessoaId"] in ids:
+                por_pessoa.setdefault(a["pessoaId"], []).append(
+                    {"data": a["data"], "tipo": a["turno"], "rotulo": a["turno"], "funcao": a["funcao"]})
+    ordem = {nome: i for i, nome in enumerate(["MANHA", "TARDE", "NOITE"] + list(escala["turnos"]))}
+    for lista in por_pessoa.values():
+        lista.sort(key=lambda t: (t["data"], ordem.get(t["tipo"], 99), t.get("funcao") or ""))
+    return por_pessoa
+
+
+def titulo_da_escala(escala, publicado=None):
+    if escala["origem"] == "publicada":
+        config = (publicado or (None, None, None))[2]
+        if config is None:
+            config = aw.baixar_json(aw.SITE_PADRAO, "dados/config.json")
+        return ((config or {}).get("identidade") or {}).get("titulo") or escala["nome"]
+    return escala["nome"]
+
+
+def montar(escala, lembrete, inicio, fim, bloqueios, publicado=None, link=None, texto=None):
+    """Mensagens de um lembrete: [{pessoaId, mensagem}] para quem está ativo, sem bloqueio e
+    escalado no período. Só preenche variáveis — não chama motor."""
+    if escala["origem"] == "publicada" and publicado is None:
+        publicado = aw.carregar_publicado(aw.SITE_PADRAO)
+    titulo = titulo_da_escala(escala, publicado)
+    por_pessoa = turnos_da_escala(escala, inicio, fim, publicado)
+    com_funcao = len(escala["funcoes"]) > 1
+    modelo = texto if texto is not None else lembrete["modelo"]["texto"]
+    saida = []
+    for pessoa in escala["pessoas"]:
+        if not pessoa["ativo"] or pessoa["bloqueado"] or _telefone_bloqueado(pessoa, bloqueios):
+            continue
+        turnos = por_pessoa.get(pessoa["id"])
+        if not turnos:
+            continue
+        valores = msg.contexto(pessoa["comoChamar"], titulo, turnos, inicio, fim,
+                               link or aw.SITE_PADRAO, escala.get("horarios"), com_funcao)
+        saida.append({"pessoaId": pessoa["id"], "mensagem": msg.preencher(modelo, valores)})
+    return saida
+
+
+def previa(escala, data_iso, bloqueios, lembrete_id="semanal", publicado=None):
+    """Prévia pessoal do lembrete como se disparasse em `data_iso`, com a publicação consultada novamente."""
     try:
-        validar({"versao": 1, "revisao": 0, "escalas": [escala]}, bloqueios)
-        inicio = dt.date.fromisoformat(data_iso)
-        if inicio.isoformat() != data_iso:
+        escala = msg.normalizar_escala(escala)
+        validar({"versao": 2, "revisao": 0, "escalas": [escala]}, bloqueios)
+        if dt.date.fromisoformat(data_iso).isoformat() != data_iso:
             _falhar()
-        fim = _domingo(inicio)
-        pessoas = {p["id"]: p for p in escala["pessoas"]}
-        alocacoes = []
-        if escala["origem"] == "publicada":
-            # Não confia em turnos salvos durante migração: lê o que está publicado em cada prévia.
-            atuais, blocos, _ = aw.carregar_publicado(aw.SITE_PADRAO)
-            atuais_por_id = {p["id"]: p for p in atuais.get("pessoas", [])}
-            alocacoes = [
-                {"pessoaId": pid, "data": t["data"], "turno": aw._rotulo(t),
-                 "funcao": escala["funcoes"][0]}
-                for b in (blocos or {}).get("blocos", []) for t in b.get("turnos", [])
-                if inicio.isoformat() <= t.get("data", "") <= fim.isoformat() and not t.get("santaCeia")
-                for pid in (t.get("pessoas") or []) if pid in pessoas and pid in atuais_por_id
-                and atuais_por_id[pid].get("ativo") is True
-            ]
-        else:
-            alocacoes = [a for a in escala["alocacoes"] if inicio.isoformat() <= a["data"] <= fim.isoformat()]
-        saida = []
-        for pid, pessoa in pessoas.items():
-            if not pessoa["ativo"] or pessoa["bloqueado"] or _telefone_bloqueado(pessoa, bloqueios):
-                continue
-            suas = sorted((a for a in alocacoes if a["pessoaId"] == pid), key=lambda a: (a["data"], a["turno"], a["funcao"]))
-            if suas:
-                saida.append({"pessoaId": pid, "mensagem": _mensagem(escala, pessoa, suas)})
-        return saida
+        lembrete = lembrete_da_escala(escala, lembrete_id)
+        _, inicio, fim = msg.periodo_de(lembrete, data_iso)
+        return montar(escala, lembrete, inicio, fim, bloqueios, publicado)
+    except msg.ModeloInvalido:
+        raise
     except (KeyError, TypeError, ValueError, OSError, aw.Recusado):
         raise ValueError("prévia da escala não pôde ser validada") from None
+
+
+def previa_de_modelo(escala, lembrete, texto, data_iso, bloqueios, publicado=None):
+    """Prévia de um texto AINDA NÃO SALVO (editor da tela): erros + até 3 exemplos reais."""
+    erros = msg.erros_do_texto(texto, lembrete.get("cobertura"))
+    if erros:
+        return {"erros": erros, "exemplos": [], "periodo": None}
+    _, inicio, fim = msg.periodo_de(lembrete, data_iso)
+    exemplos = montar(escala, lembrete, inicio, fim, bloqueios, publicado, texto=texto)
+    return {"erros": [], "exemplos": exemplos[:3], "total": len(exemplos), "periodo": [inicio, fim]}
 
 
 class _RegistroSemDadosPessoais:
@@ -251,86 +292,35 @@ class _RegistroSemDadosPessoais:
         return self.registro.situacao(chave)
 
     def anotar(self, chave, estado, **extra):
-        permitidos = {k: extra[k] for k in ("hash", "http", "tentativas") if k in extra}
+        permitidos = {k: extra[k] for k in ("hash", "http", "tentativas", "id") if k in extra}
         self.registro.anotar(chave, estado, **permitidos)
 
 
-def principal(argv=None, ambiente=None, abrir=None, dormir=None):
-    parser = argparse.ArgumentParser(description="Prévia semanal individual por escala")
+def principal(argv=None, ambiente=None):
+    parser = argparse.ArgumentParser(description="Prévia individual por escala e lembrete (nunca envia; o envio é do disparo.py)")
     parser.add_argument("--escala", required=True)
-    parser.add_argument("--data", help="AAAA-MM-DD; período termina no domingo da mesma semana ISO")
+    parser.add_argument("--lembrete", default="semanal")
+    parser.add_argument("--data", help="AAAA-MM-DD: o dia em que o lembrete dispararia")
     parser.add_argument("--banco", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "escalas.json"))
     parser.add_argument("--bloqueios", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "bloqueios.json"))
     parser.add_argument("--env-arquivo", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
-    parser.add_argument("--enviar", action="store_true")
+    parser.add_argument("--enviar", action="store_true", help="recusado: o envio passou para o disparo.py")
     args = parser.parse_args(argv)
     env = dict(os.environ if ambiente is None else ambiente)
     aw.carregar_env_arquivo(args.env_arquivo, env)
     try:
+        if args.enviar:
+            raise ValueError("envio pelo escalas.py desativado; use disparo.py")
         bloqueios = carregar_bloqueios_verificados(args.bloqueios, env.get("ESCALAS_BLOQUEIOS_SHA256"))
         with open(args.banco, encoding="utf-8") as arquivo:
-            banco = validar(json.load(arquivo), bloqueios)
+            banco = validar(msg.normalizar_banco(json.load(arquivo)), bloqueios)
         escala = next((e for e in banco["escalas"] if e["id"] == args.escala), None)
         if escala is None:
             _falhar()
         alvo = args.data or aw.hoje_sao_paulo().date().isoformat()
-        previa_publica = previa(escala, alvo, bloqueios)
-        contatos = {p["id"]: p for p in escala["pessoas"]}
-        if args.enviar:
-            raiz_privada = os.path.dirname(os.path.abspath(__file__))
-            stop = os.path.join(raiz_privada, "STOP")
-            if any(os.path.abspath(caminho) != os.path.join(raiz_privada, nome) for caminho, nome in (
-                    (args.banco, "escalas.json"), (args.bloqueios, "bloqueios.json"), (args.env_arquivo, ".env"))):
-                raise ValueError("o envio requer os arquivos privados instalados")
-            if os.path.exists(stop):
-                raise ValueError("STOP ativo; envio real recusado")
-            if escala["teste"]:
-                raise ValueError("escala de teste não pode acionar envio real")
-            data_envio = dt.date.fromisoformat(alvo)
-            agora = aw.hoje_sao_paulo()
-            if data_envio != agora.date() or data_envio.isoweekday() != escala["agenda"]["dia"]:
-                raise ValueError("data fora da agenda de envio")
-            if agora.time().replace(tzinfo=None) < dt.time.fromisoformat(escala["agenda"]["hora"]):
-                raise ValueError("horário anterior à agenda de envio")
-            cfg = aw.configuracao(env)
-            chave = aw.exigir_envio(cfg)
-            if abrir is None:
-                import urllib.request
-                abrir = urllib.request.urlopen
-            if dormir is None:
-                import time
-                dormir = time.sleep
-            cliente = aw.Evolution(cfg["url"], chave, cfg["instancia"], abrir=abrir, dormir=dormir)
-            if not cfg["sufixo"]:
-                raise ValueError("remetente não configurado")
-            identidade = cliente.conferir_remetente(cfg["sufixo"])
-            if not (aw.equivalentes_telefone(identidade.get("dono")) & bloqueios["telefones"]):
-                raise ValueError("remetente fora dos bloqueios")
-            dados = []
-            for item in previa_publica:
-                pessoa = contatos[item["pessoaId"]]
-                tel = aw.normalizar_telefone(pessoa["telefone"])
-                if not tel or set(aw.equivalentes_telefone(tel)) & bloqueios["telefones"]:
-                    raise ValueError("contato bloqueado ou inválido; envio recusado")
-                semana = data_envio.isocalendar()
-                chave_aviso = f"semanal:{escala['id']}:{semana.year}-W{semana.week:02d}:{item['pessoaId']}"
-                dados.append({"chave": chave_aviso, "pessoaId": item["pessoaId"],
-                              "nome": "Pessoa", "nomeCompleto": "", "comoChamar": "",
-                              "telefone": tel, "turnos": [], "mensagem": item["mensagem"]})
-            registro = os.path.join(raiz_privada, "registro-escalas.jsonl")
-            with aw.Trava(registro + ".trava"):
-                itens = aw.processar(dados, _RegistroSemDadosPessoais(registro),
-                                     enviar=True, cliente=cliente, dormir=dormir)
-            resultados = [x.get("resultado") for x in itens]
-            if any(x != "enviado" and not (isinstance(x, str) and x.startswith("duplicado")) for x in resultados):
-                print(json.dumps({"erro": "um ou mais avisos falharam ou ficaram incertos; confira o registro privado"}, ensure_ascii=False))
-                return 1
-            saida = {"escala": escala["id"], "data": alvo, "enviar": True,
-                     "destinatarios": len(itens), "resultados": resultados}
-        else:
-            saida = {"escala": escala["id"], "data": alvo, "ate": _domingo(dt.date.fromisoformat(alvo)).isoformat(),
-                     "enviar": False, "destinatarios": len(previa_publica)}
-        print(json.dumps(saida, ensure_ascii=False))
+        itens = previa(escala, alvo, bloqueios, args.lembrete)
+        print(json.dumps({"escala": escala["id"], "lembrete": args.lembrete, "data": alvo,
+                          "enviar": False, "destinatarios": len(itens)}, ensure_ascii=False))
         return 0
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError, aw.Recusado):
         print(json.dumps({"erro": "escala não validada ou bloqueios indisponíveis; nenhuma mensagem enviada"}, ensure_ascii=False))

@@ -1,5 +1,13 @@
 # AGENTS.md — escala-porteiros
 
+> 🔴 **Regra Máxima de entrega (29/12/2026):** todo pedido termina em entrega material, com
+> SOL-ID e ficha no livro-razão de `flaviocom/padroes-globais` (`cofre/Solicitacoes/`); nada fica parado sem aviso
+> ao Flavio. Texto integral: `padroes-globais/AGENTS.md`.
+> 🔁 **Repasse sem perguntar (29/12/2026, 09:45 SP):** regra que vale para todos os projetos ou para todas as IAs
+> é repassada a todas — instruções globais de cada IA e de cada projeto — sem perguntar se pode.
+> 📲 **Testes de mensagem (29/12/2026):** teste só para o Flavio (final 2614) tem aprovação implícita; terceiros
+> exigem aprovação dele. Antes de qualquer envio, defina horário, formato e número de saída (hoje: final 4950).
+
 > 🔓 **06/10/2026, 19:48 — decisão do dono (vale sobre QUALQUER trecho abaixo):** os pare-e-pergunte de **DDL/migração, motor de IA, dado irreversível,
 > asset protegido e lógica financeira nova foram REVOGADOS**. Rode em loop até **ENTREGAR** (construir → provar → auditar → commit → deploy → verificar ao vivo → registrar)
 > e pare só em **dúvida real** (1 pergunta curta com recomendação). O **método de proteção segue**: restauro antes de DDL/destrutivo, evals antes de mexer no motor,

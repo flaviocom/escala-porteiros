@@ -346,38 +346,26 @@ def _saudacao(pessoa, contato):
     return (contato or {}).get("comoChamar") or pessoa.get("nome") or ""
 
 
-def montar_mensagem_diaria(pessoa, contato, data_iso, turnos, titulo, site):
-    return "\n".join([
-        f"🔔 *{titulo}* — lembrete de escala",
-        "",
-        f"🕊️ A paz de Deus, irmão {_saudacao(pessoa, contato)}!",
-        "Espero que esteja bem, pela misericórdia do Criador.",
-        "",
-        f"📋 *Amanhã:* {DIAS[dia_da_semana(data_iso)]}, {data_br(data_iso)}",
-        f"*Turno:* {', '.join(_rotulo(t) for t in turnos)}",
-        "Peço que confira seus dias também pelo site da escala.",
-        "",
-        "🙏 Que Deus abençoe o seu serviço!",
-        "",
-        site,
-    ])
+def _modelos():
+    try:
+        from scripts.vps import mensagens
+    except ModuleNotFoundError:
+        import mensagens
+    return mensagens
 
 
-def montar_mensagem_semanal(pessoa, contato, inicio, fim, turnos, titulo, site):
-    linhas = [
-        f"📅 *{titulo}* — sua escala da semana",
-        "",
-        f"🕊️ A paz de Deus, irmão {_saudacao(pessoa, contato)}!",
-        "Espero que esteja bem, pela misericórdia do Criador.",
-        "",
-        f"📋 *Sua escala da semana:* de {data_br(inicio)} a {data_br(fim)}",
-        "",
-    ]
-    for t in turnos:
-        linhas.append(f"• {DIAS_CURTO[dia_da_semana(t['data'])]}, {data_br(t['data'])} — {_rotulo(t)}")
-    linhas += ["Peço que confira seus dias também pelo site da escala.", "",
-               "🙏 Que a semana seja abençoada!", "", site]
-    return "\n".join(linhas)
+def montar_mensagem_diaria(pessoa, contato, data_iso, turnos, titulo, site, horarios=None):
+    """Formato aprovado da igreja (SOL-20261229-29) — o MESMO texto do cadastro privado
+    (`modelos-aprovados.json`, `igreja-vespera-v1`). A R3 tinha trocado por um modelo genérico."""
+    m = _modelos()
+    valores = m.contexto(_saudacao(pessoa, contato), titulo, list(turnos), data_iso, data_iso, site, horarios)
+    return m.preencher(m.MODELOS_APROVADOS["igreja-vespera-v1"]["texto"], valores)
+
+
+def montar_mensagem_semanal(pessoa, contato, inicio, fim, turnos, titulo, site, horarios=None):
+    m = _modelos()
+    valores = m.contexto(_saudacao(pessoa, contato), titulo, list(turnos), inicio, fim, site, horarios)
+    return m.preencher(m.MODELOS_APROVADOS["igreja-semanal-v1"]["texto"], valores)
 
 
 def montar_avisos(modo, alvo, pessoas, blocos, contatos, titulo, site):
@@ -511,7 +499,8 @@ class Evolution:
         if e["estado"] != "open":
             raise Recusado(f"instância {self.instancia} não está conectada (estado: {e['estado']})")
         if sufixo and not e["dono"].endswith(sufixo):
-            raise Recusado(f"instância {self.instancia} pertence a outro número (termina em {e['dono'][-4:] or '?'}, esperado {sufixo})")
+            # Sem dígitos na mensagem: ela vai para o log do cron (achado A4 da auditoria R5).
+            raise Recusado("a instância configurada pertence a outro número; envio recusado")
         return e
 
     def enviar_texto(self, telefone, texto):

@@ -233,3 +233,9 @@ falta (tela de edição da malha, evento avulso — P4.w).
 [Escalas privadas](telas/ESCALAS_PRIVADAS.md) → túnel local autenticado → `scripts/vps/api_escalas.py`
 → `scripts/vps/escalas.py` → transporte e bloqueios de `avisos_whatsapp.py`. O caminho de prévia
 termina antes do transporte. A publicação estática não depende de a sessão estar aberta.
+
+**R5 (S-080).** Modelos e lembretes moram em `scripts/vps/mensagens.py` (dado aprovado em
+`modelos-aprovados.json`). O envio tem um caminho só: cron → `scripts/vps/disparo.py` → `escalas.montar`
+→ transporte de `avisos_whatsapp.py`, atrás do interruptor do envio geral. O motor
+(`motor_modelo.py`, LiteLLM na rede interna do Docker) só é chamado pela rota de edição
+`/modelo/gerar`; nenhum envio depende dele.
