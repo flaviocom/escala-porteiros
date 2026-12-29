@@ -22,6 +22,7 @@ import { ROTULO_TURNO } from '../dominio/tipos'
 import { idDoNome } from '../utils/nomes'
 import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
 import { EscalasPrivadas } from './EscalasPrivadas'
+import { ATALHOS_ADMIN } from './atalhos-admin'
 import { construirGrade, diaTemCulto } from '../dominio/malha'
 import { gerarVariasVersoes } from '../dominio/gerador'
 import { distribuir } from '../dominio/estatisticas'
@@ -709,7 +710,22 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="w-full max-w-2xl space-y-4">
           {cofreExiste() ? <Entrar aoAbrir={setSegredos} identidade={config.identidade} /> : <PrimeiroAcesso aoAbrir={setSegredos} />}
-          <button type="button" title="Abre o cadastro privado da VPS sem destrancar o cofre do GitHub" onClick={() => setAbrirPrivadoSemCofre(true)} className="min-h-11 w-full rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm transition hover:bg-indigo-50">Abrir cadastro privado de escalas</button>
+          <section aria-labelledby="orientacao-admin-titulo" className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 id="orientacao-admin-titulo" className="text-base font-bold text-gray-900">Cadastro privado e acompanhamento</h2>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600">{ATALHOS_ADMIN.cadastroPrivado.orientacao}</p>
+            <button type="button" title="Abre o cadastro privado da VPS sem destrancar o cofre do GitHub" onClick={() => setAbrirPrivadoSemCofre(true)} className="mt-3 min-h-11 w-full rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm transition hover:bg-indigo-100">Abrir cadastro privado de escalas</button>
+            <a href={ATALHOS_ADMIN.cadastroPrivado.operacao} target="_blank" rel="noreferrer" title="Abre as instruções operacionais privadas, com a sessão autenticada do GitHub" className="mt-2 flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:bg-indigo-50">Ver instruções do cadastro privado</a>
+            <div className="mt-4 border-t border-gray-100 pt-3">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Estado, próximas etapas e histórico</h3>
+              <nav aria-label="Acompanhamento das entregas" className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                {[ATALHOS_ADMIN.estado, ATALHOS_ADMIN.pendencias, ATALHOS_ADMIN.historico].map((atalho) => (
+                  <a key={atalho.href} href={atalho.href} target="_blank" rel="noreferrer" title={atalho.texto} className="min-h-11 inline-flex items-center rounded px-1 font-semibold text-gray-700 underline decoration-gray-300 underline-offset-2 hover:text-indigo-700">
+                    {atalho.texto}
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </section>
         </div>
       </div>
     )
@@ -768,6 +784,17 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
       </header>
 
       <main className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+        <section aria-label="Acesso e acompanhamento rápido" className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div>
+            <p className="text-sm font-bold text-gray-800">Cadastro privado e entregas</p>
+            <nav aria-label="Links rápidos da administração" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {[ATALHOS_ADMIN.estado, ATALHOS_ADMIN.pendencias, ATALHOS_ADMIN.historico].map((atalho) => (
+                <a key={atalho.href} href={atalho.href} target="_blank" rel="noreferrer" title={atalho.texto} className="min-h-9 inline-flex items-center rounded px-1 font-semibold text-gray-600 underline decoration-gray-300 underline-offset-2 hover:text-indigo-700">{atalho.texto}</a>
+              ))}
+            </nav>
+          </div>
+          <button type="button" title="Abre as escalas privadas nesta sessão, mantendo a conexão já aberta" onClick={() => setAba('escalas')} className="min-h-11 shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-700">Abrir escalas privadas</button>
+        </section>
         {aba === 'elenco' && <AbaElenco pessoas={pessoas} aoMudar={setPessoas} />}
         {aba === 'escalas' && <EscalasPrivadas publicadas={dados.pessoas} />}
         {aba === 'gerar' && (
