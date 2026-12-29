@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DISPARO AGENDADO DOS LEMBRETES — um único caminho de envio para todas as escalas privadas.
 
-SOL-20261229-29/30 (29/12/2026). O agendador (cron, a cada 15 min) chama `--agendado`; este
+SOL-20261229-29/30 (29/12/2026). O agendador (cron, a cada 2 min) chama `--agendado`; este
 script decide sozinho quais lembretes vencem agora (dia, hora e antecedência vêm do cadastro, que
 o dono edita na tela) e só envia se o ENVIO GERAL estiver LIGADO. Desligado, ele apenas registra
 QUANTOS avisos sairiam — sem nome, sem telefone, sem mensagem no log.
@@ -28,6 +28,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import tempfile
 import sys
 import time
 import urllib.request
@@ -47,6 +48,9 @@ if hasattr(sys.stdout, "reconfigure"):
 AQUI = os.path.dirname(os.path.abspath(__file__))
 FINAL_TESTE = "2614"  # o dono confirmou às 09:11 de 29/12/2026: testes vão para o final 2614
 CONFIRMACAO_LIGAR = "LIGAR"
+MINUTOS_ESTABILIDADE_ALTERACAO = 5
+HORA_INICIO_ENVIO = "06:00"
+HORA_FIM_ENVIO = "22:00"
 
 
 class Recusado(Exception):
@@ -103,6 +107,8 @@ def vencidos(banco, agora):
         if escala["teste"]:
             continue
         for lem in escala["lembretes"]:
+            if lem.get("cobertura") == "alteracao":
+                continue
             v = msg.vencimento(lem, agora)
             if v:
                 saida.append((escala, lem, *v))
@@ -116,6 +122,455 @@ def chave(escala, lembrete, referencia, pessoa_id):
 def _anotar_agenda(raiz, evento):
     with open(caminhos(raiz)["agenda"], "a", encoding="utf-8") as f:
         f.write(json.dumps(evento, ensure_ascii=False) + "\n")
+
+
+def _turno_normalizado(turno):
+    if not isinstance(turno, dict):
+        raise Recusado("turno inválido no registro privado")
+    data, tipo = turno.get("data"), turno.get("tipo")
+    funcao = turno.get("funcao") or ""
+    if not isinstance(data, str) or not isinstance(tipo, str) or not tipo.strip() or not isinstance(funcao, str):
+        raise Recusado("turno inválido no registro privado")
+    try:
+        if dt.date.fromisoformat(data).isoformat() != data:
+            raise ValueError
+    except ValueError:
+        raise Recusado("turno inválido no registro privado") from None
+    return {"data": data, "tipo": tipo, "funcao": funcao}
+
+
+def _chave_turno(turno):
+    t = _turno_normalizado(turno)
+    return t["data"], t["tipo"], t["funcao"]
+
+
+def registrar_conhecimento(caminho, chave_envio, escala_id, pessoa_id, janela_inicio, janela_fim,
+                           turnos, origem="backfill", tipo_aviso="semana", base_key=None,
+                           base_por_pessoa=None):
+    """Grava uma janela que foi comunicada com sucesso no JSONL privado.
+
+    Serve ao backfill de recibos já conferidos e aos testes operacionais. O evento conserva a chave
+    original, usa origem=backfill para auditoria e não conta como um novo envio. Parâmetros privados
+    são somente escalaId/pessoaId e turnos {data,tipo,funcao}, sem telefone, nome ou texto.
+    """
+    try:
+        inicio, fim = dt.date.fromisoformat(janela_inicio), dt.date.fromisoformat(janela_fim)
+        if inicio.isoformat() != janela_inicio or fim.isoformat() != janela_fim or inicio > fim:
+            raise ValueError
+        itens = [_turno_normalizado(t) for t in turnos]
+        if any(not janela_inicio <= t["data"] <= janela_fim for t in itens):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise Recusado("janela de turnos inválida para registrar") from None
+    registro = aw.Registro(caminho)
+    # Migração pode anexar a evidência a uma chave legada. Uma segunda importação da mesma chave
+    # já enriquecida é idempotente.
+    if os.path.exists(caminho):
+        with open(caminho, encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                try:
+                    evento = json.loads(linha)
+                except json.JSONDecodeError:
+                    raise Recusado("registro privado inválido; alteração suspensa") from None
+                if evento.get("chave") == chave_envio and evento.get("estado") == "enviado" and "janela" in evento:
+                    return False
+    registro.anotar(chave_envio, "enviado", escalaId=escala_id, pessoaId=pessoa_id,
+                    janela=[janela_inicio, janela_fim], turnos=itens, modo="janela", origem=origem,
+                    tipoAviso=tipo_aviso, baseKey=base_key or f"base:{escala_id}:{tipo_aviso}:{janela_inicio}:{janela_fim}",
+                    basePorPessoa=base_por_pessoa or {pessoa_id: itens})
+    return True
+
+
+def conhecimento_por_pessoa(caminho, escala_id):
+    """Reconstrói a última escala que cada pessoa recebeu, aplicando janelas sobrepostas em ordem."""
+    conhecidos = {}
+    if not os.path.exists(caminho):
+        return conhecidos
+    try:
+        with open(caminho, encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                if not linha.strip():
+                    continue
+                try:
+                    evento = json.loads(linha)
+                except json.JSONDecodeError:
+                    raise Recusado("registro privado inválido; alteração suspensa") from None
+                if (evento.get("estado") != "enviado" or evento.get("escalaId") != escala_id
+                        or not evento.get("pessoaId") or not isinstance(evento.get("janela"), list)
+                        or len(evento["janela"]) != 2 or not isinstance(evento.get("turnos"), list)):
+                    continue  # registros antigos por chave não provam o conteúdo comunicado
+                inicio, fim = evento["janela"]
+                for d in (inicio, fim):
+                    if not isinstance(d, str) or dt.date.fromisoformat(d).isoformat() != d:
+                        raise Recusado("janela inválida no registro privado; alteração suspensa")
+                turnos = [_turno_normalizado(t) for t in evento["turnos"]]
+                removidos = [_turno_normalizado(t) for t in evento.get("removidos", [])]
+                if any(not inicio <= t["data"] <= fim for t in turnos + removidos):
+                    raise Recusado("turno fora da janela no registro privado; alteração suspensa")
+                pessoa = evento["pessoaId"]
+                atuais = conhecidos.setdefault(pessoa, {})
+                if evento.get("modo", "janela") == "janela":
+                    for chave_turno in list(atuais):
+                        if inicio <= chave_turno[0] <= fim:
+                            del atuais[chave_turno]
+                elif evento.get("modo") != "delta":
+                    raise Recusado("modo inválido no registro privado; alteração suspensa")
+                for t in removidos:
+                    atuais.pop(_chave_turno(t), None)
+                atuais.update({_chave_turno(t): t for t in turnos})
+    except OSError:
+        raise Recusado("registro privado indisponível; alteração suspensa") from None
+    return {p: sorted(turnos.values(), key=_chave_turno) for p, turnos in conhecidos.items()}
+
+
+def janelas_comunicadas(caminho, escala_id):
+    """Janelas semanais/véspera com ao menos um envio confirmado, mais a base da escala à época."""
+    if not os.path.exists(caminho):
+        return []
+    saida, vistos, confirmados, confirmacoes = [], set(), {}, {}
+    try:
+        with open(caminho, encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                if not linha.strip():
+                    continue
+                evento = json.loads(linha)
+                if (evento.get("estado") != "enviado" or evento.get("escalaId") != escala_id
+                        or evento.get("tipoAviso") not in ("semana", "turno")):
+                    continue
+                janela = evento.get("janela")
+                if not isinstance(janela, list) or len(janela) != 2:
+                    continue
+                for dia in janela:
+                    if not isinstance(dia, str) or dt.date.fromisoformat(dia).isoformat() != dia:
+                        raise Recusado("janela inválida no registro privado; alteração suspensa")
+                identificador = evento.get("baseKey") or f"{evento.get('tipoAviso')}:{janela[0]}:{janela[1]}"
+                if identificador in vistos:
+                    if evento.get("pessoaId"):
+                        confirmados.setdefault(evento["pessoaId"], set()).add(identificador)
+                        confirmacoes.setdefault(evento["pessoaId"], []).append(janela)
+                    continue
+                vistos.add(identificador)
+                if evento.get("pessoaId"):
+                    confirmados.setdefault(evento["pessoaId"], set()).add(identificador)
+                    confirmacoes.setdefault(evento["pessoaId"], []).append(janela)
+                base = evento.get("basePorPessoa")
+                if not isinstance(base, dict):
+                    base = {evento.get("pessoaId"): evento.get("turnos", [])}
+                saida.append({"chave": identificador, "janela": janela, "porPessoa": base,
+                              "tipoAviso": evento.get("tipoAviso"), "confirmados": confirmados,
+                              "confirmacoes": confirmacoes})
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        raise Recusado("registro privado inválido; alteração suspensa") from None
+    return saida
+
+
+def calcular_mudancas(conhecidos, atuais):
+    """Classifica inclusões, trocas de data/turno e saídas por identidade de turno."""
+    antes = {_chave_turno(t): _turno_normalizado(t) for t in conhecidos}
+    depois = {_chave_turno(t): _turno_normalizado(t) for t in atuais}
+    removidos = [antes[k] for k in sorted(antes.keys() - depois.keys())]
+    adicionados = [depois[k] for k in sorted(depois.keys() - antes.keys())]
+    alterados = []
+    # Pareia alterações exatas de data e tipo quando só a função mudou primeiro, depois turno no
+    # mesmo dia e, por fim, o mesmo tipo/função em outra data. Ambiguidades permanecem entrada/saída.
+    for predicado in (
+        lambda a, b: a["data"] == b["data"] and a["tipo"] == b["tipo"],
+        lambda a, b: a["data"] == b["data"],
+        lambda a, b: a["tipo"] == b["tipo"] and a["funcao"] == b["funcao"],
+    ):
+        usados_a, usados_d = set(), set()
+        for ia, a in enumerate(removidos):
+            for idp, d in enumerate(adicionados):
+                if ia not in usados_a and idp not in usados_d and predicado(a, d):
+                    alterados.append({"antes": a, "depois": d})
+                    usados_a.add(ia)
+                    usados_d.add(idp)
+                    break
+        removidos = [t for i, t in enumerate(removidos) if i not in usados_a]
+        adicionados = [t for i, t in enumerate(adicionados) if i not in usados_d]
+    return {"adicionados": adicionados, "alterados": alterados, "removidos": removidos}
+
+
+def turnos_futuros(turnos, agora, horarios):
+    """Mantém datas futuras e turnos de hoje ainda não iniciados no horário de São Paulo.
+
+    Se não houver hora configurada, MANHA/TARDE/NOITE começam às 09:00/12:00/18:00. Turnos de
+    hoje com tipo desconhecido e sem hora explícita ficam fora, pois não há prova de que sejam futuros.
+    """
+    cortes = {"MANHA": "09:00", "MANHÃ": "09:00", "TARDE": "12:00", "NOITE": "18:00"}
+    saida = []
+    for turno in turnos:
+        t = _turno_normalizado(turno)
+        data = dt.date.fromisoformat(t["data"])
+        if data > agora.date():
+            saida.append(t)
+            continue
+        if data < agora.date():
+            continue
+        hora = (horarios or {}).get(t["tipo"]) or cortes.get(t["tipo"].upper())
+        if hora:
+            h, m = map(int, hora.split(":"))
+            inicio = agora.replace(hour=h, minute=m, second=0, microsecond=0)
+            if agora < inicio:
+                saida.append(t)
+    return saida
+
+
+class _RegistroComConhecimento:
+    """Mantém a idempotência e grava a fotografia no mesmo append do resultado enviado."""
+    def __init__(self, caminho, avisos):
+        self.legado = escalas._RegistroSemDadosPessoais(caminho)
+        self.registro = aw.Registro(caminho)
+        self.avisos = {a["chave"]: a for a in avisos}
+        self.bases_escritas = set()
+
+    def situacao(self, chave_envio):
+        return self.legado.situacao(chave_envio)
+
+    def anotar(self, chave_envio, estado, **extra):
+        permitidos = {k: extra[k] for k in ("hash", "http", "tentativas", "id") if k in extra}
+        aviso = self.avisos.get(chave_envio)
+        if estado == "enviado" and aviso:
+            permitidos.update({"escalaId": aviso["escalaId"], "pessoaId": aviso["pessoaId"],
+                               "janela": aviso["janela"], "turnos": aviso["turnos"],
+                               "modo": aviso.get("modo", "janela"),
+                               "origem": aviso.get("origem", "lembrete"),
+                               "tipoAviso": aviso.get("tipoAviso", "semana")})
+            if aviso.get("baseKey"):
+                permitidos["baseKey"] = aviso["baseKey"]
+                if aviso.get("basePorPessoa") is not None and aviso["baseKey"] not in self.bases_escritas:
+                    permitidos["basePorPessoa"] = aviso["basePorPessoa"]
+                    self.bases_escritas.add(aviso["baseKey"])
+            if aviso.get("removidos"):
+                permitidos["removidos"] = aviso["removidos"]
+            if aviso.get("comunicadoEm"):
+                permitidos["comunicadoEm"] = aviso["comunicadoEm"]
+        self.registro.anotar(chave_envio, estado, **permitidos)
+
+
+def _salvar_pendentes(caminho, dados):
+    pasta = os.path.dirname(caminho)
+    fd, temporario = tempfile.mkstemp(prefix=".alteracoes-", suffix=".tmp", dir=pasta)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as arquivo:
+            json.dump(dados, arquivo, ensure_ascii=False)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(temporario, caminho)
+    finally:
+        if os.path.exists(temporario):
+            os.remove(temporario)
+
+
+def _candidato_estavel(raiz, escala_id, foto, agora):
+    """Consolida publicações dentro de 5 min, gravando o primeiro avistamento no estado privado."""
+    caminho = os.path.join(raiz, "alteracoes-pendentes.json")
+    try:
+        if os.path.exists(caminho):
+            with open(caminho, encoding="utf-8") as arquivo:
+                pendentes = json.load(arquivo)
+            if not isinstance(pendentes, dict):
+                raise ValueError
+        else:
+            pendentes = {}
+        serial = json.dumps(foto, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(serial.encode("utf-8")).hexdigest()
+        atual = pendentes.get(escala_id)
+        if not isinstance(atual, dict) or atual.get("hash") != digest:
+            pendentes[escala_id] = {"hash": digest, "desde": agora.isoformat(timespec="seconds")}
+            _salvar_pendentes(caminho, pendentes)
+            return None
+        desde = dt.datetime.fromisoformat(atual["desde"])
+        if desde.tzinfo is None:
+            raise ValueError
+        return atual["desde"] if agora - desde >= dt.timedelta(minutes=MINUTOS_ESTABILIDADE_ALTERACAO) else None
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        raise Recusado("estado de estabilidade inválido; alteração suspensa") from None
+
+
+def _foto_publicada(escala, publicado, agora=None):
+    """Lê todos os turnos atuais por pessoa e aborta perante publicação vazia ou estruturalmente inválida."""
+    try:
+        pessoas, blocos, config = publicado
+        rows = blocos["blocos"]
+        if not isinstance(rows, list) or not rows:
+            raise ValueError
+        pessoas_publicadas = pessoas.get("pessoas")
+        if not isinstance(pessoas_publicadas, list) or not pessoas_publicadas:
+            raise ValueError
+        ids_publicos = {p["id"] for p in pessoas_publicadas if isinstance(p, dict) and isinstance(p.get("id"), str)}
+        ids_ativos = {p["id"] for p in pessoas_publicadas if p.get("ativo") is True}
+        saida = {}
+        todas = []
+        turnos_publicados = []
+        dias_sem_escala = set((config or {}).get("santaCeia", []))
+        if agora is not None:
+            for b in rows:
+                bi, bf = b.get("inicio"), b.get("fim")
+                if not bi or not bf:
+                    continue
+                inicio_b, fim_b = dt.date.fromisoformat(bi), dt.date.fromisoformat(bf)
+                malha = (b.get("malha") or {}).get("regras") or []
+                if not isinstance(malha, list):
+                    raise ValueError
+                presentes = {(t["data"], t["tipo"]) for t in b["turnos"]
+                             if isinstance(t, dict) and isinstance(t.get("data"), str)
+                             and isinstance(t.get("tipo"), str)}
+                dia = max(inicio_b, agora.date())
+                while dia <= fim_b:
+                    dia_iso = dia.isoformat()
+                    if dia_iso not in dias_sem_escala:
+                        ocorrencia = (dia.day - 1) // 7 + 1
+                        for regra in malha:
+                            if regra.get("diaSemana") == dia.isoweekday() % 7 and (
+                                    regra.get("somenteOcorrencia") is None
+                                    or regra.get("somenteOcorrencia") == ocorrencia):
+                                if any((dia_iso, tipo_esperado) not in presentes
+                                       for tipo_esperado in (regra.get("turnos") or [])):
+                                    raise ValueError
+                    dia += dt.timedelta(days=1)
+        for bloco in rows:
+            turnos = bloco["turnos"]
+            if not isinstance(turnos, list):
+                raise ValueError
+            for turno in turnos:
+                data, tipo, atribuidos = turno.get("data"), turno.get("tipo"), turno.get("pessoas")
+                data_local = dt.date.fromisoformat(data)
+                if data_local.isoformat() != data or not isinstance(tipo, str) or not tipo.strip() or not isinstance(atribuidos, list):
+                    raise ValueError
+                if data >= (agora.date().isoformat() if agora is not None else "0001-01-01") and any(pid not in ids_publicos for pid in atribuidos):
+                    raise ValueError
+                capacidade = turno.get("capacidade")
+                if capacidade is not None and (type(capacidade) is not int or capacidade < 0 or
+                        (agora is not None and data >= agora.date().isoformat() and len(atribuidos) != capacidade)):
+                    raise ValueError
+                if turno.get("santaCeia"):
+                    continue
+                todas.append(data)
+                turnos_publicados.append({"data": data, "tipo": tipo})
+                for pessoa_id in atribuidos:
+                    if pessoa_id in ids_ativos:
+                        saida.setdefault(pessoa_id, []).append({"data": data, "tipo": tipo,
+                                                               "funcao": escala["funcoes"][0]})
+        if not todas:
+            raise ValueError
+        inicio, fim = min(todas), max(todas)
+        return {"inicio": inicio, "fim": fim,
+                "coberturas": [[b["inicio"], b["fim"]] for b in rows if isinstance(b.get("inicio"), str)
+                               and isinstance(b.get("fim"), str)],
+                "turnosPublicados": turnos_publicados,
+                "porPessoa": {pid: sorted(ts, key=_chave_turno) for pid, ts in saida.items()}}
+    except (KeyError, TypeError, ValueError):
+        raise Recusado("publicação vazia ou incompleta; nenhuma alteração foi inferida") from None
+
+
+def _validar_cobertura_das_janelas(foto, janelas, hoje):
+    coberturas = foto.get("coberturas") or []
+    if not coberturas:
+        raise Recusado("publicação sem limites de cobertura; alteração suspensa")
+    intervalos = []
+    try:
+        for inicio, fim in coberturas:
+            a, b = dt.date.fromisoformat(inicio), dt.date.fromisoformat(fim)
+            if a.isoformat() != inicio or b.isoformat() != fim or a > b:
+                raise ValueError
+            intervalos.append((a, b))
+        for janela in janelas:
+            a, b = (dt.date.fromisoformat(x) for x in janela["janela"])
+            anteriormente_ocupada = any(a.isoformat() <= t.get("data", "") <= b.isoformat()
+                                         for ts in janela["porPessoa"].values() if isinstance(ts, list) for t in ts)
+            ainda_tem_turno = any(a.isoformat() <= t["data"] <= b.isoformat()
+                                  for t in foto.get("turnosPublicados", []))
+            if anteriormente_ocupada and not ainda_tem_turno:
+                raise ValueError
+            dia = max(a, hoje)
+            while dia <= b:
+                if not any(inicio <= dia <= fim for inicio, fim in intervalos):
+                    raise ValueError
+                dia += dt.timedelta(days=1)
+    except (TypeError, ValueError):
+        raise Recusado("janela comunicada fora da cobertura publicada; alteração suspensa") from None
+
+
+def _alteracoes_recentes(caminho, escala_id, lembrete, referencia, agora):
+    """Turnos de véspera descritos por alteração entre 30 min antes e o fim da janela do cron."""
+    resultado = {}
+    if lembrete.get("cobertura") != "turno":
+        return resultado
+    dia_disparo = dt.date.fromisoformat(referencia) - dt.timedelta(days=lembrete["antecedencia"])
+    hora, minuto = map(int, lembrete["hora"].split(":"))
+    agendado = dt.datetime.combine(dia_disparo, dt.time(hora, minuto), tzinfo=agora.tzinfo)
+    limite = agendado + dt.timedelta(minutes=msg.JANELA_MINUTOS)
+    if not agendado <= agora < limite:
+        return resultado
+    if not os.path.exists(caminho):
+        return resultado
+    try:
+        with open(caminho, encoding="utf-8") as arquivo:
+            for linha in arquivo:
+                if not linha.strip():
+                    continue
+                evento = json.loads(linha)
+                if (evento.get("estado") != "enviado" or evento.get("escalaId") != escala_id
+                        or evento.get("tipoAviso") != "alteracao" or not evento.get("comunicadoEm")):
+                    continue
+                quando = dt.datetime.fromisoformat(evento["comunicadoEm"])
+                if quando.tzinfo is None:
+                    continue
+                quando = quando.astimezone(agora.tzinfo)
+                if not agendado - dt.timedelta(minutes=30) <= quando < limite:
+                    continue
+                pid = evento.get("pessoaId")
+                if pid:
+                    resultado.setdefault(pid, set()).update(_chave_turno(t) for t in evento.get("turnos", []))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        raise Recusado("registro privado inválido; lembrete suspenso") from None
+    return resultado
+
+
+def _hora_permitida(agora):
+    inicio_h, inicio_m = map(int, HORA_INICIO_ENVIO.split(":"))
+    fim_h, fim_m = map(int, HORA_FIM_ENVIO.split(":"))
+    return agora.time() >= dt.time(inicio_h, inicio_m) and agora.time() < dt.time(fim_h, fim_m)
+
+
+def _texto_mudancas(mudancas, horarios):
+    linhas = []
+    for turno in mudancas["adicionados"]:
+        linhas.append("Você foi incluído em um turno:\n" + msg.linha_do_turno(turno, horarios))
+    for par in mudancas["alterados"]:
+        linhas.append("Seu turno mudou.\nAntes: " + msg.linha_do_turno(par["antes"], horarios)
+                      + "\nAgora: " + msg.linha_do_turno(par["depois"], horarios))
+    for turno in mudancas["removidos"]:
+        linhas.append("Você foi dispensado deste turno:\n" + msg.linha_do_turno(turno, horarios))
+    return "\n\n".join(linhas)
+
+
+def _chave_alteracao(escala_id, pessoa_id, conhecidos, atuais, desde):
+    base = {"antes": sorted(_chave_turno(t) for t in conhecidos),
+            "depois": sorted(_chave_turno(t) for t in atuais), "estavelDesde": desde}
+    digest = hashlib.sha256(json.dumps(base, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
+    return f"alteracao:{escala_id}:{pessoa_id}:{digest}"
+
+
+def _na_janela(data, janelas):
+    return any(j["janela"][0] <= data <= j["janela"][1] for j in janelas)
+
+
+def _remover_nao_confirmados(delta, pessoa_id, janelas):
+    """Não chama de entrada quem já estava escalado no resumo-base que falhou para essa pessoa."""
+    def elegivel(turno):
+        for janela in janelas:
+            a, b = janela["janela"]
+            if not a <= turno["data"] <= b or not (janela["porPessoa"].get(pessoa_id) or []):
+                continue
+            confirmado = any(x <= turno["data"] <= y for x, y in janela.get("confirmacoes", {}).get(pessoa_id, []))
+            if not confirmado:
+                return False
+        return True
+    return {"adicionados": [t for t in delta["adicionados"] if elegivel(t)],
+            "alterados": [p for p in delta["alterados"] if elegivel(p["antes"]) and elegivel(p["depois"])],
+            "removidos": [t for t in delta["removidos"] if elegivel(t)]}
 
 
 class _Interruptor:
@@ -145,11 +600,13 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
     banco, bloqueios = carregar(raiz, ambiente)
     estado = envio_geral(raiz)
     lista = vencidos(banco, agora)
+    escalas_alteracao = [e for e in banco["escalas"] if not e["teste"] and e["origem"] == "publicada"
+                         and any(l.get("ativo") and l.get("cobertura") == "alteracao" for l in e["lembretes"])]
     resumo = {"em": agora.isoformat(timespec="seconds"), "envioGeral": "ligado" if estado["ligado"] else "desligado",
-              "ensaio": ensaio, "lembretes": []}
-    if not lista:
+              "ensaio": ensaio, "lembretes": [], "alteracoes": []}
+    if not lista and not escalas_alteracao:
         return resumo
-    if publicado is None and any(e["origem"] == "publicada" for e, *_ in lista):
+    if publicado is None and (any(e["origem"] == "publicada" for e, *_ in lista) or escalas_alteracao):
         publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
     registro = escalas._RegistroSemDadosPessoais(caminhos(raiz)["registro"])
     real = estado["ligado"] and not ensaio
@@ -163,14 +620,36 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
             raise Recusado("remetente fora dos bloqueios; envio recusado")
     for escala, lem, referencia, inicio, fim in lista:
         itens = escalas.montar(escala, lem, inicio, fim, bloqueios, publicado)
+        base_key = f"base:{escala['id']}:{lem['id']}:{referencia}"
+        base_anterior = next((j for j in janelas_comunicadas(caminhos(raiz)["registro"], escala["id"])
+                              if j["chave"] == base_key), None)
+        if base_anterior:
+            # O lembrete que ainda está na janela de 3 h não é refeito para quem entrou depois da
+            # primeira confirmação. Essa pessoa recebe a alteração; os integrantes da base podem
+            # ter a tentativa de lembrete retomada em caso de falha/incerteza.
+            incluidos_na_base = set(base_anterior["porPessoa"])
+            itens = [x for x in itens if x["pessoaId"] in incluidos_na_base]
         contatos = {p["id"]: p for p in escala["pessoas"]}
+        por_pessoa = escalas.turnos_da_escala(escala, inicio, fim, publicado)
+        recentes = _alteracoes_recentes(caminhos(raiz)["registro"], escala["id"], lem, referencia, agora)
         avisos = []
+        base_por_pessoa = {pid: [{"data": t["data"], "tipo": t["tipo"], "funcao": t.get("funcao") or escala["funcoes"][0]}
+                                 for t in turnos] for pid, turnos in por_pessoa.items()}
         for item in itens:
+            pessoa_turnos = por_pessoa.get(item["pessoaId"], [])
+            ja_informados = recentes.get(item["pessoaId"], set())
+            if pessoa_turnos and all(_chave_turno(t) in ja_informados for t in pessoa_turnos):
+                continue
             tel = aw.normalizar_telefone(contatos[item["pessoaId"]]["telefone"])
             if not tel or aw.equivalentes_telefone(tel) & bloqueios["telefones"]:
                 continue
-            avisos.append({"chave": chave(escala, lem, referencia, item["pessoaId"]), "pessoaId": item["pessoaId"],
-                           "nome": "Pessoa", "telefone": tel, "turnos": [], "mensagem": item["mensagem"]})
+            aviso = {"chave": chave(escala, lem, referencia, item["pessoaId"]), "pessoaId": item["pessoaId"],
+                     "nome": "Pessoa", "telefone": tel, "turnos": pessoa_turnos,
+                     "janela": [inicio, fim], "escalaId": escala["id"], "tipoAviso": lem["cobertura"],
+                     "baseKey": base_key, "mensagem": item["mensagem"]}
+            if not base_anterior:
+                aviso["basePorPessoa"] = base_por_pessoa
+            avisos.append(aviso)
         pendentes = sum(1 for a in avisos if registro.situacao(a["chave"]) == "livre")
         bloco = {"escala": escala["id"], "lembrete": lem["id"], "referencia": referencia,
                  "avisos": len(avisos), "pendentes": pendentes}
@@ -180,12 +659,125 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
             with aw.Trava(caminhos(raiz)["registro"] + ".trava"):
                 # Relido DENTRO da trava: outro cron pode ter enviado entre a leitura de cima e
                 # agora (achado A1 da auditoria R5).
-                fresco = escalas._RegistroSemDadosPessoais(caminhos(raiz)["registro"])
+                fresco = _RegistroComConhecimento(caminhos(raiz)["registro"], avisos)
                 feitos = aw.processar(avisos, fresco, enviar=True, cliente=_Interruptor(cliente, raiz), dormir=dormir)
             bloco["resultado"] = aw.resumir(feitos)
         else:
             bloco["resultado"] = {"enviados": 0, "motivo": "ensaio" if ensaio else "envio geral desligado"}
         resumo["lembretes"].append(bloco)
+
+    # Alterações são calculadas depois dos lembretes. Se a véspera/semanal acabou de sair, seu
+    # próprio evento de sucesso atualizou o conhecimento e evita uma segunda mensagem.
+    for escala in escalas_alteracao:
+        lem = next(l for l in escala["lembretes"] if l.get("ativo") and l.get("cobertura") == "alteracao")
+        foto = _foto_publicada(escala, publicado, agora)
+        janelas = janelas_comunicadas(caminhos(raiz)["registro"], escala["id"])
+        if not janelas:
+            resumo["alteracoes"].append({"escala": escala["id"], "avisos": 0,
+                                         "resultado": "aguarda resumo ou véspera confirmados"})
+            continue
+        _validar_cobertura_das_janelas(foto, janelas, agora.date())
+        candidatos = {pid: turnos_futuros(turnos, agora, escala.get("horarios"))
+                      for pid, turnos in foto["porPessoa"].items()}
+        relevante = {pid: [t for t in turnos if _na_janela(t["data"], janelas)]
+                     for pid, turnos in candidatos.items()}
+        foto_relevante = {"inicio": min(j["janela"][0] for j in janelas),
+                          "fim": max(j["janela"][1] for j in janelas), "porPessoa": relevante}
+        estabilidade_desde = "ensaio" if ensaio else _candidato_estavel(raiz, escala["id"], foto_relevante, agora)
+        if not _hora_permitida(agora):
+            resumo["alteracoes"].append({"escala": escala["id"], "avisos": 0,
+                                         "resultado": "adiado até 06:00"})
+            continue
+        if estabilidade_desde is None:
+            resumo["alteracoes"].append({"escala": escala["id"], "avisos": 0,
+                                         "resultado": "aguarda 5 min de estabilidade"})
+            continue
+        janela = [foto_relevante["inicio"], foto_relevante["fim"]]
+        conhecidos = conhecimento_por_pessoa(caminhos(raiz)["registro"], escala["id"])
+        contatos = {p["id"]: p for p in escala["pessoas"]}
+        avisos = []
+        total_afetados = 0
+        for pessoa_id in sorted(set(conhecidos) | set(candidatos)):
+            pessoa = contatos.get(pessoa_id)
+            if not pessoa:
+                continue
+            antigos = turnos_futuros(conhecidos.get(pessoa_id, []), agora, escala.get("horarios"))
+            novos = candidatos.get(pessoa_id, [])
+            antigos_relevantes = [t for t in antigos if _na_janela(t["data"], janelas)]
+            novos_relevantes = [t for t in novos if _na_janela(t["data"], janelas)]
+            delta = _remover_nao_confirmados(
+                calcular_mudancas(antigos_relevantes, novos_relevantes), pessoa_id, janelas)
+            if not any(delta.values()):
+                continue
+            total_afetados += 1
+            telefone = aw.normalizar_telefone(pessoa.get("telefone"))
+            if (not pessoa["ativo"] or not telefone or pessoa_id in bloqueios["ids"]
+                    or aw.equivalentes_telefone(telefone) & bloqueios["telefones"] or pessoa["bloqueado"]):
+                continue
+            adicoes = list(delta["adicionados"]) + [p["depois"] for p in delta["alterados"]]
+            retirados = list(delta["removidos"]) + [p["antes"] for p in delta["alterados"]]
+            # Janela delta inclui somente datas efetivamente alteradas. Eventos comuns preservam
+            # o restante do conhecimento, o que mantém os ciclos A→B→A→B corretos.
+            datas = [t["data"] for t in adicoes + retirados]
+            janela_delta = [min(datas), max(datas)]
+            id_chave = _chave_alteracao(escala["id"], pessoa_id, antigos_relevantes,
+                                        novos_relevantes, estabilidade_desde)
+            if registro.situacao(id_chave) != "livre":
+                continue
+            mudancas = _texto_mudancas(delta, escala.get("horarios"))
+            valores = {"nome": pessoa["comoChamar"], "escala": escalas.titulo_da_escala(escala, publicado),
+                       "mudancas": mudancas, "link": aw.SITE_PADRAO, "dia": "", "data": "",
+                       "turno": "", "horario": "", "periodo": "", "turnos": "", "funcao": ""}
+            mensagem = msg.preencher(lem["modelo"]["texto"], valores)
+            avisos.append({"chave": id_chave, "pessoaId": pessoa_id, "nome": "Pessoa", "telefone": telefone,
+                           "turnos": adicoes, "removidos": retirados, "modo": "delta", "origem": "alteracao",
+                           "tipoAviso": "alteracao",
+                           "janela": janela_delta, "escalaId": escala["id"], "mensagem": mensagem})
+        item = {"escala": escala["id"], "avisos": total_afetados, "comContato": len(avisos)}
+        if ensaio:
+            item["resultado"] = "ensaio; nada enviado"
+        elif not estado["ligado"]:
+            item["resultado"] = "envio geral desligado"
+        elif avisos:
+            with aw.Trava(caminhos(raiz)["registro"] + ".trava"):
+                # Releitura dentro da trava impede duplicação quando dois crons observam a mesma
+                # mudança e reconstrói o último snapshot antes de montar o diff final.
+                frescos = conhecimento_por_pessoa(caminhos(raiz)["registro"], escala["id"])
+                janelas_frescas = janelas_comunicadas(caminhos(raiz)["registro"], escala["id"])
+                _validar_cobertura_das_janelas(foto, janelas_frescas, agora.date())
+                remanescentes = []
+                for aviso in avisos:
+                    antigo = turnos_futuros(frescos.get(aviso["pessoaId"], []), agora, escala.get("horarios"))
+                    novo = candidatos.get(aviso["pessoaId"], [])
+                    antigo = [t for t in antigo if _na_janela(t["data"], janelas_frescas)]
+                    novo = [t for t in novo if _na_janela(t["data"], janelas_frescas)]
+                    delta = _remover_nao_confirmados(
+                        calcular_mudancas(antigo, novo), aviso["pessoaId"], janelas_frescas)
+                    if not any(delta.values()):
+                        continue
+                    adicoes = list(delta["adicionados"]) + [p["depois"] for p in delta["alterados"]]
+                    retirados = list(delta["removidos"]) + [p["antes"] for p in delta["alterados"]]
+                    datas = [t["data"] for t in adicoes + retirados]
+                    aviso.update({"turnos": adicoes, "removidos": retirados,
+                                  "comunicadoEm": agora.isoformat(timespec="seconds"),
+                                  "janela": [min(datas), max(datas)], "tipoAviso": "alteracao"})
+                    aviso["mensagem"] = msg.preencher(lem["modelo"]["texto"], {
+                        "nome": contatos[aviso["pessoaId"]]["comoChamar"],
+                        "escala": escalas.titulo_da_escala(escala, publicado),
+                        "mudancas": _texto_mudancas(delta, escala.get("horarios")),
+                        "link": aw.SITE_PADRAO, "dia": "", "data": "", "turno": "", "horario": "",
+                        "periodo": "", "turnos": "", "funcao": ""})
+                    remanescentes.append(aviso)
+                if remanescentes:
+                    fresco = _RegistroComConhecimento(caminhos(raiz)["registro"], remanescentes)
+                    feitos = aw.processar(remanescentes, fresco, enviar=True,
+                                          cliente=_Interruptor(cliente, raiz), dormir=dormir)
+                    item["resultado"] = aw.resumir(feitos)
+                else:
+                    item["resultado"] = {"enviados": 0, "motivo": "já atualizado por outro cron"}
+        else:
+            item["resultado"] = "sem contato elegível"
+        resumo["alteracoes"].append(item)
     if not ensaio:
         _anotar_agenda(raiz, resumo)
     return resumo
@@ -221,8 +813,23 @@ def proxima_ocorrencia(escala, lem, bloqueios, publicado, hoje, limite_dias=21):
     raise Recusado("nenhuma ocorrência com pessoa escalada nos próximos dias")
 
 
+def _mudancas_de_teste(cenario, agora, escala):
+    if cenario not in ("entrada", "troca", "dispensa"):
+        raise Recusado("informe --cenario-alteracao entrada, troca ou dispensa")
+    tipo = "NOITE" if "NOITE" in escala["turnos"] else escala["turnos"][0]
+    inicio = agora.date() + dt.timedelta(days=3)
+    novo = {"data": inicio.isoformat(), "tipo": tipo, "funcao": escala["funcoes"][0]}
+    if cenario == "entrada":
+        return {"adicionados": [novo], "alterados": [], "removidos": []}
+    if cenario == "dispensa":
+        return {"adicionados": [], "alterados": [], "removidos": [novo]}
+    antigo = dict(novo)
+    antigo["data"] = (inicio + dt.timedelta(days=1)).isoformat()
+    return {"adicionados": [], "alterados": [{"antes": antigo, "depois": novo}], "removidos": []}
+
+
 def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=None,
-          abrir=urllib.request.urlopen, dormir=time.sleep, publicado=None):
+          abrir=urllib.request.urlopen, dormir=time.sleep, publicado=None, cenario_alteracao=None):
     agora = aw.hoje_sao_paulo(agora)
     banco, bloqueios = carregar(raiz, ambiente)
     escala = next((e for e in banco["escalas"] if e["id"] == escala_id), None)
@@ -231,8 +838,22 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
     lem = escalas.lembrete_da_escala(escala, lembrete_id)
     if publicado is None and escala["origem"] == "publicada":
         publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
-    dia, item = proxima_ocorrencia(escala, lem, bloqueios, publicado, agora.date())
-    texto = "[TESTE] " + item["mensagem"]
+    if lem.get("cobertura") == "alteracao":
+        if cenario_alteracao is None:
+            raise Recusado("com lembrete alteracao informe --cenario-alteracao")
+        delta = _mudancas_de_teste(cenario_alteracao, agora, escala)
+        mudancas = _texto_mudancas(delta, escala.get("horarios"))
+        modelo = lem["modelo"]["texto"]
+        valores = {"nome": "Flavio", "escala": escalas.titulo_da_escala(escala, publicado),
+                   "mudancas": mudancas, "link": aw.SITE_PADRAO, "dia": "", "data": "",
+                   "turno": "", "horario": "", "periodo": "", "turnos": "", "funcao": ""}
+        mensagem = msg.preencher(modelo, valores)
+        dia, texto = (agora.date() + dt.timedelta(days=3)).isoformat(), "[TESTE] " + mensagem
+    else:
+        if cenario_alteracao:
+            raise Recusado("--cenario-alteracao só vale com o lembrete alteracao")
+        dia, item = proxima_ocorrencia(escala, lem, bloqueios, publicado, agora.date())
+        texto = "[TESTE] " + item["mensagem"]
     chave_teste = f"teste:{rotulo}:{escala_id}:{lembrete_id}"
     registro = aw.Registro(caminhos(raiz)["testes"])
     saida = {"chave": chave_teste, "dia": dia, "mensagem": texto, "enviar": enviar}
@@ -286,6 +907,8 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
     ap.add_argument("--escala", default="porteiros")
     ap.add_argument("--lembrete", default="semanal")
     ap.add_argument("--rotulo", default="manual", help="identifica o teste no registro (ex.: o SOL-ID)")
+    ap.add_argument("--cenario-alteracao", choices=["entrada", "troca", "dispensa"],
+                    help="com --teste --lembrete alteracao: caso sintético enviado só ao dono")
     ap.add_argument("--enviar", action="store_true", help="com --teste: envia de fato ao número do dono")
     a = ap.parse_args(argv)
     amb = dict(os.environ if ambiente is None else ambiente)
@@ -306,11 +929,14 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
                 momento = dt.datetime.fromisoformat(a.agora).replace(tzinfo=aw.hoje_sao_paulo().tzinfo)
             r = agendado(raiz, amb, momento, abrir=abrir, dormir=dormir, ensaio=a.ensaio, exemplo=a.exemplo)
             print(json.dumps(r, ensure_ascii=False))
-            falhou = any(isinstance(b.get("resultado"), dict) and any(k.startswith(("falhou", "incerto")) for k in b["resultado"])
-                         for b in r["lembretes"])
+            resultados = r["lembretes"] + r.get("alteracoes", [])
+            falhou = any(isinstance(b.get("resultado"), dict)
+                         and any(k.startswith(("falhou", "incerto")) for k in b["resultado"])
+                         for b in resultados)
             return 1 if falhou else 0
         if a.teste:
-            r = teste(raiz, amb, a.escala, a.lembrete, a.rotulo, enviar=a.enviar, agora=agora, abrir=abrir, dormir=dormir)
+            r = teste(raiz, amb, a.escala, a.lembrete, a.rotulo, enviar=a.enviar, agora=agora,
+                      abrir=abrir, dormir=dormir, cenario_alteracao=a.cenario_alteracao)
             print(json.dumps(r, ensure_ascii=False, indent=2))
             return 0 if r["resultado"] in ("enviado", "prévia (nada enviado)") or r["resultado"].startswith("já tentado") else 1
         raise Recusado("informe --agendado, --teste ou --envio-geral")

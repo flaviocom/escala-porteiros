@@ -686,8 +686,8 @@
       "tipo": "ferramenta",
       "caminho": "scripts/vps/disparo.py",
       "ramo": "comunicacao",
-      "gatilho": "cron */15 na VPS (--agendado); --envio-geral ligar|desligar|estado; --teste ao final 2614",
-      "proposito": "Único caminho de envio dos lembretes: envio geral desligado por padrão, STOP, bloqueios, remetente, trava e registro idempotente; modo de teste travado no número do dono (S-080).",
+      "gatilho": "cron na VPS (--agendado), controle do envio geral e teste exclusivo do dono",
+      "proposito": "Agenda lembretes e alterações, registra os turnos comunicados e respeita envio geral, STOP, bloqueios, remetente, trava e idempotência (S-082).",
       "portao": "npm run whatsapp:teste (test_disparo.py)"
     },
     {
@@ -706,6 +706,15 @@
       "ramo": "comunicacao",
       "gatilho": "npm run whatsapp:teste",
       "proposito": "Provar variáveis, linha de horário opcional, agenda, versões e migração do cadastro R3.",
+      "portao": "npm run whatsapp:teste"
+    },
+    {
+      "id": "vps-mudancas-integradas",
+      "tipo": "ferramenta",
+      "caminho": "scripts/vps/test_mudancas_integradas.py",
+      "ramo": "comunicacao",
+      "gatilho": "npm run whatsapp:teste",
+      "proposito": "Simular o ciclo de envio, troca, dispensa, madrugada, leitura parcial, nova troca e proximidade da véspera.",
       "portao": "npm run whatsapp:teste"
     },
     {

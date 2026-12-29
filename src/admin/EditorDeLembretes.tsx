@@ -155,15 +155,18 @@ export function EditorDeLembretes({ escalaId, escalaNome, salva, idsSalvos, lemb
 
           <fieldset>
             <legend className={rotulo}>Tipo</legend>
-            <div className="mt-1 grid grid-cols-2 gap-2">
-              {([['semana', 'Resumo da semana', 'Uma mensagem com todos os turnos da pessoa, do dia do envio até domingo'], ['turno', 'Antes de cada turno', 'Uma mensagem para cada dia em que a pessoa está escalada']] as [Cobertura, string, string][]).map(([id, texto, dica]) => (
-                <button key={id} type="button" disabled={ocupado} title={dica} aria-pressed={lem.cobertura === id} onClick={() => mudar({ cobertura: id, dias: id === 'semana' && !lem.dias.length ? [1] : lem.dias, antecedencia: id === 'semana' ? 0 : Math.max(lem.antecedencia, 1) })}
+            <div className="mt-1 grid gap-2 sm:grid-cols-3">
+              {([['semana', 'Resumo da semana', 'Uma mensagem com todos os turnos da pessoa, do dia do envio até domingo'], ['turno', 'Antes de cada turno', 'Uma mensagem para cada dia em que a pessoa está escalada'], ['alteracao', 'Aviso de alteração', 'Depois que a escala publicada mudar, avisa somente as pessoas afetadas']] as [Cobertura, string, string][]).map(([id, texto, dica]) => (
+                <button key={id} type="button" disabled={ocupado} title={dica} aria-pressed={lem.cobertura === id} onClick={() => mudar({ cobertura: id, dias: id === 'semana' && !lem.dias.length ? [1] : lem.dias, antecedencia: id === 'semana' || id === 'alteracao' ? 0 : Math.max(lem.antecedencia, 1),
+                  ...(id === 'alteracao' && !lem.modelo.texto.includes('{mudancas}') ? { modelo: { ...lem.modelo, padrao: null, texto: 'Olá, {nome}! Houve uma alteração na escala.\n{mudancas}' } } : {}) })}
                   className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition ${lem.cobertura === id ? 'border-indigo-400 bg-indigo-600 text-white shadow-sm' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}>{texto}</button>
               ))}
             </div>
           </fieldset>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
+          {lem.cobertura === 'alteracao' ? <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+            Acompanhe as publicações da escala. O aviso junta alterações feitas em sequência e aguarda a janela de envio. A mensagem continua sujeita ao envio geral e aos bloqueios da VPS.
+          </div> : <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-gray-600"><Clock3 className="h-4 w-4" /> Quando enviar · horário de São Paulo</div>
             <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={lem.cobertura === 'semana' ? 'Dias de envio' : 'Somente para turnos nestes dias'}>
               {DIAS_SEMANA.map((nome, i) => (
@@ -177,7 +180,7 @@ export function EditorDeLembretes({ escalaId, escalaNome, salva, idsSalvos, lemb
               {lem.cobertura === 'turno' && <label className={rotulo}>Antecedência (dias antes do turno)<input type="number" min={0} max={14} className={campo} value={lem.antecedencia} disabled={ocupado} onChange={(e) => mudar({ antecedencia: Math.min(14, Math.max(0, Number(e.target.value) || 0)) })} title="1 = véspera; 0 = no próprio dia" /></label>}
             </div>
             <p className="mt-2 text-xs font-medium text-indigo-900">{descreverAgenda(lem)}</p>
-          </div>
+          </div>}
 
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
             <label className={rotulo}>Objetivo da mensagem · orientação ao motor

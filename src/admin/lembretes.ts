@@ -5,7 +5,7 @@
  * troca de modelo sem histórico. Aqui só se antecipa o aviso na tela e se monta, ao salvar, a
  * versão nova com o texto anterior guardado — é isso que permite "voltar ao modelo anterior".
  */
-export type Cobertura = 'semana' | 'turno'
+export type Cobertura = 'semana' | 'turno' | 'alteracao'
 export type Tamanho = 'curto' | 'medio' | 'longo'
 export type VersaoModelo = { texto: string; versao: number; atualizadoEm?: string }
 export type ModeloLembrete = {
@@ -53,6 +53,7 @@ export function errosDoTexto(texto: string, cobertura: Cobertura, variaveis: Rec
   if (/[{}]/.test(texto.replace(TOKEN, ''))) erros.push('há chave { ou } sem par')
   if (cobertura === 'semana' && !usadas.includes('turnos')) erros.push('o resumo semanal precisa de {turnos}')
   if (cobertura === 'turno' && !usadas.includes('data') && !usadas.includes('turnos')) erros.push('o lembrete precisa de {data} ou {turnos}')
+  if (cobertura === 'alteracao' && !usadas.includes('mudancas')) erros.push('o aviso de alteração precisa de {mudancas}')
   return erros
 }
 
@@ -62,6 +63,7 @@ export function inserirVariavel(texto: string, inicio: number, fim: number, nome
 }
 
 export function descreverAgenda(l: Lembrete): string {
+  if (l.cobertura === 'alteracao') return 'Depois de uma alteração publicada, após alguns minutos de estabilidade'
   if (l.cobertura === 'semana') {
     const dias = [...l.dias].sort((a, b) => a - b).map((d) => DIAS_EXTENSO[d - 1])
     return dias.length ? `Toda ${dias.join(', ')} às ${l.hora}, com os turnos até domingo` : 'Escolha ao menos um dia'
@@ -72,12 +74,14 @@ export function descreverAgenda(l: Lembrete): string {
 
 export function novoLembrete(catalogo: CatalogoModelos | null, existentes: Lembrete[], cobertura: Cobertura = 'turno'): Lembrete {
   let n = existentes.length + 1
-  while (existentes.some((l) => l.id === `lembrete-${n}`)) n += 1
-  const padrao = cobertura === 'semana' ? 'neutro-semanal-v1' : 'neutro-vespera-v1'
+  while (existentes.some((l) => l.id === `${cobertura === 'alteracao' ? 'alteracao' : 'lembrete'}-${n}`)) n += 1
+  const padrao = cobertura === 'semana' ? 'neutro-semanal-v1' : cobertura === 'alteracao' ? 'neutro-alteracao-v1' : 'neutro-vespera-v1'
+  const nome = cobertura === 'semana' ? 'Novo resumo' : cobertura === 'alteracao' ? 'Novo aviso de alteração' : 'Novo lembrete'
+  const id = cobertura === 'alteracao' ? `alteracao-${n}` : `lembrete-${n}`
   return {
-    id: `lembrete-${n}`, nome: cobertura === 'semana' ? 'Novo resumo' : 'Novo lembrete', ativo: false, cobertura,
+    id, nome, ativo: false, cobertura,
     dias: cobertura === 'semana' ? [1] : [], antecedencia: cobertura === 'semana' ? 0 : 1, hora: cobertura === 'semana' ? '08:00' : '18:00',
-    modelo: { texto: catalogo?.aprovados[padrao]?.texto ?? (cobertura === 'semana' ? 'Olá, {nome}!\n{turnos}' : 'Olá, {nome}! {dia}, {data}: {turno}'),
+    modelo: { texto: catalogo?.aprovados[padrao]?.texto ?? (cobertura === 'semana' ? 'Olá, {nome}!\n{turnos}' : cobertura === 'alteracao' ? 'Olá, {nome}! Houve uma alteração na escala.\n{mudancas}' : 'Olá, {nome}! {dia}, {data}: {turno}'),
       objetivo: '', tamanho: 'medio', padrao: catalogo?.aprovados[padrao] ? padrao : null, versao: 1, historico: [] },
   }
 }
@@ -85,7 +89,10 @@ export function novoLembrete(catalogo: CatalogoModelos | null, existentes: Lembr
 export function lembretesIniciais(catalogo: CatalogoModelos | null): Lembrete[] {
   const semanal = { ...novoLembrete(catalogo, [], 'semana'), id: 'semanal', nome: 'Resumo semanal', ativo: true }
   const vespera = { ...novoLembrete(catalogo, [semanal], 'turno'), id: 'vespera', nome: 'Lembrete de véspera', ativo: true }
-  return [semanal, vespera]
+  const alteracao = { ...novoLembrete(catalogo, [semanal, vespera], 'alteracao'), id: 'alteracao', nome: 'Aviso de alteração', ativo: false,
+    dias: [1], antecedencia: 0, hora: '09:00', modelo: { ...novoLembrete(catalogo, [semanal, vespera], 'alteracao').modelo,
+      objetivo: 'Avisar somente o que mudou nos próximos turnos da pessoa, incluindo dispensa quando aplicável.' } }
+  return [semanal, vespera, alteracao]
 }
 
 /** Ao salvar: todo lembrete cujo TEXTO mudou ganha versão nova e guarda o texto anterior. */
@@ -127,7 +134,7 @@ export function validarLembrete(l: unknown): l is Lembrete {
   if (!l || typeof l !== 'object') return false
   const x = l as Lembrete
   return typeof x.id === 'string' && typeof x.nome === 'string' && typeof x.ativo === 'boolean'
-    && (x.cobertura === 'semana' || x.cobertura === 'turno') && Array.isArray(x.dias) && x.dias.every((d) => Number.isInteger(d))
+    && (x.cobertura === 'semana' || x.cobertura === 'turno' || x.cobertura === 'alteracao') && Array.isArray(x.dias) && x.dias.every((d) => Number.isInteger(d))
     && Number.isInteger(x.antecedencia) && typeof x.hora === 'string' && !!x.modelo && typeof x.modelo.texto === 'string'
     && typeof x.modelo.objetivo === 'string' && ['curto', 'medio', 'longo'].includes(x.modelo.tamanho)
     && Number.isInteger(x.modelo.versao) && Array.isArray(x.modelo.historico)

@@ -2,6 +2,7 @@
 """API local autenticada para editar escalas privadas e montar prévias."""
 
 import copy
+import datetime as dt
 import hmac
 import json
 import os
@@ -27,7 +28,7 @@ except ModuleNotFoundError:
 
 VIDA_CODIGO_SEGUNDOS = 120   # código de um uso que o atalho entrega ao navegador (SOL-20261229-28)
 MAX_TROCAS_ERRADAS = 5
-ROTAS = ("/escalas", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar",
+ROTAS = ("/escalas", "/escalas/pendencias-contato", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar",
          "/sessao/encerrar")
 
 # SOL-20261229-72: a página do administrador é servida pela MESMA origem da API (o túnel local
@@ -194,6 +195,46 @@ def validar_protecao(origem, novo):
                     raise ErroRequisicao(400, str(e))
     if sum(1 for escala in novas.values() if escala.get("origem") == "publicada") > 1:
         raise ErroRequisicao(400, "é permitido apenas uma escala publicada")
+
+
+def pendencias_contato(escala, publicado, bloqueios, hoje=None):
+    """Resumo autenticado dos escalados próximos sem canal válido; nunca devolve lista de bloqueios."""
+    if escala.get("origem") != "publicada":
+        return []
+    pessoas, blocos, _ = publicado
+    hoje = hoje or avisos_whatsapp.hoje_sao_paulo().date()
+    fim = hoje + dt.timedelta(days=6)
+    atuais = {p.get("id"): p for p in pessoas.get("pessoas", []) if isinstance(p, dict) and p.get("ativo") is True}
+    contatos = {p.get("id"): p for p in escala.get("pessoas", []) if isinstance(p, dict)}
+    pendentes = {}
+    for bloco in (blocos or {}).get("blocos", []):
+        for turno in bloco.get("turnos", []):
+            data = turno.get("data")
+            if not isinstance(data, str) or not hoje.isoformat() <= data <= fim.isoformat() or turno.get("santaCeia"):
+                continue
+            for pid in turno.get("pessoas") or []:
+                if pid not in atuais or pid in pendentes:
+                    continue
+                contato = contatos.get(pid)
+                nome = atuais[pid].get("nome") or "Pessoa escalada"
+                bloqueado = pid in bloqueios.get("ids", set())
+                if not contato:
+                    status = "sem cadastro"
+                elif contato.get("ativo") is not True:
+                    status = "desativado"
+                else:
+                    telefone = avisos_whatsapp.normalizar_telefone(contato.get("telefone"))
+                    if not telefone:
+                        status = "sem telefone"
+                    elif avisos_whatsapp.equivalentes_telefone(telefone).intersection(bloqueios.get("telefones", set())):
+                        status = "sem WhatsApp"
+                        bloqueado = True
+                    else:
+                        continue
+                if pid in bloqueios.get("ids", set()):
+                    bloqueado = True
+                pendentes[pid] = {"pessoaId": pid, "nome": nome, "status": status, "bloqueado": bloqueado}
+    return sorted(pendentes.values(), key=lambda x: (x["nome"].casefold(), x["pessoaId"]))
 
 
 def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
@@ -428,6 +469,25 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                     with trava_arquivo(caminho_banco):
                         atual = ler_banco(caminho_banco)
                     self.resposta(200, atual)
+                    return
+                if metodo == "POST" and rota == "/escalas/pendencias-contato":
+                    pedido = self.corpo_json()
+                    if not isinstance(pedido, dict) or not isinstance(pedido.get("id"), str):
+                        raise ErroRequisicao(400, "pedido inválido")
+                    with trava_arquivo(caminho_banco):
+                        atual = ler_banco(caminho_banco)
+                    escala = next((e for e in atual.get("escalas", []) if e.get("id") == pedido["id"]), None)
+                    if escala is None:
+                        raise ErroRequisicao(404, "escala não encontrada")
+                    try:
+                        bloqueios_atuais = carregar_bloqueios(caminho_bloqueios, caminho_env, ambiente)
+                        publicado_atual = ler_publicado() if escala.get("origem") == "publicada" else None
+                        resultado = pendencias_contato(escala, publicado_atual, bloqueios_atuais)
+                    except ErroRequisicao:
+                        raise
+                    except Exception:
+                        raise ErroRequisicao(503, "não foi possível conferir o cadastro de avisos")
+                    self.resposta(200, {"pendenciasContato": resultado})
                     return
                 if metodo == "PUT" and rota == "/escalas":
                     recebido = self.corpo_json()

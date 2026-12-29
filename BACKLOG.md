@@ -64,37 +64,12 @@ uso é a forma mais forte de aprovação — o item ficou aberto no papel por re
   normalmente — o que não liga é a proposta paralela do **motor**, com explicação e placar.
   Cola quando (e se) quiser o motor. Nada trava sem ela.
 
-### P0.3 🆕 ABERTO 28/12/2026 — ligar os avisos individuais no WhatsApp 👤 · SOL-20261228-15
-**R5 (29/12/2026):** tudo pronto e **desligado**. Formato da igreja restaurado, editor de mensagens no
-administrador, agendador `disparo.py --agendado` instalado no cron a cada 15 min com o envio geral
-desligado (STOP presente, só conta), modo de teste no final 2614. **Falta só o dono liberar**
-(SOL-20261228-15): na VPS, `python3 disparo.py --envio-geral ligar --confirmo LIGAR`; para voltar,
-`python3 disparo.py --envio-geral desligar`. Antes, conferir na tela a prévia de cada lembrete.
-O texto antigo abaixo descreve a R3.
+### P0.3 · Envio geral ligado em 29/12/2026 · SOL-20261228-15 e SOL-20261229-124
 
-A [R3](docs/telas/ESCALAS_PRIVADAS.md) usa cadastro autenticado por escala. Antes de ativar,
-reconferir a prévia da semana, o modelo aprovado, a identidade do remetente e os bloqueios. Não
-combinar o disparo legado com o novo para a mesma equipe.
-
-**Conferido em 28/12/2026:** na semana de 28/12/2026 a 03/01/2027, os 13 destinatários casaram com a
-escala (13/13), em 14 alocações, sem faltantes, duplicações, ambiguidades ou problemas. As três
-exclusões e o remetente ficaram fora da fila. `STOP` permaneceu ligado antes e depois, não havia cron e
-nenhuma mensagem foi enviada. Nomes, telefones e cruzamento individual permanecem somente na VPS. O
-apoio privado contém o guia e provas agregadas, sem dados individuais.
-
-**Ainda em aberto:**
-1. Aprovar o primeiro envio real, exclusivamente pelo dono. Nenhuma mensagem foi enviada.
-2. Confirmar a programação dos avisos de véspera às 18h e do resumo semanal na segunda às 8h, conforme
-   as decisões registradas em S-065. A ativação segue desligada até a aprovação e revisão operacional.
-
-**Estado operacional confirmado ao vivo:** `STOP` ligado, sem cron ativo e sem mensagem enviada. Nomes,
-telefones e cruzamento individual permanecem somente na VPS. O apoio privado contém o guia e provas
-agregadas, sem dados individuais. Guia:
-[`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md).
-
-**Teste controlado de 29/12:** a proteção impediu o envio ao próprio remetente. Nenhuma mensagem foi
-enviada e `STOP` permaneceu ligado. O destino alternativo para repetir o teste ainda precisa de
-confirmação privada do Flavio. Não criar agenda nem remover bloqueio durante esta confirmação.
+O dono autorizou os envios às 17h31 (DEC-20261229-54). Às 17h33 o envio geral foi ligado.
+O resumo semanal continua na segunda às 8h e o lembrete de véspera às 18h, no horário de São Paulo.
+[Operação e reversão](docs/AVISOS_WHATSAPP.md) · [verificações da S-082](docs/historico/SOLICITACOES/2026-12-29.md).
+Os dados de contato e a memória individual ficam exclusivamente no servidor privado.
 
 ### P0.4 ✅ FECHADO 29/12/2026 — destino do teste privado confirmado (final 2614)
 

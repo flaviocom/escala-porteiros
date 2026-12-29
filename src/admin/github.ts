@@ -33,6 +33,8 @@ export interface ResultadoPublicacao {
   ok: boolean
   commits: { caminho: string; sha: string }[]
   erro?: string
+  /** A conexão caiu durante a gravação e o GitHub pode ter aceitado o commit. */
+  incerto?: boolean
 }
 
 interface RespostaConteudo {

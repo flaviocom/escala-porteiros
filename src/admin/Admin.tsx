@@ -8,7 +8,7 @@
  * O fluxo é: **elenco → gerar → conferir → publicar**, e a publicação não tira o site do ar em
  * momento nenhum — ela grava um arquivo de dados, e o site passa a ler o arquivo novo.
  */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   AlertTriangle, CheckCircle, Download, Eye, EyeOff, KeyRound, Loader2, LogOut, Plus, RefreshCw,
   History, RotateCcw, ShieldCheck, Trash2, Upload, X, XCircle,
@@ -21,6 +21,8 @@ import type { ArquivoBlocos, ArquivoPessoas, Bloco, Configuracao, Pessoa, TipoTu
 import { ROTULO_TURNO } from '../dominio/tipos'
 import { idDoNome } from '../utils/nomes'
 import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
+import { assinarSessaoLocal, lerSessaoLocal } from './sessao-local'
+import { conferirPublicadorLocal, publicarPelaEstacao } from './publicador-local'
 import { EscalasPrivadas } from './EscalasPrivadas'
 import { haCodigoPendente } from './acesso-um-clique'
 import { ATALHOS_ADMIN } from './atalhos-admin'
@@ -711,7 +713,7 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
 
   if (!segredos) {
     if (abrirPrivadoSemCofre) {
-      return <div className="min-h-screen bg-gray-50 p-4 sm:p-6"><div className="mx-auto max-w-5xl space-y-4"><button type="button" title="Volta para a entrada da área administrativa" onClick={() => setAbrirPrivadoSemCofre(false)} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">Voltar ao acesso administrativo</button><EscalasPrivadas publicadas={dados.pessoas} /></div></div>
+      return <div className="min-h-screen bg-gray-50 p-4 sm:p-6"><div className="mx-auto max-w-5xl space-y-4"><button type="button" title="Volta para a entrada da área administrativa" onClick={() => setAbrirPrivadoSemCofre(false)} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">Voltar ao acesso administrativo</button><EscalasPrivadas publicadas={dados.pessoas} aoVoltarParaGeracao={() => { setSegredos({ tokenGitHub: '' }); setAbrirPrivadoSemCofre(false); setAba('gerar') }} /></div></div>
     }
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -1759,7 +1761,7 @@ const AbaGerar: React.FC<{
    * mesmo defeito, um passo adiante.
    *
    * Hoje há **uma** data cadastrada, 16/08/2026, e ela já passou. Gerar 2027 inteiro produziria um
-   * ano **sem nenhuma Santa Ceia**: cada uma delas entraria como culto normal, com a quantidade
+   * ano **sem nenhuma Santa Ceia**: cada uma delas entraria como culto normal, com pessoas
    * escaladas num dia em que vêm irmãos de outra congregação. Ninguém no sistema saberia.
    */
   const [novaCeia, setNovaCeia] = useState('')
@@ -1936,8 +1938,7 @@ const AbaGerar: React.FC<{
           {ceiasNoPeriodo.length === 0 && (
             <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
               ⚠️ <strong>Nenhuma Santa Ceia cadastrada entre {formatarBR(de)} e {formatarBR(ate)}.</strong>{' '}
-              Se houver alguma nesse período e ela não estiver aqui, o dia entra como culto comum e o
-              o sistema escala as quantidades configuradas para cada turno nele.
+              Se a data não estiver aqui, o sistema vai tratá-la como dia de culto comum e usar a quantidade de pessoas definida para cada turno.
             </div>
           )}
 
@@ -2645,6 +2646,17 @@ const AbaPublicar: React.FC<{
 }> = ({ dados, pessoas, config, blocoNovo, segredos, aoGravar, aoReverter, gravando, tomarGravacao, soltarGravacao }) => {
   const [ocupado, setOcupado] = useState(false)
   const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const sessaoLocal = useSyncExternalStore(assinarSessaoLocal, lerSessaoLocal, () => null)
+  const [estadoLocal, setEstadoLocal] = useState<{ ok: boolean; podePublicar: boolean; erro?: string } | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    setEstadoLocal(null)
+    if (sessaoLocal) {
+      void conferirPublicadorLocal(sessaoLocal).then((estado) => { if (vigente) setEstadoLocal(estado) })
+    }
+    return () => { vigente = false }
+  }, [sessaoLocal])
 
   /*
     🔴 A MONTAGEM VIVE NO DOMÍNIO — unificada em 05/08/2026, por auditoria externa.
@@ -2677,6 +2689,10 @@ const AbaPublicar: React.FC<{
 
   const publicar = async () => {
     if (relatorio && !relatorio.aprovada) return
+    const resumoPublicacao = blocoNovo
+      ? `Confirma publicar a escala de ${formatarBR(blocoNovo.inicio)} a ${formatarBR(blocoNovo.fim)}? O elenco atualizado também será publicado.`
+      : 'Confirma publicar somente o elenco e as restrições?'
+    if (!window.confirm(resumoPublicacao)) return
     if (!tomarGravacao('publicação')) {
       setResultado({ ok: false, texto: `Já há ${gravacaoEmVoo} em andamento. Espere ela terminar — gravar duas vezes ao mesmo tempo pode deixar o site com metade dos dados de cada uma.` })
       return
@@ -2712,8 +2728,13 @@ const AbaPublicar: React.FC<{
     // se reescreve por conta própria. O que se faz é **contar o que aconteceu** — republicar é
     // idempotente e regrava as duas pastas.
     const gravados: string[] = []
+    let resultadoIncerto = false
 
-    const rp = await publicarDados(segredos.tokenGitHub, 'pessoas.json', { versao: 1, pessoas: pessoasParaPublicar(pessoas) }, 'atualiza o elenco e as restrições')
+    const gravar = (nome: string, conteudo: unknown, descricao: string) => sessaoLocal && estadoLocal?.ok && estadoLocal.podePublicar
+      ? publicarPelaEstacao(sessaoLocal, nome, conteudo, descricao)
+      : publicarDados(segredos.tokenGitHub, nome, conteudo, descricao)
+    const rp = await gravar('pessoas.json', { versao: 1, pessoas: pessoasParaPublicar(pessoas) }, 'atualiza o elenco e as restrições')
+    resultadoIncerto ||= Boolean(rp.incerto)
     passos.push(rp.ok ? '✅ elenco publicado' : `🔴 elenco: ${rp.erro}`)
     gravados.push(...rp.commits.map((c) => c.caminho))
     tudoOk = tudoOk && rp.ok
@@ -2729,7 +2750,8 @@ const AbaPublicar: React.FC<{
     // Só publica se MUDOU: commit sem mudança polui o histórico que o Flavio usa para reverter.
     const configMudou = JSON.stringify(config) !== JSON.stringify(dados.config)
     if (configMudou && tudoOk) {
-      const rc = await publicarDados(segredos.tokenGitHub, 'config.json', config, 'atualiza a configuração da escala')
+      const rc = await gravar('config.json', config, 'atualiza a configuração da escala')
+      resultadoIncerto ||= Boolean(rc.incerto)
       passos.push(rc.ok ? '✅ configuração publicada' : `🔴 configuração: ${rc.erro}`)
       gravados.push(...rc.commits.map((c) => c.caminho))
       tudoOk = tudoOk && rc.ok
@@ -2737,12 +2759,12 @@ const AbaPublicar: React.FC<{
     }
 
     if (blocoNovo && tudoOk) {
-      const rb = await publicarDados(
-        segredos.tokenGitHub,
+      const rb = await gravar(
         'blocos.json',
         { versao: 1, blocos: blocosParaPublicar },
         `escala de ${formatarBR(blocoNovo.inicio)} a ${formatarBR(blocoNovo.fim)}`,
       )
+      resultadoIncerto ||= Boolean(rb.incerto)
       passos.push(rb.ok ? '✅ escala publicada' : `🔴 escala: ${rb.erro}`)
       gravados.push(...rb.commits.map((c) => c.caminho))
       tudoOk = tudoOk && rb.ok
@@ -2774,8 +2796,11 @@ const AbaPublicar: React.FC<{
         ? passos.join('\n') + '\n\nO site mostra a escala nova em cerca de um minuto. Ele não saiu do ar em momento nenhum.'
         : passos.join('\n') +
           '\n\n' +
+          (resultadoIncerto
+            ? '⚠️ A conexão caiu durante uma gravação. O GitHub pode ter aceitado o commit. Confira o histórico antes de tentar novamente.\n\n'
+            : '') +
           (gravados.length === 0
-            ? 'Nada chegou a ser gravado — o site continua exatamente como estava.'
+            ? resultadoIncerto ? 'A situação do site ainda precisa ser conferida.' : 'Nada chegou a ser gravado — o site continua exatamente como estava.'
             : `⚠️ ATENÇÃO: ${gravados.length} arquivo(s) JÁ foram gravados antes da falha:\n` +
               gravados.map((c) => `   · ${c}`).join('\n') +
               '\n\nO site pode estar com parte dos dados novos e parte dos antigos. ' +
@@ -2850,6 +2875,8 @@ const AbaPublicar: React.FC<{
   const impedido = publicacaoImpedida(relatorio, perda) || !buraco.ok
   /** Sem token, publicar pela tela não existe — e o motivo aparece, em vez de um botão morto. */
   const semToken = !segredos.tokenGitHub
+  const publicarPelaSessaoLocal = Boolean(sessaoLocal && estadoLocal?.ok && estadoLocal.podePublicar)
+  const podePublicar = !semToken || publicarPelaSessaoLocal
 
   return (
     <>
@@ -2911,12 +2938,14 @@ const AbaPublicar: React.FC<{
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button title={semToken
+          <button title={!podePublicar
             ? 'Você entrou sem token — publique pelo botão ao lado, em duas paradas'
-            : 'Grava a escala no repositório. O site atualiza em cerca de um minuto, sem sair do ar'}
+            : publicarPelaSessaoLocal
+              ? 'Confere os dados e grava a escala pela sessão autorizada desta estação'
+              : 'Grava a escala no repositório. O site atualiza em cerca de um minuto, sem sair do ar'}
             onClick={publicar}
             /* `gravando` cobre a REVERSÃO, que grava os mesmos arquivos logo abaixo nesta tela. */
-            disabled={ocupado || impedido || semToken || gravando !== null}
+            disabled={ocupado || impedido || !podePublicar || gravando !== null}
             className="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 disabled:bg-gray-300 flex items-center gap-2"
           >
             {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -2941,7 +2970,12 @@ const AbaPublicar: React.FC<{
           escondido — é o único caminho de publicação que ela tem. Quem tem token acha o bloco
           recolhido, onde ele não estorva.
         */}
-        <details open={semToken} className={clsx('mt-4 rounded-xl border', semToken ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50')}>
+        {semToken && sessaoLocal && !publicarPelaSessaoLocal && (
+          <Aviso tom="atencao">
+            {estadoLocal?.erro ?? 'Conferindo se esta sessão tem permissão de publicar…'}
+          </Aviso>
+        )}
+        <details open={semToken && !publicarPelaSessaoLocal} className={clsx('mt-4 rounded-xl border', semToken && !publicarPelaSessaoLocal ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50')}>
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-gray-700 select-none">
             {semToken ? 'Você entrou sem token — publique assim, em duas paradas' : 'Publicar sem token — as duas paradas'}
           </summary>

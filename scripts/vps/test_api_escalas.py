@@ -1,5 +1,6 @@
 import http.client
 import hashlib
+import datetime as dt
 import json
 import os
 import secrets
@@ -8,6 +9,22 @@ import threading
 import unittest
 
 from scripts.vps import api_escalas
+
+
+class TestPendenciasContato(unittest.TestCase):
+    def test_lista_somente_escalados_sem_whatsapp_e_indica_bloqueio_sem_expor_lista(self):
+        escala = {"origem": "publicada", "pessoas": [{"id": "com-contato", "telefone": "11999999998", "ativo": True}]}
+        publicado = (
+            {"pessoas": [{"id": "sem-contato", "nome": "Pessoa Sem Contato", "ativo": True},
+                         {"id": "com-contato", "nome": "Pessoa Com Contato", "ativo": True}]},
+            {"blocos": [{"turnos": [{"data": "2026-12-30", "pessoas": ["sem-contato", "com-contato"]},
+                                      {"data": "2027-01-10", "pessoas": ["fora-do-prazo"]}]}]},
+            {},
+        )
+        r = api_escalas.pendencias_contato(escala, publicado, {"ids": {"sem-contato"}, "telefones": set()},
+                                           dt.date(2026, 12, 29))
+        self.assertEqual(r, [{"pessoaId": "sem-contato", "nome": "Pessoa Sem Contato",
+                              "status": "sem cadastro", "bloqueado": True}])
 
 
 class TestApiEscalas(unittest.TestCase):
@@ -129,7 +146,8 @@ class TestApiEscalas(unittest.TestCase):
         # O cadastro R3 (versão 1) volta já no formato R5: lembretes e horários, sem modelo solto.
         banco = json.loads(corpo)
         self.assertEqual(banco["versao"], 2)
-        self.assertEqual([l["id"] for l in banco["escalas"][0]["lembretes"]], ["semanal", "vespera"])
+        self.assertEqual([l["id"] for l in banco["escalas"][0]["lembretes"]], ["semanal", "vespera", "alteracao"])
+        self.assertFalse(banco["escalas"][0]["lembretes"][2]["ativo"])
         self.assertNotIn("modelo", banco["escalas"][0])
         banco["escalas"][0]["nome"] = "Equipe fictícia editada"
         status, _, corpo = self.autorizado("PUT", "/escalas", banco)

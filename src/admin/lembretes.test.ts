@@ -45,6 +45,16 @@ describe('editor de lembretes', () => {
     expect(iniciais.map((l) => l.id)).not.toContain(novo.id)
   })
 
+  it('cria aviso de alteração desligado e exige a lista de mudanças', () => {
+    const alteracao = lembretesIniciais(catalogo)[2]
+    expect(alteracao).toMatchObject({ id: 'alteracao', cobertura: 'alteracao', ativo: false })
+    expect(errosDoTexto(alteracao.modelo.texto, 'alteracao', { ...catalogo.variaveis, mudancas: 'lista das mudanças' })).toEqual([])
+    expect(errosDoTexto('A paz, {nome}', 'alteracao', { ...catalogo.variaveis, mudancas: 'lista das mudanças' })).toContain('o aviso de alteração precisa de {mudancas}')
+    const outro = novoLembrete(catalogo, [alteracao], 'alteracao')
+    expect(outro.id).not.toBe(alteracao.id)
+    expect(outro.modelo.texto).toContain('{mudancas}')
+  })
+
   it('descreve a agenda e acha o próximo disparo', () => {
     const [semanal, vespera] = lembretesIniciais(catalogo)
     expect(descreverAgenda(semanal)).toBe('Toda segunda às 08:00, com os turnos até domingo')

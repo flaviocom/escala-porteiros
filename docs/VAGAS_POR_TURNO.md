@@ -36,7 +36,7 @@ não encontrou furos.
 O bloco existente que cobre 2027 foi apenas lido. Esta simulação não o alterou nem publicou escala.
 
 Na cobertura automatizada da alteração, **36/36 casos de geração** passaram. A prova de publicação
-interceptada passou em **10/10 casos**, com cópias de configuração iguais, sem publicar uma escala.
+interceptada passou em **12/12 casos** após a integração com a confirmação de publicação, com cópias de configuração iguais, sem publicar uma escala.
 
 ## WhatsApp
 

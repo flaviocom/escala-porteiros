@@ -21,6 +21,16 @@
       "nome": "Lembrete de véspera (neutro)",
       "aprovadoEm": "2026-12-29T09:15:00-03:00",
       "texto": "🔔 *{escala}* — lembrete\n\nOlá, {nome}!\n\n📋 *Amanhã:* {dia}, {data}\n*Turno:* {turno}\n*Horário:* {horario}\n\nConfira também pelo site da escala.\n\n{link}"
+    },
+    "igreja-alteracao-v1": {
+      "nome": "Aviso de alteração (proposta em tom da igreja)",
+      "decisaoRelacionada": "DEC-20261229-54, 29/12/2026 17:31 SP; proposta de avisar apenas os afetados após publicação",
+      "texto": "🔔 *{escala}* — alteração na escala\n\n🕊️ A paz de Deus, irmão {nome}!\n\n📋 *O que mudou:*\n{mudancas}\n\nPeço que confira seus dias também pelo site da escala.\n\n🙏 Que Deus abençoe o seu serviço!\n\n{link}"
+    },
+    "neutro-alteracao-v1": {
+      "nome": "Aviso de alteração (neutro)",
+      "decisaoRelacionada": "DEC-20261229-54, 29/12/2026 17:31 SP; proposta de avisar apenas os afetados após publicação",
+      "texto": "🔔 *{escala}* — alteração na escala\n\nOlá, {nome}!\n\n📋 *O que mudou:*\n{mudancas}\n\nConfira também pelo site da escala.\n\n{link}"
     }
   }
 }

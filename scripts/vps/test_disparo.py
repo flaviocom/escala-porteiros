@@ -172,6 +172,20 @@ class TestDisparo(unittest.TestCase):
         self.assertIn("não reenvia", texto)
         self.assertEqual(len(EvolutionFalsa.enviados), 1)  # retomada não reenvia
 
+    def test_cli_teste_alteracao_entrada_e_dispensa_com_rotulos_separados(self):
+        rc, texto = self.rodar("--teste", "--lembrete", "alteracao", "--cenario-alteracao", "entrada",
+                               "--rotulo", "SOL-20261229-124-entrada", "--enviar",
+                               agora=quando("2027-01-04T10:00"))
+        self.assertEqual(rc, 0, texto)
+        self.assertIn("[TESTE]", EvolutionFalsa.enviados[0][2])
+        self.assertIn("incluído", EvolutionFalsa.enviados[0][2])
+        rc, texto = self.rodar("--teste", "--lembrete", "alteracao", "--cenario-alteracao", "dispensa",
+                               "--rotulo", "SOL-20261229-124-dispensa", "--enviar",
+                               agora=quando("2027-01-04T10:00"))
+        self.assertEqual(rc, 0, texto)
+        self.assertEqual(len(EvolutionFalsa.enviados), 2)
+        self.assertIn("dispensado", EvolutionFalsa.enviados[1][2])
+
     # ── Achados da auditoria R5 viram casos ──
     def test_a1_outro_cron_enviou_entre_a_leitura_e_a_trava_nao_reenvia(self):
         disparo.alternar(self.raiz, "ligar", "LIGAR")
@@ -217,6 +231,73 @@ class TestDisparo(unittest.TestCase):
         self.gravar()
         self.assertEqual(self.rodar("--teste", "--enviar", agora=quando("2027-01-04T10:00"))[0], 2)
         self.assertEqual(EvolutionFalsa.enviados, [])
+
+    def test_calcular_mudancas_separa_entrada_troca_e_dispensa(self):
+        conhecidos = [
+            {"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"},
+            {"data": "2027-01-09", "tipo": "TARDE", "funcao": "Porteiro"},
+        ]
+        atuais = [
+            {"data": "2027-01-07", "tipo": "NOITE", "funcao": "Porteiro"},
+            {"data": "2027-01-10", "tipo": "NOITE", "funcao": "Porteiro"},
+        ]
+        r = disparo.calcular_mudancas(conhecidos, atuais)
+        self.assertEqual(len(r["adicionados"]), 1)
+        self.assertEqual(len(r["alterados"]), 1)
+        self.assertEqual(len(r["removidos"]), 1)
+        self.assertEqual(r["alterados"][0]["antes"]["data"], "2027-01-06")
+        self.assertEqual(r["alterados"][0]["depois"]["data"], "2027-01-07")
+
+    def test_conhecimento_so_usa_eventos_enviados_e_suporta_volta_a_estado_anterior(self):
+        caminho = os.path.join(self.raiz, "registro-escalas.jsonl")
+        primeira = [{"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"}]
+        segunda = [{"data": "2027-01-07", "tipo": "TARDE", "funcao": "Porteiro"}]
+        disparo.registrar_conhecimento(caminho, "k1", "porteiros", "ana", "2027-01-01", "2027-12-31", primeira)
+        with open(caminho, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"chave": "k2", "estado": "incerto", "escalaId": "porteiros",
+                                "pessoaId": "ana", "janela": ["2027-01-01", "2027-12-31"],
+                                "turnos": segunda}) + "\n")
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], primeira)
+        disparo.registrar_conhecimento(caminho, "k3", "porteiros", "ana", "2027-01-01", "2027-12-31", segunda)
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], segunda)
+        disparo.registrar_conhecimento(caminho, "k4", "porteiros", "ana", "2027-01-01", "2027-12-31", primeira)
+        self.assertEqual(disparo.conhecimento_por_pessoa(caminho, "porteiros")["ana"], primeira)
+
+    def test_turno_do_dia_e_futuro_ate_o_horario_configurado_e_tem_ultimo_turno_como_reserva(self):
+        turnos = [
+            {"data": "2027-01-06", "tipo": "MANHA", "funcao": "Porteiro"},
+            {"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"},
+        ]
+        self.assertEqual(len(disparo.turnos_futuros(turnos, quando("2027-01-06T17:59"), {"NOITE": "18:00"})), 1)
+        self.assertEqual(disparo.turnos_futuros(turnos, quando("2027-01-06T18:00"), {"NOITE": "18:00"}), [])
+        manha = [{"data": "2027-01-06", "tipo": "MANHA", "funcao": "Porteiro"}]
+        self.assertEqual(len(disparo.turnos_futuros(manha, quando("2027-01-06T08:59"), {})), 1)
+        self.assertEqual(disparo.turnos_futuros(manha, quando("2027-01-06T09:00"), {}), [])
+
+    def test_primeira_publicacao_aguarda_estabilidade_e_ensaio_nao_grava_estado(self):
+        foto = {"inicio": "2027-01-01", "fim": "2027-01-07", "porPessoa": {"ana": []}}
+        self.assertIsNone(disparo._candidato_estavel(self.raiz, "porteiros", foto, quando("2027-01-01T21:10")))
+        self.assertEqual(disparo._candidato_estavel(
+            self.raiz, "porteiros", foto, quando("2027-01-01T21:14")), None)
+        self.assertEqual(disparo._candidato_estavel(
+            self.raiz, "porteiros", foto, quando("2027-01-01T21:15")), "2027-01-01T21:10:00-03:00")
+
+    def test_falta_do_unico_turno_em_janela_comunicada_suspende_dispensas(self):
+        caminho = os.path.join(self.raiz, "registro-escalas.jsonl")
+        disparo.registrar_conhecimento(caminho, "resumo-1", "porteiros", "ana",
+                                       "2027-01-06", "2027-01-06",
+                                       [{"data": "2027-01-06", "tipo": "NOITE", "funcao": "Porteiro"}])
+        foto = {"coberturas": [["2027-01-01", "2027-12-31"]],
+                "turnosPublicados": [{"data": "2027-01-09", "tipo": "NOITE"}]}
+        with self.assertRaises(disparo.Recusado):
+            disparo._validar_cobertura_das_janelas(foto, disparo.janelas_comunicadas(caminho, "porteiros"),
+                                                  dt.date(2027, 1, 1))
+
+    def test_foto_nao_exige_cadastro_privado_de_todos_os_escalados_publicamente(self):
+        escala = dict(self.banco["escalas"][0])
+        escala["pessoas"] = []
+        foto = disparo._foto_publicada(escala, self.publicado, quando("2027-01-04T08:00"))
+        self.assertIn("ana", foto["porPessoa"])
 
 
 if __name__ == "__main__":
