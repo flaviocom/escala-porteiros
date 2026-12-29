@@ -76,6 +76,7 @@ class TestMudancasIntegradas(unittest.TestCase):
         self.passo('2027-01-08T17:56')
         self.passo('2027-01-08T18:00')
         self.passo('2027-01-08T18:10')
+        self.passo('2027-01-08T20:58')
         destinos = [m[1] for m in EvolutionFalsa.enviados]
         self.assertEqual(len(destinos), len(set(destinos)), 'alteração e véspera repetiram para a mesma pessoa')
         self.assertEqual(len(destinos), 4)

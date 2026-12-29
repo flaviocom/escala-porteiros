@@ -33,24 +33,29 @@ class TestTexto(unittest.TestCase):
     def test_modelos_aprovados_da_igreja_validos_e_com_os_ajustes(self):
         semanal = msg.MODELOS_APROVADOS["igreja-semanal-v1"]["texto"]
         vespera = msg.MODELOS_APROVADOS["igreja-vespera-v1"]["texto"]
+        alteracao = msg.MODELOS_APROVADOS["igreja-alteracao-v1"]["texto"]
         self.assertEqual(msg.erros_do_texto(semanal, "semana"), [])
         self.assertEqual(msg.erros_do_texto(vespera, "turno"), [])
         self.assertIn("\n\nPeço que confira seus dias", semanal)
         self.assertIn("\n\nPeço que confira seu dia", vespera)
         self.assertIn("A paz de Deus, irmão {nome}!", semanal)
         self.assertIn("*Horário:* {horario}", vespera)
+        self.assertEqual(msg.erros_do_texto(alteracao, "alteracao"), [])
+        self.assertIn("A paz de Deus, irmão {nome}!", alteracao)
 
 
 class TestLembretes(unittest.TestCase):
     def test_padrao_da_igreja_segunda_8h_e_vespera_18h(self):
-        semanal, vespera = msg.lembretes_padrao("igreja")
+        semanal, vespera, alteracao = msg.lembretes_padrao("igreja")
         self.assertEqual((semanal["cobertura"], semanal["dias"], semanal["hora"]), ("semana", [1], "08:00"))
         self.assertEqual((vespera["cobertura"], vespera["antecedencia"], vespera["hora"]), ("turno", 1, "18:00"))
         self.assertEqual(semanal["modelo"]["padrao"], "igreja-semanal-v1")
-        msg.validar_lembretes([semanal, vespera])
+        self.assertEqual((alteracao["id"], alteracao["cobertura"], alteracao["ativo"]), ("alteracao", "alteracao", False))
+        self.assertEqual(alteracao["modelo"]["padrao"], "igreja-alteracao-v1")
+        msg.validar_lembretes([semanal, vespera, alteracao])
 
     def test_vencimento_respeita_dia_hora_e_janela(self):
-        semanal, vespera = msg.lembretes_padrao("igreja")
+        semanal, vespera, _ = msg.lembretes_padrao("igreja")
         self.assertEqual(msg.vencimento(semanal, quando("2027-01-04T08:00")), ("2027-01-04", "2027-01-04", "2027-01-10"))
         self.assertIsNone(msg.vencimento(semanal, quando("2027-01-04T07:59")))
         self.assertIsNone(msg.vencimento(semanal, quando("2027-01-04T11:00")))  # fora da janela de 3 h
@@ -60,12 +65,24 @@ class TestLembretes(unittest.TestCase):
         self.assertIsNone(msg.vencimento(vespera, quando("2027-01-01T18:15")))
 
     def test_lembrete_invalido_e_recusado(self):
-        semanal, _ = msg.lembretes_padrao("neutro")
+        semanal, _, _ = msg.lembretes_padrao("neutro")
         for campo, valor in (("hora", "25:00"), ("dias", []), ("cobertura", "mensal"), ("antecedencia", 30)):
             with self.subTest(campo=campo), self.assertRaises(msg.ModeloInvalido):
                 msg.validar_lembretes([{**semanal, campo: valor}])
         with self.assertRaises(msg.ModeloInvalido):
             msg.validar_lembretes([semanal, dict(semanal)])  # mesmo identificador
+
+    def test_migracao_r5_acrescenta_alteracao_desligado_sem_reescrever_lembretes(self):
+        existentes = msg.lembretes_padrao("neutro")[:2]
+        existentes[0]["ativo"] = False
+        antes = __import__("copy").deepcopy(existentes)
+        escala = {"origem": "manual", "lembretes": existentes}
+        primeira = msg.normalizar_escala(escala)
+        segunda = msg.normalizar_escala(primeira)
+        self.assertEqual(primeira["lembretes"][:2], antes)
+        self.assertEqual([x["id"] for x in primeira["lembretes"]], ["semanal", "vespera", "alteracao"])
+        self.assertFalse(primeira["lembretes"][2]["ativo"])
+        self.assertEqual(segunda["lembretes"], primeira["lembretes"])
 
     def test_alterar_modelo_exige_nova_versao_e_historico_para_voltar(self):
         antigo = msg.lembretes_padrao("igreja")[0]["modelo"]

@@ -41,8 +41,9 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 
 A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/03/2026 a
 31/12/2027. No [administrador](https://flaviocom.github.io/escala-porteiros/#/admin), use
-**Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos aos irmãos continuam
-**desligados** (envio geral desligado, STOP presente); o agendador já está instalado e só conta.
+**Abrir cadastro privado de escalas** ou consulte o histórico. O **envio geral está ligado** desde 29/12 às 17h33,
+por decisão do dono (DEC-20261229-54). [Avisos e mudanças de escala](docs/AVISOS_WHATSAPP.md)
+e [provas da S-082](docs/historico/SOLICITACOES/2026-12-29.md).
 
 ## 29/12 · Acesso em um clique sem pedido de permissão (S-081)
 
@@ -59,12 +60,11 @@ de véspera (18:00), com os quatro ajustes aceitos e teste de regressão. A tela
 ganhou o editor **Mensagens e lembretes** (objetivo, tamanho, variáveis, prévia ao lado, salvar,
 voltar ao anterior); o motor só sugere o modelo, o envio só preenche variáveis. O atalho
 `Abrir-Escalas.cmd` abre o navegador já conectado, com código de um uso. O disparo agendado
-(`scripts/vps/disparo.py`) roda a cada 15 min com o **envio geral desligado**; o modo de teste manda
+(`scripts/vps/disparo.py`) naquela versão rodava a cada 15 min com o envio desligado; o modo de teste manda
 só ao final 2614. Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) §R5.
 **No ar e provado (29/12, 11:45):** PR #12 integrado e publicado, VPS igual à main, os dois testes
 `[TESTE]` recebidos no 2614 e o atalho de um clique testado — provas no
-[diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md). Pendências:
-[`BACKLOG.md`](BACKLOG.md) §P0.3 (SOL-20261228-15) e §P4.0 (SOL-20261229-26).
+[diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md). Histórico e continuidade em [`BACKLOG.md`](BACKLOG.md) §P0.3 e §P4.0.
 
 ## 29/12 · Sequência aprovada para o Padrão Ouro (S-079)
 
