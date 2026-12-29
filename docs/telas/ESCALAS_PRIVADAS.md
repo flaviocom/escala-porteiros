@@ -2,14 +2,25 @@
 
 [Operação e reversão](../AVISOS_WHATSAPP.md) · [Pesquisa](../superpowers/specs/PESQUISA_2026-12-28-escalas-independentes.md) · [Dados](../MODELO_DE_DADOS.md)
 
-## Entrar em um clique (SOL-20261229-28)
+## Entrar em um clique (SOL-20261229-28 · SOL-20261229-72)
 
 Na estação autorizada, dê dois cliques no atalho `Abrir-Escalas.cmd` (apoio privado). O navegador
-abre o administrador **já conectado** ao cadastro privado — não há chave para colar. Mantenha a
-janela do atalho aberta; ao terminar, use **Desconectar** no site e pressione Enter na janela.
+padrão abre o administrador **já conectado** ao cadastro privado: não há chave para colar, janela para
+manter aberta, Enter para apertar nem pedido de permissão. Ao terminar, use **Desconectar** no site,
+que também encerra o túnel; sem isso, a sessão expira sozinha em 1 hora. Um clique novo substitui a
+sessão anterior. Para abrir no Chrome logado, use `Abrir-Escalas.cmd chrome`.
+
+**Mesma origem (SOL-20261229-72).** O túnel serve, em `http://127.0.0.1:18763/escala-porteiros/`, a
+própria página do administrador. A VPS busca essa página no GitHub Pages; ela é o mesmo site público.
+Como página e API ficam na mesma origem local, o Chrome e o Edge não pedem "acesso à rede local". Na
+R5, a página vinha de `flaviocom.github.io` e chamava `127.0.0.1`, o que disparava esse pedido. A R5
+também tinha um defeito no atalho: sem console, a espera pelo Enter quebrava e derrubava o túnel em
+segundos. A página então mostrava "Não foi possível conectar pelo atalho". A API recusa outro `Host`,
+qualquer `Origin` estranho e GET sem `Origin` que não seja `same-origin`. Também recusa caminhos fora
+de `/escala-porteiros/` ou com `..`. Testes: `scripts/vps/test_api_escalas.py` (casos SOL-20261229-72).
 
 Como funciona: o atalho abre o túnel SSH, pede à VPS um **código de um uso** (vale 2 minutos) e abre
-`#/admin?conectar=<código>`. Antes de desenhar a tela, a página tira o código do endereço e o troca
+`http://127.0.0.1:18763/escala-porteiros/#/admin?conectar=<código>`. Antes de desenhar a tela, a página tira o código do endereço e o troca
 pela chave da sessão direto com a API local. O código que fica no histórico do navegador já morreu;
 cinco tentativas erradas fecham a troca. A chave não passa por endereço, histórico, área de
 transferência nem log, e nenhuma porta é aberta para fora. O campo de chave manual continua como

@@ -182,10 +182,13 @@ export function EscalasPrivadas({ publicadas }: { publicadas: { id: string; nome
         if (!r.ok || !chaveRecebida) throw new Error('O código do atalho expirou ou já foi usado. Abra o atalho de novo.')
         await carregarComChave(chaveRecebida, 'Conectado pelo atalho. O cadastro fica só na memória desta página.')
       })
-      .catch((falha: unknown) => { setOcupado(false); setMensagem(''); setErro(falha instanceof Error && falha.message.startsWith('O código') ? falha.message : 'Não foi possível conectar pelo atalho. Confira se a janela do atalho continua aberta.') })
+      .catch((falha: unknown) => { setOcupado(false); setMensagem(''); setErro(falha instanceof Error && falha.message.startsWith('O código') ? falha.message : 'Não foi possível conectar pelo atalho. Abra o atalho Abrir-Escalas de novo.') })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const desconectar = () => {
+    // SOL-20261229-72: desconectar também encerra o túnel da estação (melhor esforço; ele expira sozinho em 1 h).
+    if (chave) fetch(`${ESCALAS_API}/sessao/encerrar`, { method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
+      headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined)
     geracao.current += 1
     controlador.current?.abort(); controlador.current = null
     setChave(''); setChaveDigitada(''); setBanco(null); setSalvo(null); setCatalogo(null); setAlterado(false); setSelecionada(''); setPrevias([]); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')

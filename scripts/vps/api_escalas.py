@@ -9,7 +9,10 @@ import secrets
 import sys
 import tempfile
 import threading
+import re
 import time
+import urllib.error
+import urllib.request
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -24,7 +27,34 @@ except ModuleNotFoundError:
 
 VIDA_CODIGO_SEGUNDOS = 120   # código de um uso que o atalho entrega ao navegador (SOL-20261229-28)
 MAX_TROCAS_ERRADAS = 5
-ROTAS = ("/escalas", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar")
+ROTAS = ("/escalas", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar",
+         "/sessao/encerrar")
+
+# SOL-20261229-72: a página do administrador é servida pela MESMA origem da API (o túnel local
+# http://127.0.0.1:18763). Página local falando com API local não dispara o pedido de "acesso à
+# rede local" do Chrome/Edge. O conteúdo é o site público, buscado do GitHub Pages pela VPS;
+# nenhum dado privado passa por este caminho.
+SITE_ORIGEM = "https://flaviocom.github.io"
+PREFIXO_SITE = "/escala-porteiros/"
+CAMINHO_SITE = re.compile(r"^/escala-porteiros/(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]*$")
+LIMITE_ARQUIVO_SITE = 8 * 1024 * 1024
+TIPOS_SITE = ("text/html", "text/css", "application/javascript", "text/javascript", "application/json",
+              "image/", "font/", "application/manifest+json", "text/plain", "application/octet-stream")
+
+
+def buscar_site_publico(caminho):
+    """Busca um arquivo do site público. Devolve (status, tipo, bytes)."""
+    pedido = urllib.request.Request(SITE_ORIGEM + caminho, headers={"User-Agent": "escalas-api"})
+    try:
+        with urllib.request.urlopen(pedido, timeout=10) as resposta:
+            dados = resposta.read(LIMITE_ARQUIVO_SITE + 1)
+            if len(dados) > LIMITE_ARQUIVO_SITE:
+                return 502, "text/plain; charset=utf-8", b""
+            return 200, resposta.headers.get("Content-Type", "application/octet-stream"), dados
+    except urllib.error.HTTPError as erro:
+        return (404 if erro.code == 404 else 502), "text/plain; charset=utf-8", b""
+    except Exception:
+        return 502, "text/plain; charset=utf-8", b""
 
 
 ORIGEM_PERMITIDA = "https://flaviocom.github.io"
@@ -168,7 +198,8 @@ def validar_protecao(origem, novo):
 
 def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                    bloqueios=BLOQUEIOS_PADRAO, token=None, expira_em=None,
-                   env_arquivo=ENV_PADRAO, ambiente=None, motor=None, publicado=None):
+                   env_arquivo=ENV_PADRAO, ambiente=None, motor=None, publicado=None,
+                   buscar_site=None, encerrar=None):
     token = token or secrets.token_urlsafe(32)
     expira_em = expira_em if expira_em is not None else time.monotonic() + VIDA_TOKEN_SEGUNDOS
     caminho_banco = os.path.abspath(banco)
@@ -177,6 +208,8 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
     # Código de um uso: o atalho pede com a chave; o navegador troca pela chave UMA vez.
     sessao = {"codigo": None, "validade": 0.0, "erradas": 0, "trava": threading.Lock()}
     cache_publicado = {"em": 0.0, "dados": None}
+    buscar_site = buscar_site or buscar_site_publico
+    cache_site = {}  # caminho -> (momento, status, tipo, dados); arquivos com hash ficam, os demais 30 s
 
     def ler_publicado():
         if publicado is not None:
@@ -228,13 +261,64 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
         def erro(self, status, mensagem):
             self.resposta(status, {"erro": mensagem})
 
-        def validar_origem_host(self):
+        def origem_local(self):
             endereco, porta_real = self.server.server_address[:2]
-            host_correto = f"{endereco}:{porta_real}"
-            if self.headers.get("Host", "") != host_correto:
+            return f"http://{endereco}:{porta_real}"
+
+        def validar_host(self):
+            if "http://" + self.headers.get("Host", "") != self.origem_local():
                 raise ErroRequisicao(403, "host recusado")
-            if self.headers.get("Origin", "") != ORIGEM_PERMITIDA:
-                raise ErroRequisicao(403, "origem recusada")
+
+        def validar_origem_host(self):
+            self.validar_host()
+            origem = self.headers.get("Origin")
+            if origem in (ORIGEM_PERMITIDA, self.origem_local()):
+                return
+            # GET da própria página local: o navegador não manda Origin, mas marca same-origin.
+            if origem is None and self.headers.get("Sec-Fetch-Site") == "same-origin":
+                return
+            raise ErroRequisicao(403, "origem recusada")
+
+        def servir_site(self, metodo):
+            """Entrega a página pública na origem local (só GET/HEAD, só o prefixo do site)."""
+            try:
+                self.validar_host()
+            except ErroRequisicao as erro:
+                self.erro(erro.status, erro.mensagem)
+                return
+            caminho = self.path.split("?", 1)[0]
+            if metodo in ("GET", "HEAD") and caminho in ("/", PREFIXO_SITE.rstrip("/")):
+                self.send_response(302)
+                self.send_header("Location", PREFIXO_SITE)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if metodo not in ("GET", "HEAD") or ".." in caminho or not CAMINHO_SITE.match(caminho):
+                self.erro(404, "rota não encontrada")
+                return
+            if caminho.endswith("/"):
+                caminho += "index.html"
+            fixo = "/assets/" in caminho
+            guardado = cache_site.get(caminho)
+            if guardado and (fixo or time.monotonic() - guardado[0] < 30):
+                _, status, tipo, dados = guardado
+            else:
+                status, tipo, dados = buscar_site(caminho)
+                if status == 200 and not any(tipo.startswith(t) for t in TIPOS_SITE):
+                    status, tipo, dados = 502, "text/plain; charset=utf-8", b""
+                if status == 200:
+                    cache_site[caminho] = (time.monotonic(), status, tipo, dados)
+            if status != 200:
+                self.erro(status, "arquivo do site indisponível")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", tipo)
+            self.send_header("Content-Length", str(len(dados)))
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            if metodo == "GET":
+                self.wfile.write(dados)
 
         def validar_token(self):
             if time.monotonic() >= expira_em:
@@ -261,6 +345,9 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 raise ErroRequisicao(400, "JSON inválido")
 
         def atender(self, metodo):
+            if self.path.split("?", 1)[0] not in ROTAS:
+                self.servir_site(metodo)
+                return
             try:
                 self.validar_origem_host()
                 rota = self.path
@@ -271,6 +358,12 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                     self.trocar_codigo()
                     return
                 self.validar_token()
+                if metodo == "POST" and rota == "/sessao/encerrar":
+                    # "Desconectar" no site encerra o túnel: nada fica aberto à espera de Enter.
+                    self.resposta(200, {"encerrado": True})
+                    if encerrar:
+                        threading.Thread(target=encerrar, daemon=True).start()
+                    return
                 if metodo == "POST" and rota == "/sessao/par":
                     with sessao["trava"]:
                         sessao["codigo"] = secrets.token_urlsafe(32)
@@ -469,10 +562,10 @@ def executar():
         print("API recusada em sessão interativa", file=sys.stderr)
         return 2
     token = secrets.token_urlsafe(32)
-    servidor = criar_servidor(token=token, expira_em=time.monotonic() + VIDA_TOKEN_SEGUNDOS)
-    print(token, flush=True)
-
     parar = threading.Event()
+    servidor = criar_servidor(token=token, expira_em=time.monotonic() + VIDA_TOKEN_SEGUNDOS,
+                              encerrar=parar.set)
+    print(token, flush=True)
 
     def vigiar_stdin():
         try:

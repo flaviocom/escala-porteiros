@@ -62,7 +62,10 @@ descreve a tentativa anterior a essa confirmação.)*
 
 **Atalho de um clique.** `Abrir-Escalas.cmd` (apoio privado) abre o administrador já conectado: o
 atalho pede um código de um uso (2 min) e a página o troca pela chave no túnel local. Sem colar
-chave, sem porta externa, sem chave em log ou histórico.
+chave, sem porta externa, sem chave em log ou histórico. Desde a SOL-20261229-72, o túnel também
+serve a página (`http://127.0.0.1:18763/escala-porteiros/`), na mesma origem da API. Assim, o
+navegador não pede "acesso à rede local". O atalho roda escondido, sem janela nem Enter. **Desconectar**
+encerra o túnel, que de qualquer forma expira em 1 h. Detalhes em [Escalas privadas](telas/ESCALAS_PRIVADAS.md).
 
 ## R3 · Procedimento de resumos semanais (S-078) — substituído pela R5 nos itens 3 e 4
 
