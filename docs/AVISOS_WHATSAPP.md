@@ -23,13 +23,20 @@
 5. Em caso de falha, fechar o túnel, preservar a base e sua revisão, manter STOP e restaurar o conjunto
    anterior de scripts a partir da cópia privada. Reconciliar edições posteriores antes de voltar à R2.
 
+## 29/12/2026 · Acesso e teste
+
+Abra o [administrador](https://flaviocom.github.io/escala-porteiros/#/admin) na estação autorizada.
+O cartão inicial dá acesso ao [cadastro privado](telas/ESCALAS_PRIVADAS.md) e às instruções de uso.
+O teste foi bloqueado pela proteção contra envio ao próprio remetente. Não houve envio.
+Preservar STOP, bloqueios e ausência de agendamento. Ver [pendências P0.3 e P0.4](../BACKLOG.md).
+
 ## Histórico das rodadas 1 e 2
 
 As instruções abaixo descrevem a implementação anterior. A troca manual de arquivo foi substituída pela sessão privada.
 
 ## O pedido
 
-*"Eu quero enviar mensagens via WhatsApp do meu número 4950 para os irmãos quando eles estão
+*"Eu quero enviar mensagens via WhatsApp do meu número […] para os irmãos quando eles estão
 escalados. Nós temos quase pronto esse formato, mas eu preciso implementar no padrão ouro."*
 (Flavio, 28/12/2026)
 

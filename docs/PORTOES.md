@@ -229,7 +229,7 @@ pulada na contagem, com o motivo escrito no código.
 anúncio apagada — e aprova a árvore limpa.
 
 ### 14. `generico` — nenhum nome de cliente cravado (§0)
-**População:** 39 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **29 testes pulados**, contados
+**População:** 41 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **33 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
 sem barra invertida) · `Escala (de) Porteiros` · o prompt do motor cravado · `porteiro(s)` como
@@ -430,7 +430,7 @@ real), e camada de tela.
 auditou escreveu o código.
 
 ### 29. `regras-mestras` — tooltip em todo botão
-**População:** 79 botões medidos.
+**População:** 80 botões medidos.
 **Também mede:** clicáveis fora de `<button>` (div/span com `onClick` e sem papel declarado) — hoje 0
 — e aspas duplas dentro do atributo, que quebram o HTML em silêncio.
 
@@ -534,9 +534,16 @@ Nasceu do pedido do dono em 07/08/2026, depois de ele publicar: *"faz uma outra 
 independente na escala do site (…) só para confrontar com o apresentado no site, usando as mesmas
 pessoas que estão na escala escalada no site hoje, de 6/8/2026 a 31/12/2026?"*
 
-Baixa `blocos.json` e `pessoas.json` **pela URL publicada**, recalcula do zero a distribuição (total,
-por mês, por tipo) e o distanciamento de cada pessoa, abre a área administrativa no site, gera o
-mesmo período e **confronta linha a linha** com os dois cartões da tela.
+Baixa `blocos.json` e `pessoas.json` pela URL publicada. Confere os totais da tabela pública
+e cada mês na sequência dos turnos. Meses repetidos exigem o ano. Para os limites, usa a última
+versão do cadastro de cada mês de São Paulo. É necessário um histórico Git completo e coerente com
+o cadastro publicado. Em uma cópia rasa ou desatualizada, a conferência deve parar.
+
+O administrador não gera períodos retroativos. Quando é possível gerar, a conferência usa a
+proposta da própria sessão para verificar a distribuição e o distanciamento. Abrir a aba de
+publicação permite ler o arquivo de turnos preparado para download sem enviar ou publicar nada.
+A proposta pode divergir da escala publicada. Essa diferença é informada separadamente.
+Veja o [ensaio de 29/12](historico/SOLICITACOES/2026-12-29.md).
 
 **A independência é da RÉGUA:** o script não importa uma linha de `src/` — nem `distribuir()`, nem
 `menorIntervalo()`. Importar seria confirmar uma régua com ela mesma; um erro apareceria dos dois
@@ -558,8 +565,7 @@ um conjunto que soma reprovações faria alguém desligar o auditor inteiro.
 > auditor pode ter, porque quem lê passa a desconfiar do relatório inteiro, inclusive das partes
 > certas.
 
-**Provado nas duas pontas:** árvore no ar → 0 divergências; com `--autoteste` → 5 divergências,
-nomeando a pessoa e a coluna exata.
+**Prova de 29/12/2026.** Na tabela pública local, zero divergências. O turno inventado provocou duas, no mês e no total.
 
 ### 30. `ensaio` — o cenário que ORIGINOU o projeto, ponta a ponta
 Alguém sai do elenco, outro entra com as cinco restrições, e a escala se refaz a partir de um corte.

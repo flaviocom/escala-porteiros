@@ -2,7 +2,7 @@
 
 > **Onde o projeto está agora.** Documento **vivo**: sobrescrito, não acumulado.
 >
-> **Última atualização:** 28/12/2026 · **Fuso:** America/São_Paulo
+> **Última atualização:** 29/12/2026 · **Fuso:** America/São_Paulo
 >
 > **Cadeia de navegação, nesta ordem:**
 > **`ESTADO.md` (você está aqui)** → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → [`BACKLOG.md`](BACKLOG.md)
@@ -39,22 +39,24 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 
 ## Em uma frase
 
-**O produto está no ar, divulgado e em uso: os irmãos consultam a própria escala pelo site**
-(palavras do dono, 08/08 — S-054). Auditado por fora CINCO vezes, escala de 06/08 a 31/12 publicada
-e conferida, o nome do cliente fora do código. **P0.3 segue aberto** — a única
-credencial em aberto é a chave do motor, **opcional**; nada trava sem ela. **20/08:** o produto
-virou dois — nasceu [`escala-geral`](https://github.com/flaviocom/escala-geral), motor genérico
-para vender, sem tocar neste repositório de produção. Detalhe completo do dia inteiro:
-[`HANDOFF_2026-08-20.md`](docs/handoff/HANDOFF_2026-08-20.md).
+A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/03/2026 a
+31/12/2027. No [administrador](https://flaviocom.github.io/escala-porteiros/#/admin), use
+**Abrir cadastro privado de escalas** ou consulte o histórico. Os avisos continuam desligados.
 
-## 28/12 · Escalas privadas e avisos semanais (S-078)
+## 29/12 · Sequência aprovada para o Padrão Ouro (S-079)
 
-A [área de equipes](docs/telas/ESCALAS_PRIVADAS.md) separa o cadastro privado da publicação.
-A primeira equipe lê os turnos publicados. As demais recebem alocações manuais e modelos próprios.
-O acesso à VPS dura uma sessão. A R2 fica como origem da migração e sua conferência está no
-[diário](docs/historico/SOLICITACOES/2026-12-28.md). O arquivo de bloqueios é independente.
-Aprovação de envio real e ativação da agenda continuam em [P0.3](BACKLOG.md). Manter STOP e sem cron.
-O [guia de operação](docs/AVISOS_WHATSAPP.md) separa as versões e explica como voltar.
+Às 09:08 SP, o Flavio decidiu concluir primeiro a escala dos porteiros no Padrão Ouro. Só depois
+serão levadas ao [`escala-geral`](https://github.com/flaviocom/escala-geral) as melhorias genéricas:
+cadastro privado, várias escalas, resumo semanal individual e geração automática para qualquer tipo
+de escala. A produção dos porteiros continua separada e não receberá dados do projeto geral.
+
+**Conferência da escala.** As 83 diferenças vieram de meses com o mesmo nome em anos
+diferentes e da aplicação de um limite antes da sua criação. A tabela distingue os anos e
+a auditoria verifica o limite do mês. No ensaio local, as 16 linhas e os 22 meses conferiram
+sem alterar os dados publicados. Veja o [registro da conferência](docs/historico/SOLICITACOES/2026-12-29.md).
+
+**Avisos.** A proteção impediu o envio ao próprio remetente. É preciso confirmar o destino de teste
+antes de qualquer envio. Veja [P0.3 e P0.4](BACKLOG.md) e o [guia do administrador](docs/telas/ESCALAS_PRIVADAS.md).
 
 ## 03/11 (noite): gerar QUALQUER período — sobrepõe, cria, ou os dois
 

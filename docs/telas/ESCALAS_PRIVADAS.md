@@ -4,9 +4,12 @@
 
 ## Fluxo do administrador
 
-Abra o atalho da estação autorizada e mantenha a janela aberta. Acesse a área administrativa e
-selecione Escalas privadas. Cole a chave temporária. A permissão de rede local do navegador
-viabiliza a comunicação com o túnel. A chave de publicação do site tem outra finalidade.
+Na estação autorizada, abra o atalho `Abrir-Escalas.cmd` e mantenha a janela aberta. Na área
+administrativa, use **Abrir cadastro privado de escalas** na tela inicial ou selecione **Escalas
+privadas** após entrar. A orientação e os links de estado, pendências e histórico também ficam nessa
+tela. Cole a chave temporária com **Ctrl+V** no campo protegido e clique em **Conectar à VPS**. A conexão só começa após
+esse clique e usa o túnel local já iniciado pelo atalho. A chave de publicação do site tem outra
+finalidade.
 
 Escolha uma equipe ou crie uma. Defina nome, tipo, turnos, funções, dia, hora e mensagem.
 Use `{tratamento}`, `{escala}` e `{turnos}` para personalizar o resumo. Cadastre nome completo,
@@ -20,6 +23,16 @@ da pessoa e preserva o histórico mesmo após mudar seu tratamento.
 Escolha a segunda-feira para ver a semana completa. Uma data posterior omite os dias passados.
 Se duas janelas editarem a mesma revisão, a gravação atrasada será recusada. Recarregue e confira
 as diferenças antes de refazer a alteração. Desconecte e feche o túnel quando terminar.
+
+Para acompanhar as entregas, abra **Estado atual das entregas** e **Próximas etapas e pendências**
+na tela administrativa. O **Histórico das solicitações** abre o índice do diário, com links para os
+registros por data. O guia operacional privado fica no repositório de apoio e exige a sessão já
+autenticada do GitHub.
+
+Para acompanhar as entregas, abra **Estado atual das entregas** e **Próximas etapas e pendências**
+na tela administrativa. O **Histórico das solicitações** abre o índice do diário, com links para os
+registros por data. O guia operacional privado fica no repositório de apoio e exige a sessão já
+autenticada do GitHub.
 
 ## Limites de acesso
 

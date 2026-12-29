@@ -6,10 +6,10 @@
     "opcionais": ["npx", "gh"]
   },
 
-  "_nota_env": "As duas credenciais deste projeto vivem no NAVEGADOR do administrador (localStorage, cifradas pela senha dele), não no ambiente de build — por isso NÃO são obrigatórias aqui. Ficam como opcionais para o pré-voo lembrar que existem e onde procurá-las: D:\\Antigravity\\Meus-Projetos\\.credenciais.env. Sem GITHUB_PAT_ESCALA_PORTEIROS a área administrativa gera e valida mas não publica; sem ANTHROPIC_API_KEY_ESCALA o algoritmo continua gerando, só sem a proposta e a explicação do motor.",
+  "_nota_env": "O build e o pré-voo não leem variáveis de ambiente para este projeto. As credenciais operacionais são usadas pelo administrador no navegador e ficam descritas em _metadata_projeto.credenciais_no_navegador; não devem ser copiadas para .env.local.",
   "env": {
     "obrigatorias": [],
-    "opcionais": ["GITHUB_PAT_ESCALA_PORTEIROS", "ANTHROPIC_API_KEY_ESCALA"]
+    "opcionais": []
   },
 
   "_nota_autor": "Corrigido 21/08/2026 — declarava 'Flavio Oliveira <brflaviooliveira@gmail.com>' (valor de template, nunca verdadeiro neste projeto) enquanto o git config real sempre foi o e-mail noreply do GitHub. Conferido: os commits aparecem corretamente atribuídos à conta flaviocom no GitHub (author.login=flaviocom) — o noreply é o padrão recomendado do próprio GitHub, não um erro. A declaração agora bate com a realidade.",
@@ -42,6 +42,13 @@
   "_metadata_projeto": {
     "_comentario": "Informativo — pre-voo.mjs NÃO lê estas chaves (só cli/env/git/arquivos/docs/deps/saas/credenciais_exigidas/diario_solicitacoes; scripts/pre-voo.mjs:82-99). Ficam para o humano ou a IA que abrir o manifesto ter contexto rápido, sem virar portão silencioso.",
     "site": "https://flaviocom.github.io/escala-porteiros/ — AGENTS.md:38, ESTADO.md:49",
+    "credenciais_no_navegador": {
+      "opcionais": ["GITHUB_PAT_ESCALA_PORTEIROS", "ANTHROPIC_API_KEY_ESCALA"],
+      "onde": "central privada de credenciais da estação autorizada",
+      "uso": "Usadas pelo administrador no navegador, em armazenamento local cifrado. Não entram no build nem em .env.local.",
+      "sem_GITHUB_PAT_ESCALA_PORTEIROS": "A área administrativa gera e valida, mas não publica.",
+      "sem_ANTHROPIC_API_KEY_ESCALA": "O algoritmo continua gerando, sem a proposta e a explicação do motor."
+    },
     "repositorio_github": "https://github.com/flaviocom/escala-porteiros — público, Pages via branch main + /docs. CORRIGIDO 22/08/2026: a nota anterior dizia 'Sem .github/workflows (sem Actions/CI)' — falso, medido agora. Existe `.github/workflows/publicar.yml` (on: push main + workflow_dispatch) e ele RODA de verdade: `gh run list --repo flaviocom/escala-porteiros` mostra runs reais, a mais recente concluída com sucesso.",
     "hospedagem": "GitHub Pages — branch main + /docs, publicado pelo workflow `publicar.yml` (Pages Environment `github-pages`, não `Production`)"
   },
@@ -52,7 +59,7 @@
     "site": "https://flaviocom.github.io/escala-porteiros/"
   },
 
-  "_nota_credenciais_exigidas": "Acrescentado 22/08/2026. Vazio de propósito: este projeto não tem `.env.example`, não mexe em banco de dados nem em pagamento, e as duas únicas credenciais (GITHUB_PAT_ESCALA_PORTEIROS, ANTHROPIC_API_KEY_ESCALA — já listadas em `env.opcionais` acima) são explicitamente opcionais por desenho: sua ausência degrada uma função (publicar / explicar a proposta) mas não quebra o projeto. `credenciais_exigidas` sempre marca `bloqueia:true` no pré-voo (scripts/pre-voo.mjs:381) — listá-las aqui converteria degradação graciosa deliberada em trava vermelha permanente.",
+  "_nota_credenciais_exigidas": "Acrescentado 22/08/2026. Vazio de propósito: este projeto não tem `.env.example`, não mexe em banco de dados nem em pagamento. As duas únicas credenciais (GITHUB_PAT_ESCALA_PORTEIROS, ANTHROPIC_API_KEY_ESCALA) são opcionais para o administrador no navegador e constam em `_metadata_projeto.credenciais_no_navegador`; sua ausência degrada uma função (publicar / explicar a proposta) mas não quebra o projeto. `credenciais_exigidas` sempre marca `bloqueia:true` no pré-voo (scripts/pre-voo.mjs:381) — listá-las aqui converteria degradação graciosa deliberada em trava vermelha permanente.",
   "credenciais_exigidas": [],
 
   "_nota_portoes_amarrados": "Ligado 22/08/2026 — conferido AGORA (checar-portoes-amarrados.mjs): nenhuma promessa de automação sem gancho.",
