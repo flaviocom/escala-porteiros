@@ -328,6 +328,10 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 self.erro(erro.status, erro.mensagem)
                 return
             caminho = self.path.split("?", 1)[0]
+            if metodo in ("GET", "HEAD") and caminho == "/favicon.ico":
+                self.send_response(204)
+                self.end_headers()
+                return
             if metodo in ("GET", "HEAD") and caminho in ("/", PREFIXO_SITE.rstrip("/")):
                 self.send_response(302)
                 self.send_header("Location", PREFIXO_SITE)

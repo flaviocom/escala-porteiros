@@ -70,6 +70,8 @@ O dono autorizou os envios às 17h31 (DEC-20261229-54). Às 17h33 o envio geral 
 O resumo semanal continua na segunda às 8h e o lembrete de véspera às 18h, no horário de São Paulo.
 [Operação e reversão](docs/AVISOS_WHATSAPP.md) · [verificações da S-082](docs/historico/SOLICITACOES/2026-12-29.md).
 Os dados de contato e a memória individual ficam exclusivamente no servidor privado.
+O aviso de alteração está ligado. Às 19h34 a lista estável resultou em zero avisos novos.
+A [S-083](docs/historico/SOLICITACOES/2026-12-29.md) cobre o retorno ao cadastro na mesma aba e o ícone local.
 
 ### P0.4 ✅ FECHADO 29/12/2026 — destino do teste privado confirmado (final 2614)
 

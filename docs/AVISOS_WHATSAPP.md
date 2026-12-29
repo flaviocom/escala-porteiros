@@ -15,6 +15,9 @@
 A DEC-20261229-54 autorizou os avisos às 17h31. O envio geral foi ligado às 17h33.
 A [tela de escalas privadas](telas/ESCALAS_PRIVADAS.md) contém o cadastro e os modelos.
 O [diário](historico/SOLICITACOES/2026-12-29.md) registra a conferência do primeiro envio.
+O aviso de alteração foi ligado depois dos testes de troca e dispensa. Os dois lembretes já
+entregues foram associados aos turnos originais após conferência dos recibos. Às 19h34, após
+a espera de estabilidade, o serviço não encontrou mudança e não repetiu os lembretes.
 
 **O que dispara o aviso.** Só uma mudança publicada em um período já informado por resumo ou
 lembrete de véspera. Gerar, ajustar ou salvar um rascunho não avisa ninguém. A pessoa recebe em

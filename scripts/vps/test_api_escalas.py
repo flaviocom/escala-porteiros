@@ -276,6 +276,14 @@ class TestApiEscalas(unittest.TestCase):
         self.assertEqual(self.pedido("GET", "/escala-porteiros/", origem=None, host="evil.example:80")[0], 403)
         self.assertFalse(any(".." in c for c in self.buscados))
 
+    def test_favicon_sem_arquivo_responde_vazio_apenas_get_head_e_host_valido(self):
+        for metodo in ("GET", "HEAD"):
+            status, _, corpo = self.pedido(metodo, "/favicon.ico", origem=None)
+            self.assertEqual((status, corpo), (204, b""))
+        self.assertEqual(self.pedido("GET", "/favicon.ico", origem=None, host="evil.example:80")[0], 403)
+        self.assertEqual(self.pedido("GET", "/outro-arquivo", origem=None)[0], 404)
+        self.assertEqual(self.pedido("POST", "/favicon.ico", origem=None)[0], 404)
+
     def test_pagina_local_conecta_pela_mesma_origem(self):
         _, _, corpo = self.autorizado("POST", "/sessao/par", {})
         codigo = json.loads(corpo)["codigo"]
