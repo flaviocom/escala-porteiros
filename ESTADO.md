@@ -60,7 +60,10 @@ ganhou o editor **Mensagens e lembretes** (objetivo, tamanho, variáveis, prévi
 voltar ao anterior); o motor só sugere o modelo, o envio só preenche variáveis. O atalho
 `Abrir-Escalas.cmd` abre o navegador já conectado, com código de um uso. O disparo agendado
 (`scripts/vps/disparo.py`) roda a cada 15 min com o **envio geral desligado**; o modo de teste manda
-só ao final 2614. Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) §R5. Pendências:
+só ao final 2614. Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) §R5.
+**No ar e provado (29/12, 11:45):** PR #12 integrado e publicado, VPS igual à main, os dois testes
+`[TESTE]` recebidos no 2614 e o atalho de um clique testado — provas no
+[diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md). Pendências:
 [`BACKLOG.md`](BACKLOG.md) §P0.3 (SOL-20261228-15) e §P4.0 (SOL-20261229-26).
 
 ## 29/12 · Sequência aprovada para o Padrão Ouro (S-079)
