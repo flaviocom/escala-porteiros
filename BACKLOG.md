@@ -17,6 +17,12 @@
 
 ---
 
+## Acesso e cadastro · S-084 · SOL-20261229-147
+
+A [área administrativa](https://porteiros.charmway.com.br/) tem [guia próprio](docs/GUIA_DO_ADMINISTRADOR.md).
+O atalho antigo, mencionado no histórico da S-083, deixou de ser necessário. A revisão da lista
+de pessoas está reservada ao responsável. Esta entrega não muda a escala nem o cadastro vigente.
+
 ## P0 — Decisões do dono 👤
 
 ### P0.0 🆕 ABERTO 04/09/2026 — campanhas de WhatsApp aqui seguem o modelo de CARTEIRA DE ENVIO

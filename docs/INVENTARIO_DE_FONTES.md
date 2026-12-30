@@ -1,6 +1,6 @@
 # INVENTÁRIO DE FONTES — escala-porteiros
 
-> 🤖 **Documento GERADO** por `scripts/inventariar-fontes.mjs` em 04/08/2026.
+> 🤖 **Documento GERADO** por `scripts/inventariar-fontes.mjs` em 29/12/2026.
 > Não edite à mão: inventário escrito à mão envelhece em uma semana e passa a mentir com autoridade.
 > Para mudar o conteúdo, edite a lista `DECLARADAS` no script e gere de novo.
 >
@@ -13,7 +13,20 @@
 
 De onde vem · o que entrega · com que frequência · é pago e quanto · estamos na melhor situação.
 
-Este projeto tem **4 fontes externas**, e 1 delas entrega algo **derivável**.
+Este projeto tem **5 fontes externas**, e 1 delas entrega algo **derivável**.
+
+### Administrador da escala
+
+| | |
+|---|---|
+| **De onde vem** | `porteiros.charmway.com.br` |
+| **O que entrega** | acesso por código, cadastro privado, prévias e publicação no repositório da escala |
+| **Com que frequência** | na entrada e nas ações do responsável |
+| **Custo** | infraestrutura e domínio existentes, sem contratação adicional · conferido em 29/12/2026 |
+| **Credencial** | `ESCALAS_ADMIN_ORIGEM` — valor só na central |
+| **Quem consome** | `src/admin/Admin.tsx` |
+| **Se cair** | o site público continua disponível para consulta |
+| **Alternativa** | recuperar o serviço privado conforme o procedimento do repositório de apoio |
 
 ### API do GitHub (Contents)
 
@@ -28,18 +41,18 @@ Este projeto tem **4 fontes externas**, e 1 delas entrega algo **derivável**.
 | **Se cair** | não publica pela tela; o botão "baixar JSON" continua salvando o trabalho |
 | **Alternativa** | commit manual pelo próprio site do GitHub, ou por linha de comando |
 
-### Site do GitHub (páginas de upload)
+### GitHub (repositório e publicação)
 
 | | |
 |---|---|
 | **De onde vem** | `github.com` |
-| **O que entrega** | nada — são links que a tela oferece para publicar à mão, apontando para a pasta certa |
-| **Com que frequência** | nunca automaticamente: só se a pessoa clicar |
+| **O que entrega** | sincroniza as cópias públicas dos dados depois da confirmação do responsável |
+| **Com que frequência** | ao conferir o acesso e ao publicar |
 | **Custo** | zero · conferido em 04/08/2026 |
-| **Credencial** | `null` — valor só na central |
-| **Quem consome** | `src/admin/github.ts` |
-| **Se cair** | o caminho manual fica sem atalho; publicar pelo botão continua funcionando |
-| **Alternativa** | navegar até a pasta no GitHub à mão |
+| **Credencial** | `ESCALAS_GIT_CHAVE` — valor só na central |
+| **Quem consome** | `src/admin/atalhos-admin.test.ts`, `src/admin/atalhos-admin.ts`, `src/admin/github.test.ts`, `src/admin/github.ts` |
+| **Se cair** | a nova versão aguarda o retorno do GitHub |
+| **Alternativa** | conferir a última versão publicada antes de repetir a operação |
 
 ### Motor de sugestão
 
@@ -67,7 +80,7 @@ Este projeto tem **4 fontes externas**, e 1 delas entrega algo **derivável**.
 | **Com que frequência** | a cada abertura do site |
 | **Custo** | gratuita para repositório público · conferido em 04/08/2026 |
 | **Credencial** | não exige |
-| **Quem consome** | `src/admin/github.ts` |
+| **Quem consome** | `src/admin/github.ts`, `scripts/auditoria-independente-do-site.mjs`, `scripts/autoteste-portao-generico.mjs`, `scripts/comparar-com-site-divulgado.mjs`, `scripts/conferir-historico-contra-site-antigo.mjs`, `scripts/conferir-site-contra-dados.mjs`, `scripts/validar-ao-vivo.mjs`, `scripts/veredito-do-publicado.mjs` |
 | **Se cair** | o site sai do ar; os dados continuam no repositório |
 | **Alternativa** | qualquer hospedagem estática |
 
@@ -92,7 +105,7 @@ node scripts/inventariar-fontes.mjs --conferir
 Reprova se algum host for **chamado no código e não declarado** aqui — que é como uma fonte externa
 entra num projeto sem ninguém ter decidido por ela.
 
-**Medido nesta geração:** 4 host(s) chamado(s), 4 declarado(s), 0 não declarado(s).
+**Medido nesta geração:** 5 host(s) chamado(s), 5 declarado(s), 0 não declarado(s).
 
 ## Quando refazer
 

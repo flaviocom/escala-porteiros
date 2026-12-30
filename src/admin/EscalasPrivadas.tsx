@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CalendarDays, LockKeyhole, LogOut, Plus, RefreshCw, Save, ShieldCheck, Users } from 'lucide-react'
-import { consumirCodigoDeAcesso } from './acesso-um-clique'
+import { CalendarDays, Plus, RefreshCw, Save, ShieldCheck, Users } from 'lucide-react'
 import { EditorDeLembretes } from './EditorDeLembretes'
 import { lembretesIniciais, validarLembrete, versionarModelos, type CatalogoModelos, type Lembrete } from './lembretes'
-import { definirSessaoLocal, lerSessaoLocal } from './sessao-local'
+import type { Pessoa } from '../dominio/tipos'
+import { mesclarContatosNaEscala } from './pessoas-unificadas'
 
 export type PessoaEscala = {
   id: string
+  nomePublico?: string
   nomeCompleto: string
   comoChamar: string
   telefone: string
@@ -32,14 +33,6 @@ export type BancoEscalas = { versao: 2; revisao: number; escalas: EscalaPrivada[
 export type PreviaEscala = { pessoaId: string; mensagem: string }
 type PendenciaContato = { pessoaId: string; nome: string; status: string; bloqueado: boolean }
 
-export const ESCALAS_API = 'http://127.0.0.1:18763'
-
-export function escolherCredencialDeRetomada(codigo: string | null, sessao: string | null): { tipo: 'codigo' | 'sessao'; valor: string } | null {
-  if (codigo) return { tipo: 'codigo', valor: codigo }
-  if (sessao) return { tipo: 'sessao', valor: sessao }
-  return null
-}
-
 export function criarEscalaLocal(id: string, teste = false, catalogo: CatalogoModelos | null = null): EscalaPrivada {
   return {
     id, nome: teste ? 'Escala de teste' : 'Nova escala', tipo: 'Equipe', origem: 'manual', teste,
@@ -59,9 +52,10 @@ export function formatarDataEscala(data: string): string {
 
 export function validarParaSalvar(banco: BancoEscalas): string | null {
   const incompleto = banco.escalas.some((e) => !e.nome.trim() || !e.tipo.trim() || e.pessoas.some((p) => p.ativo && (!p.nomeCompleto.trim() || !p.comoChamar.trim() || (!e.teste && !p.telefone.trim()))))
-  return incompleto
-    ? 'Preencha nome e tipo das escalas e nome completo e forma de tratamento das pessoas ativas. Nas escalas de operação, informe também o telefone. Escalas de teste podem usar telefone vazio.'
-    : null
+  const semNomePublico = banco.escalas.some((e) => e.origem === 'publicada' && e.pessoas.some((p) => p.ativo && !p.nomePublico?.trim()))
+  if (incompleto) return 'Preencha nome e tipo da escala e, de cada pessoa ativa, nome completo, forma de tratamento e telefone com DDD. Quem não tiver telefone pode ficar desativado até você ter o número.'
+  if (semNomePublico) return 'Informe o nome que aparece no site para cada pessoa ativa da escala.'
+  return null
 }
 
 export function validarBancoEscalas(valor: unknown): valor is BancoEscalas {
@@ -74,7 +68,7 @@ export function validarBancoEscalas(valor: unknown): valor is BancoEscalas {
     if (!Array.isArray(e.lembretes) || !e.lembretes.every(validarLembrete)) return false
     if (!e.horarios || typeof e.horarios !== 'object' || Array.isArray(e.horarios) || !Object.values(e.horarios).every((h) => typeof h === 'string')) return false
     if (!e.turnos.every((t) => typeof t === 'string') || !e.funcoes.every((f) => typeof f === 'string')) return false
-    if (!e.pessoas.every((p) => p && typeof p.id === 'string' && typeof p.nomeCompleto === 'string' && typeof p.comoChamar === 'string' && typeof p.telefone === 'string' && typeof p.ativo === 'boolean' && typeof p.bloqueado === 'boolean')) return false
+    if (!e.pessoas.every((p) => p && typeof p.id === 'string' && (p.nomePublico == null || typeof p.nomePublico === 'string') && typeof p.nomeCompleto === 'string' && typeof p.comoChamar === 'string' && typeof p.telefone === 'string' && typeof p.ativo === 'boolean' && typeof p.bloqueado === 'boolean')) return false
     return e.alocacoes.every((a) => a && typeof a.pessoaId === 'string' && typeof a.data === 'string' && typeof a.turno === 'string' && typeof a.funcao === 'string')
   })
 }
@@ -96,20 +90,20 @@ const estilos = {
   label: 'block text-xs font-semibold text-gray-600',
 }
 
-async function requisicao<T>(chave: string, rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal): Promise<T> {
+async function requisicao<T>(rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal): Promise<T> {
   let resposta: Response
   try {
-    resposta = await fetch(`${ESCALAS_API}${rota}`, {
+    resposta = await fetch(`/api/admin${rota}`, {
       method: metodo,
       cache: 'no-store',
       redirect: 'error',
-      credentials: 'omit',
-      headers: { Authorization: `Bearer ${chave}`, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+      credentials: 'same-origin',
+      headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
       ...(corpo ? { body: JSON.stringify(corpo) } : {}),
       signal,
     })
   } catch {
-    throw new Error('Não foi possível acessar a API local. Confira o túnel seguro e tente novamente.')
+    throw new Error('Não foi possível acessar o cadastro. Confira a conexão e tente novamente.')
   }
   let resultado: unknown
   try { resultado = await resposta.json() } catch { throw new Error('A API respondeu em um formato inesperado.') }
@@ -121,11 +115,9 @@ async function requisicao<T>(chave: string, rota: string, metodo = 'GET', corpo?
   return resultado as T
 }
 
-export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicadas: { id: string; nome: string; ativo: boolean }[]; aoVoltarParaGeracao?: () => void }) {
+export function EscalasPrivadas({ publicadas, pessoaSingular, pessoaPlural, aoVoltarParaGeracao, aoMudarPessoas }: { publicadas: Pessoa[]; pessoaSingular: string; pessoaPlural: string; aoVoltarParaGeracao?: () => void; aoMudarPessoas?: (pessoas: Pessoa[]) => void }) {
   const geracao = useRef(0)
   const controlador = useRef<AbortController | null>(null)
-  const [chaveDigitada, setChaveDigitada] = useState('')
-  const [chave, setChave] = useState('')
   const [banco, setBanco] = useState<BancoEscalas | null>(null)
   const [salvo, setSalvo] = useState<BancoEscalas | null>(null)
   const [catalogo, setCatalogo] = useState<CatalogoModelos | null>(null)
@@ -156,66 +148,42 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
     setAlocacaoPessoa(''); setAlocacaoData(''); setAlocacaoTurno(''); setAlocacaoFuncao('')
   }, [escala?.id])
 
-  const carregarComChave = async (credencial: string, origemTexto: string) => {
+  const carregar = async () => {
     const idGeracao = ++geracao.current
     controlador.current?.abort()
     controlador.current = new AbortController()
     setErro(''); setMensagem(''); setOcupado(true)
     try {
-      const carregado = await requisicao<unknown>(credencial, '/escalas', 'GET', undefined, controlador.current.signal)
+      const carregado = await requisicao<unknown>('/escalas', 'GET', undefined, controlador.current.signal)
       if (idGeracao !== geracao.current) return
       if (!validarBancoEscalas(carregado)) throw new Error('O cadastro recebido está em formato inválido.')
-      const modelos = await requisicao<CatalogoModelos>(credencial, '/modelos', 'GET', undefined, controlador.current.signal).catch(() => null)
+      const enriquecido: BancoEscalas = {
+        ...carregado,
+        escalas: carregado.escalas.map((e) => e.origem !== 'publicada' ? e : {
+          ...e,
+          pessoas: e.pessoas.map((p) => ({ ...p, nomePublico: p.nomePublico ?? publicadas.find((x) => x.id === p.id)?.nome ?? '' })),
+        }),
+      }
+      const modelos = await requisicao<CatalogoModelos>('/catalogo-modelos', 'GET', undefined, controlador.current.signal).catch(() => null)
       if (idGeracao !== geracao.current) return
       setCatalogo(modelos)
-      definirSessaoLocal(credencial)
-      setBanco(carregado); setSalvo(carregado); setAlterado(false); setChave(credencial); setSelecionada(carregado.escalas[0]?.id ?? ''); setChaveDigitada('')
-      setMensagem(origemTexto)
+      setBanco(enriquecido); setSalvo(enriquecido); setAlterado(false); setSelecionada(enriquecido.escalas[0]?.id ?? '')
+      const listaPublicada = enriquecido.escalas.find((e) => e.origem === 'publicada')
+      if (listaPublicada) aoMudarPessoas?.(mesclarContatosNaEscala(publicadas, listaPublicada.pessoas))
+      setMensagem('Cadastro carregado.')
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível carregar o cadastro.') }
     finally { if (idGeracao === geracao.current) setOcupado(false) }
   }
 
-  const conectar = async () => {
-    const credencial = chaveDigitada.trim()
-    if (!credencial) { setErro('Informe a chave temporária da API.'); return }
-    await carregarComChave(credencial, 'Cadastro privado carregado nesta sessão.')
-  }
-
-  // Atalho de um clique (SOL-20261229-28): troca o código de um uso pela chave da sessão.
   useEffect(() => {
-    const retomada = escolherCredencialDeRetomada(consumirCodigoDeAcesso(), lerSessaoLocal())
-    if (!retomada) return
-    if (retomada.tipo === 'sessao') {
-      void carregarComChave(retomada.valor, 'Cadastro privado retomado nesta aba.')
-      return
-    }
-    const codigo = retomada.valor
-    setOcupado(true); setMensagem('Conectando pelo atalho da estação…')
-    fetch(`${ESCALAS_API}/sessao/trocar`, { method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) })
-      .then(async (r) => {
-        const corpo: unknown = await r.json().catch(() => null)
-        const chaveRecebida = corpo && typeof corpo === 'object' && 'chave' in corpo && typeof corpo.chave === 'string' ? corpo.chave : ''
-        if (!r.ok || !chaveRecebida) throw new Error('O código do atalho expirou ou já foi usado. Abra o atalho de novo.')
-        await carregarComChave(chaveRecebida, 'Conectado pelo atalho. O cadastro fica só na memória desta página.')
-      })
-      .catch((falha: unknown) => { setOcupado(false); setMensagem(''); setErro(falha instanceof Error && falha.message.startsWith('O código') ? falha.message : 'Não foi possível conectar pelo atalho. Abra o atalho Abrir-Escalas de novo.') })
+    void carregar()
+    return () => { geracao.current += 1; controlador.current?.abort() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const desconectar = () => {
-    // SOL-20261229-72: desconectar também encerra o túnel da estação (melhor esforço; ele expira sozinho em 1 h).
-    if (chave) fetch(`${ESCALAS_API}/sessao/encerrar`, { method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
-      headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined)
-    geracao.current += 1
-    controlador.current?.abort(); controlador.current = null
-    definirSessaoLocal(null)
-    setChave(''); setChaveDigitada(''); setBanco(null); setSalvo(null); setCatalogo(null); setAlterado(false); setSelecionada(''); setPrevias([]); setPendenciasContato([]); setErroPendencias(''); setErro(''); setOcupado(false); setMensagem('Cadastro removido da memória desta página.')
-  }
-
-  const api = useCallback(<T,>(rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal) => requisicao<T>(chave, rota, metodo, corpo, signal), [chave])
+  const api = useCallback(<T,>(rota: string, metodo = 'GET', corpo?: unknown, signal?: AbortSignal) => requisicao<T>(rota, metodo, corpo, signal), [])
 
   useEffect(() => {
-    if (!chave || !escala || escala.origem !== 'publicada') { setPendenciasContato([]); setErroPendencias(''); setCarregandoPendencias(false); return }
+    if (!banco || !escala || escala.origem !== 'publicada') { setPendenciasContato([]); setErroPendencias(''); setCarregandoPendencias(false); return }
     const controle = new AbortController()
     setErroPendencias(''); setCarregandoPendencias(true)
     api<{ pendenciasContato: PendenciaContato[] }>('/escalas/pendencias-contato', 'POST', { id: escala.id }, controle.signal)
@@ -223,10 +191,10 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
       .catch((falha: unknown) => { if (!controle.signal.aborted) setErroPendencias(falha instanceof Error ? falha.message : 'Não foi possível conferir os contatos dos próximos dias.') })
       .finally(() => { if (!controle.signal.aborted) setCarregandoPendencias(false) })
     return () => controle.abort()
-  }, [api, chave, escala?.id, escala?.origem, salvo?.revisao])
+  }, [api, banco, escala?.id, escala?.origem, salvo?.revisao])
 
   const salvar = async () => {
-    if (!banco || !chave || ocupado) return
+    if (!banco || ocupado) return
     const motivo = validarParaSalvar(banco)
     if (motivo) { setErro(motivo); return }
     // Carimbo da versão no relógio de São Paulo (registro, não decide dia de turno).
@@ -244,10 +212,12 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
     controlador.current = new AbortController()
     setErro(''); setMensagem(''); setOcupado(true)
     try {
-      const gravado = await requisicao<unknown>(chave, '/escalas', 'PUT', rascunho, controlador.current.signal)
+      const gravado = await requisicao<unknown>('/escalas', 'PUT', rascunho, controlador.current.signal)
       if (idGeracao !== geracao.current) return
       if (!validarBancoEscalas(gravado)) throw new Error('A API salvou, mas devolveu um cadastro em formato inválido.')
       setBanco(gravado); setSalvo(gravado); setAlterado(false); setMensagem('Alterações salvas na VPS.')
+      const publicada = gravado.escalas.find((e) => e.origem === 'publicada')
+      if (publicada) aoMudarPessoas?.(mesclarContatosNaEscala(publicadas, publicada.pessoas, true))
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar as alterações.') }
     finally { if (idGeracao === geracao.current) setOcupado(false) }
   }
@@ -271,7 +241,7 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
 
   const criarPessoa = (publicada?: { id: string; nome: string }) => {
     if (!escala) return
-    const pessoa: PessoaEscala = { id: publicada?.id ?? crypto.randomUUID(), nomeCompleto: '', comoChamar: publicada?.nome ?? '', telefone: '', ativo: true, bloqueado: false }
+    const pessoa: PessoaEscala = { id: publicada?.id ?? crypto.randomUUID(), nomePublico: publicada?.nome ?? '', nomeCompleto: '', comoChamar: publicada?.nome ?? '', telefone: '', ativo: true, bloqueado: false }
     atualizarEscala({ pessoas: [...escala.pessoas, pessoa] })
   }
 
@@ -282,7 +252,7 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
     try {
       controlador.current?.abort()
       controlador.current = new AbortController()
-      const r = await requisicao<{ previas: PreviaEscala[] }>(chave, '/previa', 'POST', { id: escala.id, data: dataPrevia, revisao: banco.revisao, lembrete: lembretePrevia }, controlador.current.signal)
+      const r = await requisicao<{ previas: PreviaEscala[] }>('/previas', 'POST', { id: escala.id, data: dataPrevia, revisao: banco.revisao, lembrete: lembretePrevia }, controlador.current.signal)
       if (idGeracao !== geracao.current) return
       setPrevias(r.previas); setMensagem(`${r.previas.length} prévia(s) individual(is) para a semana selecionada.`)
     } catch (falha) { if (idGeracao === geracao.current) setErro(falha instanceof Error ? falha.message : 'Não foi possível gerar as prévias.') }
@@ -295,20 +265,14 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800 shadow-sm ring-1 ring-indigo-100"><ShieldCheck className="h-4 w-4" /> Cadastro privado na VPS</div>
-            <h2 id="titulo-escalas-privadas" className="text-2xl font-bold tracking-tight text-gray-900">Escalas e equipes</h2>
-            <p className="mt-2 text-sm leading-relaxed text-gray-600">Cada equipe tem seus turnos, funções, pessoas e mensagem. O cadastro só aparece depois da conexão segura e é apagado desta página ao desconectar.</p>
+          <h2 id="titulo-escalas-privadas" className="text-2xl font-bold tracking-tight text-gray-900">{pessoaPlural} e lembretes</h2>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600">Cadastre nome e telefone, desative quem saiu ou bloqueie avisos. Os telefones ficam no cadastro protegido e não entram na escala publicada.</p>
           </div>
           {banco && <div className="flex flex-wrap gap-2">
             {aoVoltarParaGeracao && <button type="button" title="Volta ao gerador mantendo a sessão privada na memória desta aba" onClick={aoVoltarParaGeracao} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-50">Voltar ao gerador</button>}
-            <button type="button" title="Apaga os dados privados desta sessão e fecha o acesso" onClick={desconectar} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"><LogOut className="h-4 w-4" /> Desconectar</button>
           </div>}
         </div>
-        {!banco && <form className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); void conectar() }}>
-          <label className={`${estilos.label} flex-1`}>Chave temporária da API
-            <input type="password" autoComplete="off" spellCheck={false} value={chaveDigitada} onChange={(e) => setChaveDigitada(e.target.value)} className={estilos.campo} placeholder="Cole a chave somente neste aparelho" title="A chave fica apenas na memória desta sessão" />
-          </label>
-          <button type="submit" disabled={ocupado || !chaveDigitada.trim()} title="Confere a chave temporária e carrega o cadastro privado" className={estilos.botao}><LockKeyhole className="h-4 w-4" /> {ocupado ? 'Conectando…' : 'Conectar à VPS'}</button>
-        </form>}
+        {!banco && <p role={erro ? 'alert' : 'status'} className={`mt-5 rounded-xl p-4 text-sm ${erro ? 'bg-red-50 text-red-800' : 'bg-gray-50 text-gray-600'}`}>{erro || (ocupado ? 'Carregando o cadastro protegido…' : 'Aguardando o cadastro…')}</p>}
       </div>
 
       {erro && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{erro}</div>}
@@ -363,26 +327,28 @@ export function EscalasPrivadas({ publicadas, aoVoltarParaGeracao }: { publicada
             </aside>}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h3 className="text-base font-bold text-gray-900">Pessoas desta escala</h3><p className="mt-1 text-xs text-gray-500">Dados privados. Desativar conserva o histórico; bloquear impede avisos.</p></div>
-              {escala.origem === 'publicada' ? (
-                <label className={estilos.label}>Vincular pessoa da escala publicada
+              {escala.origem === 'publicada' ? (<>
+                <label className={estilos.label}>Vincular pessoa já cadastrada
                   <select className={estilos.campo} value="" disabled={ocupado} title="Vincula o contato aos turnos publicados pelo identificador da pessoa" onChange={(evento) => {
                     const pessoa = publicadas.find((p) => p.id === evento.target.value && p.ativo)
                     if (pessoa) criarPessoa(pessoa)
                   }}>
-                    <option value="">Escolha uma pessoa ainda sem cadastro</option>
-                    {publicadas.filter((p) => p.ativo && !escala.pessoas.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                    <option value="">Escolha uma pessoa já publicada</option>
+                    {publicadas.filter((p) => !escala.pessoas.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo ? '' : ' · desativada'}</option>)}
                   </select>
                 </label>
-              ) : <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title="Acrescenta uma pessoa nesta equipe. O cadastro só vai à VPS ao salvar" className={estilos.botao}><Plus className="h-4 w-4" /> Acrescentar pessoa</button>}
+                <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title={`Inclui ${pessoaSingular.toLocaleLowerCase('pt-BR')} na lista unificada`} className={estilos.botao}><Plus className="h-4 w-4" /> Cadastrar {pessoaSingular.toLocaleLowerCase('pt-BR')}</button>
+              </>) : <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title="Acrescenta uma pessoa nesta equipe. O cadastro só vai à VPS ao salvar" className={estilos.botao}><Plus className="h-4 w-4" /> Acrescentar pessoa</button>}
             </div>
             <div className="mt-4 space-y-3">
               {escala.pessoas.map((p) => <article key={p.id} className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
-                <label className={estilos.label}>Nome completo<input autoComplete="off" className={estilos.campo} value={p.nomeCompleto} onChange={(e) => atualizarPessoa(p.id, { nomeCompleto: e.target.value })} title="Nome privado da pessoa. Salve o cadastro para enviar à VPS" /></label>
+                {escala.origem === 'publicada' && <label className={estilos.label}>Nome na escala<input autoComplete="off" className={estilos.campo} value={p.nomePublico ?? ''} onChange={(e) => atualizarPessoa(p.id, { nomePublico: e.target.value })} title="Nome que aparece na escala pública. O telefone e o nome completo continuam privados" /></label>}
+                <label className={estilos.label}>Nome completo<input autoComplete="off" className={estilos.campo} value={p.nomeCompleto} onChange={(e) => atualizarPessoa(p.id, { nomeCompleto: e.target.value })} title="Nome privado da pessoa. Salve o cadastro para atualizar a VPS" /></label>
                 <label className={estilos.label}>Como gostaria de ser chamado<input autoComplete="off" className={estilos.campo} value={p.comoChamar} onChange={(e) => atualizarPessoa(p.id, { comoChamar: e.target.value })} title="Forma de tratamento usada na mensagem" /></label>
-                <label className={estilos.label}>Telefone<input type="tel" autoComplete="off" className={estilos.campo} value={p.telefone} onChange={(e) => atualizarPessoa(p.id, { telefone: e.target.value })} title="Número privado para o aviso individual. Salve o cadastro para enviar à VPS" /></label>
+                <label className={estilos.label}>Telefone<input type="tel" autoComplete="off" className={estilos.campo} value={p.telefone} onChange={(e) => atualizarPessoa(p.id, { telefone: e.target.value })} title="Número privado para avisos. Fica na VPS e não vai para a escala pública" />{!p.telefone.trim() && <span className="mt-1 block text-xs font-medium text-amber-800">Sem telefone</span>}</label>
                 <div className="flex flex-wrap items-end gap-2">
-                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { ativo: !p.ativo })} title={p.ativo ? 'Desativa esta pessoa sem apagar o cadastro' : 'Ativa esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.ativo ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{p.ativo ? 'Ativa' : 'Desativada'}</button>
-                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { bloqueado: !p.bloqueado })} title={p.bloqueado ? 'Retira o bloqueio desta pessoa' : 'Bloqueia avisos para esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.bloqueado ? 'border-red-300 bg-red-50 text-red-800' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{p.bloqueado ? 'Bloqueada' : 'Sem bloqueio'}</button>
+                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { ativo: !p.ativo })} title={p.ativo ? 'Desativa esta pessoa sem apagar o cadastro' : 'Ativa esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.ativo ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
+                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { bloqueado: !p.bloqueado })} title={p.bloqueado ? 'Retira o bloqueio desta pessoa' : 'Bloqueia avisos para esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.bloqueado ? 'border-red-300 bg-red-50 text-red-800' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{p.bloqueado ? 'Liberar avisos' : 'Bloquear avisos'}</button>
                 </div>
               </article>)}
               {!escala.pessoas.length && <p className="rounded-xl border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500">Acrescente as pessoas que fazem parte desta escala.</p>}

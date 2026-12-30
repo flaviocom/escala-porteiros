@@ -10,6 +10,14 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
+## Acesso atual · S-084 · SOL-20261229-147
+
+Use o [administrador](https://porteiros.charmway.com.br/) e o [guia](GUIA_DO_ADMINISTRADOR.md).
+O código de entrada é enviado exclusivamente ao responsável. O login não executa o agendador.
+As prévias não enviam mensagens. Salvar altera a configuração privada usada nos próximos envios.
+Uma publicação confirmada pode gerar um aviso de alteração conforme as regras da R6.
+Os procedimentos por atalho abaixo documentam o caminho anterior.
+
 ## R6 · Envio geral ligado em 29/12/2026 · S-082
 
 A DEC-20261229-54 autorizou os avisos às 17h31. O envio geral foi ligado às 17h33.

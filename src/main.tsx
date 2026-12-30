@@ -5,6 +5,19 @@ import App from './App.tsx'
 import { carregarDados, paraShifts, type DadosPublicados } from './dados/carregar'
 import { Admin } from './admin/Admin'
 import { capturarCodigoDeAcesso } from './admin/acesso-um-clique'
+import { destinoDoAdminAntigo } from './admin/redirecionar-admin'
+
+/**
+ * Antes de qualquer desenho: o administrador aberto pelo link antigo do github.io vai para o
+ * endereço novo (SOL-20261229-147). A tela de chaves nunca chega a aparecer.
+ */
+function irAoAdminNovo(): boolean {
+  const destino = destinoDoAdminAntigo(location)
+  if (!destino) return false
+  location.replace(destino)
+  return true
+}
+const redirecionando = irAoAdminNovo()
 
 // Antes de tudo: o código de um uso do atalho sai do endereço (SOL-20261229-28).
 capturarCodigoDeAcesso()
@@ -107,7 +120,7 @@ function ehAdmin(): boolean {
   return location.hash.replace(/^#/, '').replace(/^\//, '') === 'admin'
 }
 
-carregarDados()
+if (!redirecionando) carregarDados()
   .then((dados: DadosPublicados) => {
     /*
       🔴 O TÍTULO DA ABA TAMBÉM É CONFIGURAÇÃO — achado da auditoria externa, 05/08/2026.
@@ -122,6 +135,7 @@ carregarDados()
     document.title = `${dados.config.identidade.titulo} — ${dados.config.identidade.subtitulo}`
 
     const pintar = () => {
+      if (irAoAdminNovo()) return
       raiz.render(
         <StrictMode>
           <Rede>
