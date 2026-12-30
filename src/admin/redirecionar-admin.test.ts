@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { destinoDoAdminAntigo, estaNoEnderecoAdmin } from './redirecionar-admin'
 
-const NOVO = 'https://admin.exemplo.com.br/'
-const antigo = (hash: string, pathname = '/escala-porteiros/') => ({ hostname: 'usuario.github.io', pathname, hash })
+const NOVO = 'https://admin.example.com/'
+const antigo = (hash: string, pathname = '/escala-porteiros/') => ({ hostname: 'flaviocom.github.io', pathname, hash })
 
 describe('link antigo do administrador (SOL-20261229-147)', () => {
   it('leva o administrador do github.io ao endereço novo, com ou sem parâmetros', () => {
@@ -20,7 +20,7 @@ describe('link antigo do administrador (SOL-20261229-147)', () => {
   })
 
   it('não redireciona no endereço novo (evita laço), na trilha genérica, sem endereço configurado ou com entrada vazia', () => {
-    expect(destinoDoAdminAntigo({ hostname: 'admin.exemplo.com.br', pathname: '/escala-porteiros/', hash: '#/admin' }, NOVO)).toBeNull()
+    expect(destinoDoAdminAntigo({ hostname: 'admin.example.com', pathname: '/escala-porteiros/', hash: '#/admin' }, NOVO)).toBeNull()
     expect(destinoDoAdminAntigo({ hostname: '127.0.0.1', pathname: '/escala-porteiros/', hash: '#/admin' }, NOVO)).toBeNull()
     expect(destinoDoAdminAntigo(antigo('#/admin', '/escala-porteiros/generico/'), NOVO)).toBeNull()
     expect(destinoDoAdminAntigo(antigo('#/admin'), '')).toBeNull()
@@ -28,9 +28,9 @@ describe('link antigo do administrador (SOL-20261229-147)', () => {
   })
 
   it('reconhece quando a página já está no endereço novo', () => {
-    expect(estaNoEnderecoAdmin('https://admin.exemplo.com.br', NOVO)).toBe(true)
-    expect(estaNoEnderecoAdmin('https://usuario.github.io', NOVO)).toBe(false)
-    expect(estaNoEnderecoAdmin('https://admin.exemplo.com.br', '')).toBe(false)
-    expect(estaNoEnderecoAdmin('https://admin.exemplo.com.br', 'não é endereço')).toBe(false)
+    expect(estaNoEnderecoAdmin('https://admin.example.com', NOVO)).toBe(true)
+    expect(estaNoEnderecoAdmin('https://flaviocom.github.io', NOVO)).toBe(false)
+    expect(estaNoEnderecoAdmin('https://admin.example.com', '')).toBe(false)
+    expect(estaNoEnderecoAdmin('https://admin.example.com', 'não é endereço')).toBe(false)
   })
 })
