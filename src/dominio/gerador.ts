@@ -33,7 +33,7 @@
  * O que ele NÃO faz: escolher sozinho entre duas escalas válidas. Isso é do Flavio, na tela de
  * conferência.
  */
-import { diferencaEmDias, formatarBR, hojeSaoPaulo, mesDe, type DataISO } from './datas'
+import { diaDaSemana, diferencaEmDias, formatarBR, hojeSaoPaulo, mesDe, somarDias, type DataISO } from './datas'
 import { podeAssumir } from './regras'
 import type { Bloco, Malha, Pessoa, Turno } from './tipos'
 import { normalizarPisoMinimo, ROTULO_TURNO } from './tipos'
@@ -48,6 +48,20 @@ export interface OpcoesGeracao {
   malha: Malha
   /** Última data de cada pessoa no bloco ANTERIOR — a fronteira do ESPAÇAMENTO. */
   ultimaEscalaAnterior?: Record<string, DataISO>
+  /**
+   * 🔴 O HISTÓRICO REAL ANTES DO INÍCIO — SOL-20261230-35 / DEC-20261230-17 (30/12/2026).
+   *
+   * Todas as datas publicadas de cada pessoa ANTES do início do bloco (o chamador recorta a janela;
+   * ver `historicoPublicadoAntes`). É o que deixa o rodízio por dia da semana atravessar a virada de
+   * bloco, de mês e de ano sem zerar: quem serviu nas três últimas quartas de dezembro entra em
+   * janeiro já no fim da fila das quartas. Ausente = só a última data (`ultimaEscalaAnterior`).
+   */
+  historicoAnterior?: Record<string, DataISO[]>
+  /**
+   * Peso do rodízio por dia da semana. Ausente = `PESO_RODIZIO_PADRAO`; 0 desliga (o gerador antigo).
+   * É PREFERÊNCIA, nunca trava: não tira ninguém da lista de elegíveis, só muda a ordem.
+   */
+  pesoRodizio?: number
   /**
    * 🔴 A FRONTEIRA DA COTA — e ela não existia. Sétima auditoria externa, 05/08/2026.
    *
@@ -130,6 +144,8 @@ export function pisoTeorico(grade: Turno[], qtdPessoas: number, inicio: DataISO,
 interface Estado {
   /** Datas em que cada pessoa já foi escalada, em ordem. */
   datas: Map<string, DataISO[]>
+  /** Dias da semana já servidos (histórico anterior + o que este bloco já escalou), por pessoa. */
+  diasServidos: Map<string, Set<DataISO>>
   /** Contagem por pessoa e mês, para o teto. */
   porMes: Map<string, number>
 }
@@ -151,6 +167,42 @@ interface Estado {
  */
 
 const chaveMes = (id: string, data: DataISO) => `${id}|${mesDe(data)}`
+
+/**
+ * ⚖️ RODÍZIO POR DIA DA SEMANA — preferência forte, sem trava dura (DEC-20261230-17, 30/12/2026).
+ *
+ * Medido antes desta mudança: Flavio ficou em 7 quartas seguidas (16/12/2026 → 27/01/2027) e, de
+ * 23/08 a 06/12/2026, 15 das suas 16 escalas foram em domingos. O desempate antigo olhava só o total
+ * e a distância desde a última escala — nunca o dia da semana.
+ *
+ * O peso entra na PRIMEIRA chave da ordenação, somado ao total de turnos: cada semana seguida no
+ * mesmo dia da semana vale `peso` turnos a mais de carga, e servir aquele dia mais vezes que os
+ * outros (nas últimas 26 semanas) vale meio ponto por escala acima da média. Assim quem está em
+ * sequência vai para o fim da fila daquele dia, mas continua elegível: se faltar gente, ele entra
+ * como antes. A geração nunca falha por causa do rodízio — a regra Q3 mostra o que sobrou.
+ */
+export const PESO_RODIZIO_PADRAO = 2
+const pesoEfetivo = (op: Pick<OpcoesGeracao, 'pesoRodizio'>) =>
+  op.pesoRodizio == null ? PESO_RODIZIO_PADRAO : Math.max(0, Number(op.pesoRodizio) || 0)
+const JANELA_RODIZIO_DIAS = 182
+
+/** Quantas semanas seguidas, terminando 7 dias antes de `data`, a pessoa serviu no mesmo dia da semana. */
+export function sequenciaNoDia(servidos: Set<DataISO>, data: DataISO): number {
+  let n = 0
+  let d = somarDias(data, -7)
+  while (servidos.has(d)) { n++; d = somarDias(d, -7) }
+  return n
+}
+
+/** Escalas no dia da semana de `data` acima da média dos dias da semana em que a pessoa serviu. */
+function excessoNoDia(servidos: Set<DataISO>, data: DataISO): number {
+  const limite = somarDias(data, -JANELA_RODIZIO_DIAS)
+  const porDia = new Map<number, number>()
+  for (const d of servidos) if (d >= limite && d < data) porDia.set(diaDaSemana(d), (porDia.get(diaDaSemana(d)) ?? 0) + 1)
+  if (porDia.size === 0) return 0
+  const media = [...porDia.values()].reduce((a, b) => a + b, 0) / Math.max(porDia.size, 1)
+  return Math.max(0, (porDia.get(diaDaSemana(data)) ?? 0) - media)
+}
 
 function ultimaData(est: Estado, id: string): DataISO | undefined {
   const d = est.datas.get(id)
@@ -193,8 +245,26 @@ function tentarComPiso(
   const noElenco = new Set(op.elenco)
   const candidatas = op.pessoas.filter((p) => p.ativo && noElenco.has(p.id))
 
-  const est: Estado = { datas: new Map(), porMes: new Map() }
-  for (const p of candidatas) est.datas.set(p.id, [])
+  const est: Estado = { datas: new Map(), diasServidos: new Map(), porMes: new Map() }
+  for (const p of candidatas) { est.datas.set(p.id, []); est.diasServidos.set(p.id, new Set()) }
+  for (const [id, datas] of Object.entries(op.historicoAnterior ?? {})) {
+    const s = est.diasServidos.get(id)
+    if (s) for (const d of datas) if (d < op.inicio) s.add(d)
+  }
+  for (const [id, d] of Object.entries(op.ultimaEscalaAnterior ?? {})) est.diasServidos.get(id)?.add(d)
+  const peso = pesoEfetivo(op)
+  /*
+    Quem tem TETO MENSAL fica fora do rodízio, pelo mesmo motivo que fica fora do índice de Jain: joga
+    outro jogo. Com teto e poucos dias permitidos, o peso o empurrava para o fim da fila justamente nos
+    únicos dias que ele pode, e a cota deixava de ser aproveitada (`npm run ensaio`, promessa b:
+    6 de 8, abaixo dos 80% — medido em 30/12/2026).
+  */
+  const comTeto = new Set(candidatas.filter((p) => p.restricoes.tetoMensal != null).map((p) => p.id))
+  const cargaDoDia = (id: string, data: DataISO) => {
+    if (peso === 0 || comTeto.has(id)) return 0
+    const s = est.diasServidos.get(id)!
+    return peso * sequenciaNoDia(s, data) + (peso / 4) * excessoNoDia(s, data)
+  }
 
   // A fronteira com o bloco anterior: quem trabalhou em 30/08 não pode cair em 01/09.
   for (const [id, data] of Object.entries(op.ultimaEscalaAnterior ?? {})) {
@@ -258,10 +328,13 @@ function tentarComPiso(
     //  2. quem está há MAIS tempo sem escalar     → maximiza o distanciamento
     //  3. quem tem teto mensal e está atrasado    → a cota precisa caber no mês
     //  4. o id, para desempate estável            → mesma entrada, mesma escala
+    // A carga do dia é calculada UMA vez por candidato: dentro do comparador ela custava O(n log n)
+    // varreduras do histórico, e a varredura semeada de 150 elencos estourou o tempo (30/12/2026).
+    const carga = new Map(elegiveis.map((p) => [p.id, est.datas.get(p.id)!.length + cargaDoDia(p.id, turno.data)]))
     const escolhidas = [...elegiveis]
       .sort((a, b) => {
-        const totalA = est.datas.get(a.id)!.length
-        const totalB = est.datas.get(b.id)!.length
+        const totalA = carga.get(a.id)!
+        const totalB = carga.get(b.id)!
         if (totalA !== totalB) return totalA - totalB
 
         const ua = ultimaData(est, a.id)
@@ -316,6 +389,7 @@ function tentarComPiso(
     for (const p of escolhidasFinal) {
       turno.pessoas.push(p.id)
       est.datas.get(p.id)!.push(turno.data)
+      est.diasServidos.get(p.id)!.add(turno.data)
       est.porMes.set(chaveMes(p.id, turno.data), (est.porMes.get(chaveMes(p.id, turno.data)) ?? 0) + 1)
     }
   }
@@ -383,6 +457,9 @@ export function gerar(op: OpcoesGeracao): Resultado {
           : {}),
         ...(Object.keys(op.proximaEscalaPosterior ?? {}).length || Object.keys(op.escalasPorMesPosterior ?? {}).length
           ? { fronteiraDaFrente: { proxima: { ...op.proximaEscalaPosterior }, porMes: { ...op.escalasPorMesPosterior } } }
+          : {}),
+        ...(pesoEfetivo(op) > 0
+          ? { rodizio: { peso: pesoEfetivo(op), ...(Object.keys(op.historicoAnterior ?? {}).length ? { historico: op.historicoAnterior } : {}) } }
           : {}),
         elenco: [...op.elenco],
         malha: op.malha,

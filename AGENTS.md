@@ -95,9 +95,9 @@ não o escopo.
 | **Configurável não é opcional** | se um comportamento varia de cliente para cliente e não tem tela para mudá-lo, ele **não existe** como recurso — existe como dívida |
 
 ⚠️ **Onde ainda há dívida de escopo,** declarada em vez de escondida: os rótulos de turno
-(`MANHÃ/TARDE/NOITE`), os dias, turnos e recorrências da malha ainda não têm tela e são alterados
-por `config.json`. A quantidade de pessoas já é editável por combinação de dia e turno na área de
-gerar. Está no [`BACKLOG.md`](BACKLOG.md).
+(`MANHÃ/TARDE/NOITE`) continuam fixos. Dias, turnos, recorrências, quantidade de pessoas e exceções
+por data ganharam tela única em 30/12/2026 (SOL-20261230-35, [`RODIZIO_E_EXCECOES.md`](docs/RODIZIO_E_EXCECOES.md)).
+Está no [`BACKLOG.md`](BACKLOG.md).
 
 ✅ **Paga em 05/08/2026, e a forma como estava escondida vale registrar:** o nome do cliente, o
 bairro, a instituição e o vocabulário ("Irmão") estavam **cravados em oito lugares** — cabeçalho
@@ -134,7 +134,7 @@ escala pelo site (S-054).
 - Site: <https://flaviocom.github.io/escala-porteiros/>
 - Área administrativa: <https://flaviocom.github.io/escala-porteiros/#/admin>
 - Escala publicada: **01/03 → 05/08** (histórico congelado, 96 turnos) + **06/08 → 31/12**
-  (87 turnos, piso de **4** dias — caiu de 7 em 06/08, quando Eduardo e Thiago saíram do elenco)
+  (hoje o último bloco, 01/01 → 31/12/2027, tem piso de **7** dias — SOL-20261230-35; em 06/08/2026 tinha caído para 4 quando Eduardo e Thiago saíram do elenco)
 - ⚠️ O recorte para 05/08 foi o trabalho de `47fb59f`: a escala nova desmentia, em **todos** os
   turnos de hoje em diante, o site que a congregação já tem o link. Medível de novo com
   `npm run vivo:divulgado -- --antigo <url do site anterior>`.

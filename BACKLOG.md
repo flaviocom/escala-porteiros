@@ -160,6 +160,15 @@ Não levar dados dos porteiros ao projeto geral nem portar do geral para a produ
 depois de fechar e provar o Padrão Ouro desta escala. Ver [S-079](docs/solicitacoes/INDICE_DE_SOLICITACOES.md)
 e [diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md).
 
+### P4.1 ✅ FECHADO 30/12/2026 — malha editável na tela, exceções por data e rodízio por dia (S-085)
+
+SOL-20261230-35 / DEC-20261230-17: a parte "malha parametrizável" da fase 2 que dependia de tela
+(dias, turnos, recorrência, quantidade e exceções) foi entregue. Continuam em aberto o horário real de
+início e fim no lugar de MANHÃ/TARDE/NOITE e o vocabulário dos turnos ([`docs/FASE2.md`](docs/FASE2.md)).
+🟡 Declarado: aos domingos, 4 semanas seguidas são estruturais nesta malha. Reduzir isso depende de
+decisão do dono sobre a quantidade aos domingos, o elenco ou o piso
+([`docs/RODIZIO_E_EXCECOES.md`](docs/RODIZIO_E_EXCECOES.md)).
+
 ## P4 — Achados da auditoria independente, ainda abertos 🟠
 
 ### P4.20 🆕 ABERTO 03/11/2026 — validar por TURNO, não por bloco (A3) · 🟡 A4, A6, B2–B4 declarados

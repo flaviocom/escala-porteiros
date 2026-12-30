@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, entrarNoPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4296
@@ -44,6 +45,7 @@ let navegador
 try {
   navegador = await chromium.launch()
   const pagina = await navegador.newPage({ viewport: { width: 1400, height: 1400 } })
+  await simularSessaoAdmin(pagina, { autenticado: false })
 
   const medir = (cena) =>
     pagina.evaluate((nomeDaCena) => {
@@ -129,8 +131,7 @@ try {
   }
 
   await somar('trava')
-  await pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first().click()
-  await pagina.waitForTimeout(1500)
+  await entrarNoPainel(pagina)
 
   const nomesDasAbas = await pagina.evaluate(() =>
     [...document.querySelectorAll('button')].filter((b) => b.className.includes('border-b-2')).map((b) => b.textContent.trim()).filter(Boolean),

@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { DadosPublicados } from '../dados/carregar';
 import { distribuir } from '../dominio/estatisticas';
-import { formatarBR } from '../dominio/datas';
+import { formatarBR, NOMES_DIA, NOMES_DIA_CURTO } from '../dominio/datas';
+import { LIMIAR_SEQUENCIA_NO_DIA } from '../dominio/regras';
 import { rotulosDosMeses } from '../dominio/rotulos-meses';
 import { clsx } from 'clsx';
 import { BarChart3 } from 'lucide-react';
@@ -125,6 +126,73 @@ export const StatsView: React.FC<StatsViewProps> = ({ dados, vocabulario }) => {
           </tbody>
         </table>
       </div>
+      <PorDiaDaSemana dados={dados} vocabulario={vocabulario} />
     </div>
+  );
+};
+
+/**
+ * 🔴 QUEBRA POR DIA DA SEMANA — SOL-20261230-35 / DEC-20261230-17 (30/12/2026).
+ *
+ * Por participante: quantas vezes ficou em cada dia da semana e a maior sequência de semanas
+ * seguidas no mesmo dia, no PERÍODO ESCOLHIDO. A contagem é a mesma do domínio (`distribuir`), e a
+ * sequência usa as datas de antes do período, para a virada de bloco não esconder uma sequência.
+ */
+const PorDiaDaSemana: React.FC<StatsViewProps> = ({ dados, vocabulario }) => {
+  const datas = useMemo(() => dados.turnos.map((t) => t.data).sort(), [dados.turnos]);
+  const [de, setDe] = useState(() => datas[0] ?? '');
+  const [ate, setAte] = useState(() => datas[datas.length - 1] ?? '');
+  const d = useMemo(() => {
+    const noPeriodo = dados.turnos.filter((t) => (!de || t.data >= de) && (!ate || t.data <= ate));
+    const antes: Record<string, string[]> = {};
+    for (const t of dados.turnos) if (de && t.data < de && !t.santaCeia) for (const id of t.pessoas) (antes[id] ??= []).push(t.data);
+    return distribuir(noPeriodo, dados.pessoas, antes);
+  }, [dados, de, ate]);
+  if (datas.length === 0) return null;
+  const campo = ['mt-1', 'block', 'rounded-radius-lg', 'border', 'border-border-default', 'bg-surface-card', 'px-2', 'py-1.5', 'text-text-sm'].join(' ');
+  return (
+    <section aria-labelledby="por-dia-titulo" className="border-t border-border-subtle">
+      <div className="px-space-6 py-space-4 bg-surface-subtle flex flex-wrap items-end gap-space-4">
+        <div className="mr-auto">
+          <h3 id="por-dia-titulo" className="text-text-lg font-bold text-text-primary tracking-tight">Por dia da semana</h3>
+          <p className="text-text-xs text-text-secondary">
+            Quantas vezes cada {vocabulario.singular.toLowerCase()} ficou em cada dia da semana, e a maior sequência de semanas seguidas no mesmo dia, no período escolhido.
+          </p>
+        </div>
+        <label className="text-text-xs font-semibold text-text-secondary" title="Primeiro dia contado">De
+          <input type="date" value={de} min={datas[0]} max={ate || undefined} onChange={(e) => setDe(e.target.value)} className={campo} />
+        </label>
+        <label className="text-text-xs font-semibold text-text-secondary" title="Último dia contado">Até
+          <input type="date" value={ate} min={de || undefined} max={datas[datas.length - 1]} onChange={(e) => setAte(e.target.value)} className={campo} />
+        </label>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-border-subtle text-text-sm">
+          <thead className="bg-surface-subtle">
+            <tr>
+              <th scope="col" className="px-space-4 py-space-3 text-left font-semibold text-text-secondary uppercase tracking-wider text-text-xs">{vocabulario.singular}</th>
+              {d.dias.map((dia) => (
+                <th key={dia} scope="col" title={`Escalas em ${NOMES_DIA[dia]}`} className="px-space-2 py-space-3 text-center font-semibold text-text-secondary uppercase tracking-wider text-text-xs">{NOMES_DIA_CURTO[dia]}</th>
+              ))}
+              <th scope="col" title="Maior número de semanas seguidas no mesmo dia da semana" className="px-space-2 py-space-3 text-center font-semibold text-action-primary uppercase tracking-wider text-text-xs">Seguidas</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle bg-surface-card">
+            {d.linhas.filter((l) => l.total > 0 || l.ativo).map((l) => (
+              <tr key={l.id} className="hover:bg-surface-subtle transition-colors">
+                <td className="px-space-4 py-space-2 font-medium text-text-primary">{l.nome}</td>
+                {d.dias.map((dia) => (
+                  <td key={dia} className="px-space-2 py-space-2 text-center text-text-secondary">{l.porDiaSemana[dia] || '-'}</td>
+                ))}
+                <td className={clsx('px-space-2 py-space-2 text-center', l.maiorSequencia >= LIMIAR_SEQUENCIA_NO_DIA ? 'font-bold text-amber-700' : 'text-text-secondary')}
+                  title={l.maiorSequencia >= LIMIAR_SEQUENCIA_NO_DIA ? 'Ficou muitas semanas seguidas no mesmo dia — veja a aba Validação' : undefined}>
+                  {l.maiorSequencia || '-'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 };

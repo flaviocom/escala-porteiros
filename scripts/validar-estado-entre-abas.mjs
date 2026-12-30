@@ -22,6 +22,7 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { chromium } = await import(`file:///${RAIZ.replace(/\\/g, '/')}/node_modules/playwright/index.mjs`)
@@ -44,10 +45,10 @@ async function afirmacoes(p) {
 
 try {
   const p = await navegador.newPage({ viewport: { width: 1440, height: 1100 } })
+  await simularSessaoAdmin(p, { autenticado: true })
   await p.goto(servidor.url + '#/admin', { waitUntil: 'networkidle', timeout: 30000 })
   await p.waitForTimeout(700)
-  await p.locator('button', { hasText: /Entrar agora/i }).first().click()
-  await p.waitForTimeout(900)
+  await esperarPainel(p)
 
   await p.locator('button', { hasText: /^Gerar escala$/i }).first().click()
   await p.waitForTimeout(500)
@@ -69,7 +70,7 @@ try {
   }
 
   // Passeia por todas as outras abas e volta.
-  for (const aba of ['Ajustar', 'Conferir por fora', 'Publicar', 'Elenco']) {
+  for (const aba of ['Ajustar', 'Conferir por fora', 'Publicar', 'Irmãos e lembretes']) {
     const b = p.locator('button', { hasText: new RegExp(aba, 'i') }).first()
     if (await b.count()) { await b.click(); await p.waitForTimeout(700) }
   }

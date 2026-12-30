@@ -70,6 +70,12 @@ sem ninguém escalado: contá-la infla `vagas` e derruba o teto artificialmente.
 Esta é a parte que faz duas implementações darem a **mesma** escala. Sem ela, tudo o que está acima
 descreve a arquitetura da busca, não a busca.
 
+> **30/12/2026 · SOL-20261230-35.** A primeira chave da ordenação passou a ser *total de turnos +
+> carga do dia da semana*. Cada semana seguida no mesmo dia vale 2 (o peso) e o excesso daquele dia
+> sobre a média da pessoa nas últimas 26 semanas vale meio ponto por escala. O histórico publicado
+> antes do início entra na conta. Isso é preferência, não peneira: não barra ninguém. Medição e
+> motivo em [`RODIZIO_E_EXCECOES.md`](RODIZIO_E_EXCECOES.md).
+
 Para cada turno, em **ordem cronológica** (e, no mesmo dia, na ordem em que a malha emite):
 
 ### 1. Quem está fora, e por quê

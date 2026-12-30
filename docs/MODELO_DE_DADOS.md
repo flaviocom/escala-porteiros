@@ -166,6 +166,9 @@ E um bloco só governa o que está **dentro do próprio intervalo** — turno co
       { "diaSemana": 3, "turnos": ["NOITE"], "capacidade": 2 },
       { "diaSemana": 6, "turnos": ["NOITE"], "capacidade": 2 },
       { "diaSemana": 6, "turnos": ["TARDE"], "somenteOcorrencia": 1, "rotulo": "ENSAIO", "capacidade": 2 }
+    ],
+    "excecoes": [
+      { "tipo": "mover", "data": "2027-01-02", "para": "2027-01-16", "turno": "TARDE", "rotulo": "ENSAIO" }
     ]
   },
   "santaCeia": ["2026-08-16"],
@@ -211,6 +214,15 @@ Isto existe porque a regra máxima de escopo (§0 do [`AGENTS.md`](../AGENTS.md)
 cravar um.
 
 ---
+
+### Exceções e rodízio (SOL-20261230-35)
+
+`malhaPadrao.excecoes` é uma lista opcional de exceções por data: `cancelar` (`data`, e opcionalmente
+`turno`/`rotulo`), `mover` (`data` → `para`, mesmo tipo e quantidade) e `extra` (`data`, `turno`,
+`capacidade`, `rotulo`). A malha com as exceções é gravada em cada bloco. Cada bloco gerado depois
+desta entrega também grava `rodizio: { peso, historico }`, com o peso do rodízio por dia da semana e
+as datas anteriores que o gerador leu. Bloco sem `rodizio` foi gerado com peso 0. Detalhe em
+[`RODIZIO_E_EXCECOES.md`](RODIZIO_E_EXCECOES.md).
 
 ## 🔴 A armadilha do arquivo velho
 

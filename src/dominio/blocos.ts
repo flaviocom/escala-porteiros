@@ -415,6 +415,27 @@ export function cotaMensalPublicadaDepois(publicados: Bloco[], fimDoNovo: DataIS
   return fora
 }
 
+/**
+ * 🔴 O HISTÓRICO REAL ANTES DO INÍCIO — SOL-20261230-35 / DEC-20261230-17.
+ *
+ * Todas as datas publicadas de cada pessoa nos `dias` anteriores a `inicio` (padrão: 26 semanas),
+ * atravessando quantos blocos, meses e anos houver. É a entrada do rodízio por dia da semana no
+ * gerador (`historicoAnterior`) e da regra Q3, para que um bloco novo não zere o rodízio: quem serviu
+ * nas últimas quartas de dezembro começa janeiro no fim da fila das quartas.
+ */
+export function historicoPublicadoAntes(publicados: Bloco[], inicio: DataISO, dias = 182): Record<string, DataISO[]> {
+  const saida: Record<string, Set<DataISO>> = {}
+  for (const b of publicados) {
+    for (const t of b.turnos) {
+      if (t.santaCeia || !dentro(t.data, b.inicio, b.fim)) continue
+      const antes = diferencaEmDias(t.data, inicio)
+      if (antes <= 0 || antes > dias) continue
+      for (const id of t.pessoas) (saida[id] ??= new Set()).add(t.data)
+    }
+  }
+  return Object.fromEntries(Object.entries(saida).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, s]) => [id, [...s].sort()]))
+}
+
 export function proximaEscalaPublicada(publicados: Bloco[], fimDoNovo: DataISO): Record<string, DataISO> {
   const prox: Record<string, DataISO> = {}
   for (const b of publicados) {

@@ -10,6 +10,23 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
+## R7 · Dono como porteiro, testes marcados e publicação sem aviso · S-085 · SOL-20261230-35
+
+- **O Flavio também é porteiro.** A ficha `flavio` tem o telefone final 2614 no cadastro privado e
+  recebe véspera (18h), resumo de segunda (8h) e avisos de alteração, como os demais. Não há cópia
+  das mensagens de outros irmãos.
+- **Testes.** Toda mensagem de `--teste` começa com *"TESTE — esta é uma mensagem de teste. Você pode
+  desconsiderar."* (`AVISO_TESTE`). Com `TESTE_DESTINO_PESSOA_ID=flavio` no `.env` privado, véspera e
+  resumo usam a escala do próprio Flavio. Coincidir com o telefone de qualquer outra pessoa continua
+  sendo recusado. Cenários de alteração: `entrada`, `troca`, `dispensa` e `cancelamento`. Cada
+  cenário tem uma chave própria no registro de testes, e a retomada não reenvia.
+- **Cancelamento real.** Turno que deixou de existir (data cancelada ou movida) aparece como
+  *"Este turno foi cancelado"*. A conferência de cobertura aceita as exceções da malha.
+- **Publicar sem avisar.** `python3 disparo.py --absorver-publicacao --rotulo <SOL> --confirmo ABSORVER`
+  grava a escala publicada como já conhecida, sem enviar. Sem `--confirmo` é só prévia. Use com o
+  envio geral desligado e religue depois de uma passada de ensaio sem alteração. Ver
+  [`RODIZIO_E_EXCECOES.md`](RODIZIO_E_EXCECOES.md).
+
 ## Acesso atual · S-084 · SOL-20261229-147
 
 Use o [administrador](https://porteiros.charmway.com.br/) e o [guia](GUIA_DO_ADMINISTRADOR.md).

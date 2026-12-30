@@ -13,9 +13,11 @@ antigo do github.io com `#/admin` também leva para lá sozinho. Na própria tel
 
 ## Cadastrar ou editar um irmão
 
-Tudo fica numa lista só, na aba **Irmãos e lembretes**.
+Toque em **Cadastro e telefones**, no alto da tela (computador e celular). A lista **Cadastro dos irmãos**
+é a primeira coisa da aba **Irmãos e lembretes** e mostra, de cada um, **ID** (gerado automaticamente),
+**Nome na escala**, **Nome completo**, **Como gostaria de ser chamado** e **Telefone**.
 
-1. Procure a pessoa na lista **Pessoas desta escala** antes de incluir alguém.
+1. Procure a pessoa na lista antes de incluir alguém.
 2. Para incluir: toque em **Cadastrar irmão** e preencha **Nome na escala** (o que aparece no site), **Nome completo**, **Como gostaria de ser chamado** e **Telefone** com DDD.
    Se a pessoa já aparece na escala publicada mas ainda não tem ficha, escolha o nome em **Vincular pessoa já cadastrada**.
 3. Para corrigir o telefone ou o nome, edite a própria ficha.
@@ -40,6 +42,21 @@ mudar outras pessoas. Confira o período inteiro antes de publicar.
 3. Abra **Publicar** e confira datas e nomes.
 4. **Testar publicação** confere tudo e a permissão de gravar, sem mudar o site e sem enviar avisos.
 5. **Publicar** pede confirmação. Ao confirmar, o site é atualizado em cerca de um minuto e os irmãos afetados podem receber o aviso de alteração. Confira depois em **Ver o site**.
+
+## Dias, turnos e exceções
+
+Em **Gerar escala**, a seção **Dias, turnos e pessoas por turno** reúne tudo:
+
+1. Cada linha tem **Dia da semana**, **Turno**, **Repete** (toda semana, só uma vez no mês ou a cada N
+   dias), **Rótulo** e **Pessoas**. **Adicionar dia e turno** cria uma linha; **Remover** tira.
+2. Em **Exceções por data**, **Mover uma data** leva uma ocorrência para outro dia (mesmo turno e
+   quantidade), **Cancelar uma data** tira os turnos daquele dia e **Adicionar dia extra** cria um
+   turno avulso com a quantidade que você quiser. A repetição segue normal nas outras datas.
+3. Tudo vale na próxima geração e fica gravado ao **Publicar**. A escala publicada não muda sozinha.
+
+O gerador evita deixar a mesma pessoa várias semanas seguidas no mesmo dia, mas completa a escala se
+faltar gente. Em **Validação** (Q3) e na distribuição (coluna **Seguidas**) aparecem as repetições.
+Detalhes em [Rodízio e exceções](RODIZIO_E_EXCECOES.md).
 
 ## Mexer nos lembretes
 

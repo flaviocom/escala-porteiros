@@ -25,8 +25,33 @@
  * evaporavam do total. Aqui, id sem pessoa cadastrada aparece com o próprio id como nome — feio de
  * propósito, porque um número menor ninguém confere e um nome estranho na tela alguém pergunta.
  */
-import type { DataISO } from './datas'
+import { diaDaSemana, somarDias, type DataISO } from './datas'
 import type { Pessoa, TipoTurno, Turno } from './tipos'
+
+/**
+ * A MAIOR SEQUÊNCIA DE SEMANAS SEGUIDAS NO MESMO DIA DA SEMANA — SOL-20261230-35 / DEC-20261230-17.
+ *
+ * Fonte única para a regra Q3 e para as duas telas de estatística: duas réguas para a mesma pergunta
+ * divergem num caso de borda (ver o cabeçalho deste arquivo). `servidos` pode trazer datas de ANTES
+ * do período (o fim do bloco anterior): a sequência conta inteira, mas só vale se tocar [de, ate].
+ */
+export function maiorSequenciaNoDia(
+  servidos: Iterable<DataISO>,
+  de?: DataISO,
+  ate?: DataISO,
+): { semanas: number; inicio: DataISO; fim: DataISO; diaSemana: number } | null {
+  const datas = new Set(servidos)
+  let melhor: { semanas: number; inicio: DataISO; fim: DataISO; diaSemana: number } | null = null
+  for (const d of [...datas].sort()) {
+    if (datas.has(somarDias(d, -7))) continue
+    let n = 1
+    let fim = d
+    while (datas.has(somarDias(fim, 7))) { n++; fim = somarDias(fim, 7) }
+    if ((de && fim < de) || (ate && d > ate)) continue
+    if (!melhor || n > melhor.semanas) melhor = { semanas: n, inicio: d, fim, diaSemana: diaDaSemana(d) }
+  }
+  return melhor
+}
 
 export interface LinhaDeDistribuicao {
   id: string
@@ -37,6 +62,10 @@ export interface LinhaDeDistribuicao {
   /** Chave `AAAA-MM` → quantos turnos naquele mês. */
   porMes: Record<string, number>
   porTipo: Record<TipoTurno, number>
+  /** Turnos por dia da semana, índice 0=domingo … 6=sábado (SOL-20261230-35). */
+  porDiaSemana: number[]
+  /** Maior sequência de semanas seguidas no mesmo dia da semana que toca o período contado. */
+  maiorSequencia: number
   /** Teto mensal, quando a pessoa tem um. É o que a tira da conta de equilíbrio. */
   tetoMensal?: number
 }
@@ -46,6 +75,8 @@ export interface Distribuicao {
   meses: string[]
   /** Tipos de turno que o período realmente tem — não a lista completa do domínio. */
   tipos: TipoTurno[]
+  /** Dias da semana que o período realmente tem, 0=domingo … 6=sábado, em ordem. */
+  dias: number[]
   linhas: LinhaDeDistribuicao[]
   /**
    * Menor e maior total entre quem está ativo **e não tem teto mensal** — ver `comTeto`.
@@ -81,11 +112,18 @@ export interface Distribuicao {
  */
 const mesDaISO = (d: DataISO): string => d.slice(0, 7)
 
-export function distribuir(turnos: Turno[], pessoas: Pessoa[]): Distribuicao {
+export function distribuir(
+  turnos: Turno[],
+  pessoas: Pessoa[],
+  /** Datas de cada pessoa ANTES do período — só para a sequência atravessar a virada de bloco. */
+  historicoAnterior: Record<string, DataISO[]> = {},
+): Distribuicao {
   const porId = new Map(pessoas.map((p) => [p.id, p]))
   const linhas = new Map<string, LinhaDeDistribuicao>()
   const meses = new Set<string>()
   const tipos = new Set<TipoTurno>()
+  const dias = new Set<number>()
+  const servidos = new Map<string, Set<DataISO>>()
 
   const garantir = (id: string): LinhaDeDistribuicao => {
     let l = linhas.get(id)
@@ -99,6 +137,8 @@ export function distribuir(turnos: Turno[], pessoas: Pessoa[]): Distribuicao {
         total: 0,
         porMes: {},
         porTipo: { MANHA: 0, TARDE: 0, NOITE: 0 },
+        porDiaSemana: [0, 0, 0, 0, 0, 0, 0],
+        maiorSequencia: 0,
         ...(p?.restricoes.tetoMensal != null ? { tetoMensal: p.restricoes.tetoMensal } : {}),
       }
       linhas.set(id, l)
@@ -114,8 +154,12 @@ export function distribuir(turnos: Turno[], pessoas: Pessoa[]): Distribuicao {
     const mes = mesDaISO(t.data)
     meses.add(mes)
     tipos.add(t.tipo)
+    if (!t.santaCeia) dias.add(diaDaSemana(t.data))
     for (const id of t.pessoas) {
       const l = garantir(id)
+      l.porDiaSemana[diaDaSemana(t.data)]++
+      if (!servidos.has(id)) servidos.set(id, new Set(historicoAnterior[id] ?? []))
+      servidos.get(id)!.add(t.data)
       l.total++
       l.porMes[mes] = (l.porMes[mes] ?? 0) + 1
       l.porTipo[t.tipo]++
@@ -126,6 +170,14 @@ export function distribuir(turnos: Turno[], pessoas: Pessoa[]): Distribuicao {
     A ordem: ativos primeiro, depois por nome. Não por total — ordenar por carga faria a tabela
     reordenar sozinha a cada geração, e comparar duas gerações lado a lado ficaria impossível.
   */
+  if (turnos.length) {
+    const datas = turnos.map((t) => t.data).sort()
+    for (const [id, s] of servidos) {
+      const l = linhas.get(id)
+      if (l) l.maiorSequencia = maiorSequenciaNoDia(s, datas[0], datas[datas.length - 1])?.semanas ?? 0
+    }
+  }
+
   const ordenadas = [...linhas.values()].sort(
     (a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt-BR'),
   )
@@ -139,6 +191,7 @@ export function distribuir(turnos: Turno[], pessoas: Pessoa[]): Distribuicao {
   return {
     meses: [...meses].sort(),
     tipos: (['MANHA', 'TARDE', 'NOITE'] as TipoTurno[]).filter((t) => tipos.has(t)),
+    dias: [...dias].sort(),
     linhas: ordenadas,
     menor: comparaveis.length ? Math.min(...comparaveis) : null,
     maior: comparaveis.length ? Math.max(...comparaveis) : null,

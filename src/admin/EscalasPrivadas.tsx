@@ -41,6 +41,19 @@ export function criarEscalaLocal(id: string, teste = false, catalogo: CatalogoMo
   }
 }
 
+/**
+ * ID automático de uma pessoa nova (SOL-20261230-35): curto, legível e único na escala. Não deriva do
+ * nome de propósito — o nome é editado depois, e o ID liga a ficha aos turnos e não pode mudar.
+ */
+export function novoIdDePessoa(existentes: string[], aleatorio: () => string = () => crypto.randomUUID()): string {
+  const usados = new Set(existentes)
+  for (let i = 0; i < 20; i++) {
+    const id = `pessoa-${aleatorio().replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase()}`
+    if (id.length > 'pessoa-'.length && !usados.has(id)) return id
+  }
+  return `pessoa-${Date.now().toString(36)}`
+}
+
 export function separarOpcoes(texto: string): string[] {
   return texto.split(',').map((item) => item.trim()).filter(Boolean)
 }
@@ -241,7 +254,7 @@ export function EscalasPrivadas({ publicadas, pessoaSingular, pessoaPlural, aoVo
 
   const criarPessoa = (publicada?: { id: string; nome: string }) => {
     if (!escala) return
-    const pessoa: PessoaEscala = { id: publicada?.id ?? crypto.randomUUID(), nomePublico: publicada?.nome ?? '', nomeCompleto: '', comoChamar: publicada?.nome ?? '', telefone: '', ativo: true, bloqueado: false }
+    const pessoa: PessoaEscala = { id: publicada?.id ?? novoIdDePessoa(escala.pessoas.map((x) => x.id)), nomePublico: publicada?.nome ?? '', nomeCompleto: '', comoChamar: publicada?.nome ?? '', telefone: '', ativo: true, bloqueado: false }
     atualizarEscala({ pessoas: [...escala.pessoas, pessoa] })
   }
 
@@ -292,6 +305,46 @@ export function EscalasPrivadas({ publicadas, pessoaSingular, pessoaPlural, aoVo
         </div>
 
         {!escala ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center"><Users className="mx-auto h-7 w-7 text-gray-400" /><p className="mt-2 text-sm font-semibold text-gray-800">Nenhuma escala cadastrada</p><p className="mt-1 text-sm text-gray-500">Crie uma equipe para configurar as pessoas e as funções.</p></div> : <>
+          <section id="cadastro-pessoas" aria-labelledby="titulo-cadastro-pessoas" className="scroll-mt-28 rounded-2xl border-2 border-indigo-200 bg-white p-5 shadow-sm">
+            {escala.origem === 'publicada' && <aside className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-labelledby="titulo-pendencias-contato">
+              <h3 id="titulo-pendencias-contato" className="text-sm font-bold text-amber-950">Pessoas escaladas sem WhatsApp nos próximos dias</h3>
+              <p className="mt-1 text-xs text-amber-900">A conferência considera os próximos 7 dias e os bloqueios atuais. Bloqueio impede o aviso e não deve ser removido para contornar a pendência.</p>
+              {erroPendencias && <p role="alert" className="mt-2 text-xs font-semibold text-red-800">{erroPendencias}</p>}
+              {carregandoPendencias && <p className="mt-2 text-xs text-amber-900" aria-live="polite">Conferindo os próximos dias…</p>}
+              {!carregandoPendencias && !erroPendencias && !pendenciasContato.length && <p className="mt-2 text-xs text-amber-900">Nenhuma pendência de contato encontrada.</p>}
+              {!!pendenciasContato.length && <ul className="mt-2 space-y-1 text-sm text-amber-950">{pendenciasContato.map((p) => <li key={p.pessoaId} className="flex flex-wrap items-center gap-2"><strong>{p.nome}</strong><span>· sem WhatsApp ({p.status})</span>{p.bloqueado && <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">Bloqueado · não recebe avisos</span>}</li>)}</ul>}
+            </aside>}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 id="titulo-cadastro-pessoas" className="text-lg font-bold text-gray-900">Cadastro dos {pessoaPlural.toLocaleLowerCase('pt-BR')} · Pessoas desta escala</h3><p className="mt-1 text-xs text-gray-500">Nome completo, como gostaria de ser chamado, telefone e ID de cada um, editáveis aqui mesmo. Os telefones ficam só no cadastro privado da VPS e nunca aparecem na escala pública. Desativar conserva o histórico; bloquear impede avisos. Termine em <strong>Salvar cadastro</strong>.</p></div>
+              {escala.origem === 'publicada' ? (<>
+                <label className={estilos.label}>Vincular pessoa já cadastrada
+                  <select className={estilos.campo} value="" disabled={ocupado} title="Vincula o contato aos turnos publicados pelo identificador da pessoa" onChange={(evento) => {
+                    const pessoa = publicadas.find((p) => p.id === evento.target.value && p.ativo)
+                    if (pessoa) criarPessoa(pessoa)
+                  }}>
+                    <option value="">Escolha uma pessoa já publicada</option>
+                    {publicadas.filter((p) => !escala.pessoas.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo ? '' : ' · desativada'}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title={`Inclui ${pessoaSingular.toLocaleLowerCase('pt-BR')} na lista unificada`} className={estilos.botao}><Plus className="h-4 w-4" /> Cadastrar {pessoaSingular.toLocaleLowerCase('pt-BR')}</button>
+              </>) : <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title="Acrescenta uma pessoa nesta equipe. O cadastro só vai à VPS ao salvar" className={estilos.botao}><Plus className="h-4 w-4" /> Acrescentar pessoa</button>}
+            </div>
+            <div className="mt-4 space-y-3">
+              {escala.pessoas.map((p) => <article key={p.id} aria-label={`Cadastro de ${p.nomeCompleto || p.nomePublico || p.id}`} className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5">
+                <label className={estilos.label}>ID (gerado automaticamente)<input readOnly className={`${estilos.campo} bg-gray-100 font-mono text-xs text-gray-600`} value={p.id} title="Identificador gerado pelo sistema. Liga o cadastro aos turnos da escala; não precisa ser editado" /></label>
+                {escala.origem === 'publicada' && <label className={estilos.label}>Nome na escala<input autoComplete="off" className={estilos.campo} value={p.nomePublico ?? ''} onChange={(e) => atualizarPessoa(p.id, { nomePublico: e.target.value })} title="Nome que aparece na escala pública. O telefone e o nome completo continuam privados" /></label>}
+                <label className={estilos.label}>Nome completo<input autoComplete="off" className={estilos.campo} value={p.nomeCompleto} onChange={(e) => atualizarPessoa(p.id, { nomeCompleto: e.target.value })} title="Nome privado da pessoa. Salve o cadastro para atualizar a VPS" /></label>
+                <label className={estilos.label}>Como gostaria de ser chamado<input autoComplete="off" className={estilos.campo} value={p.comoChamar} onChange={(e) => atualizarPessoa(p.id, { comoChamar: e.target.value })} title="Forma de tratamento usada na mensagem" /></label>
+                <label className={estilos.label}>Telefone<input type="tel" autoComplete="off" className={estilos.campo} value={p.telefone} onChange={(e) => atualizarPessoa(p.id, { telefone: e.target.value })} title="Número privado para avisos. Fica na VPS e não vai para a escala pública" />{!p.telefone.trim() && <span className="mt-1 block text-xs font-medium text-amber-800">Sem telefone</span>}</label>
+                <div className="flex flex-wrap items-end gap-2">
+                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { ativo: !p.ativo })} title={p.ativo ? 'Desativa esta pessoa sem apagar o cadastro' : 'Ativa esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.ativo ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
+                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { bloqueado: !p.bloqueado })} title={p.bloqueado ? 'Retira o bloqueio desta pessoa' : 'Bloqueia avisos para esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.bloqueado ? 'border-red-300 bg-red-50 text-red-800' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{p.bloqueado ? 'Liberar avisos' : 'Bloquear avisos'}</button>
+                </div>
+              </article>)}
+              {!escala.pessoas.length && <p className="rounded-xl border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500">Acrescente as pessoas que fazem parte desta escala.</p>}
+            </div>
+          </section>
+
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h3 className="text-base font-bold text-gray-900">Identificação</h3>
@@ -315,45 +368,6 @@ export function EscalasPrivadas({ publicadas, pessoaSingular, pessoaPlural, aoVo
             turnos={escala.turnos} catalogo={catalogo} ocupado={ocupado} api={api}
             nomeDe={(id) => { const p = escala.pessoas.find((x) => x.id === id); return p?.comoChamar || p?.nomeCompleto || 'Pessoa da escala' }}
             aoMudar={(mudanca) => atualizarEscala(mudanca)} />
-
-          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            {escala.origem === 'publicada' && <aside className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-labelledby="titulo-pendencias-contato">
-              <h3 id="titulo-pendencias-contato" className="text-sm font-bold text-amber-950">Pessoas escaladas sem WhatsApp nos próximos dias</h3>
-              <p className="mt-1 text-xs text-amber-900">A conferência considera os próximos 7 dias e os bloqueios atuais. Bloqueio impede o aviso e não deve ser removido para contornar a pendência.</p>
-              {erroPendencias && <p role="alert" className="mt-2 text-xs font-semibold text-red-800">{erroPendencias}</p>}
-              {carregandoPendencias && <p className="mt-2 text-xs text-amber-900" aria-live="polite">Conferindo os próximos dias…</p>}
-              {!carregandoPendencias && !erroPendencias && !pendenciasContato.length && <p className="mt-2 text-xs text-amber-900">Nenhuma pendência de contato encontrada.</p>}
-              {!!pendenciasContato.length && <ul className="mt-2 space-y-1 text-sm text-amber-950">{pendenciasContato.map((p) => <li key={p.pessoaId} className="flex flex-wrap items-center gap-2"><strong>{p.nome}</strong><span>· sem WhatsApp ({p.status})</span>{p.bloqueado && <span className="rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">Bloqueado · não recebe avisos</span>}</li>)}</ul>}
-            </aside>}
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="text-base font-bold text-gray-900">Pessoas desta escala</h3><p className="mt-1 text-xs text-gray-500">Dados privados. Desativar conserva o histórico; bloquear impede avisos.</p></div>
-              {escala.origem === 'publicada' ? (<>
-                <label className={estilos.label}>Vincular pessoa já cadastrada
-                  <select className={estilos.campo} value="" disabled={ocupado} title="Vincula o contato aos turnos publicados pelo identificador da pessoa" onChange={(evento) => {
-                    const pessoa = publicadas.find((p) => p.id === evento.target.value && p.ativo)
-                    if (pessoa) criarPessoa(pessoa)
-                  }}>
-                    <option value="">Escolha uma pessoa já publicada</option>
-                    {publicadas.filter((p) => !escala.pessoas.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo ? '' : ' · desativada'}</option>)}
-                  </select>
-                </label>
-                <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title={`Inclui ${pessoaSingular.toLocaleLowerCase('pt-BR')} na lista unificada`} className={estilos.botao}><Plus className="h-4 w-4" /> Cadastrar {pessoaSingular.toLocaleLowerCase('pt-BR')}</button>
-              </>) : <button type="button" disabled={ocupado} onClick={() => criarPessoa()} title="Acrescenta uma pessoa nesta equipe. O cadastro só vai à VPS ao salvar" className={estilos.botao}><Plus className="h-4 w-4" /> Acrescentar pessoa</button>}
-            </div>
-            <div className="mt-4 space-y-3">
-              {escala.pessoas.map((p) => <article key={p.id} className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
-                {escala.origem === 'publicada' && <label className={estilos.label}>Nome na escala<input autoComplete="off" className={estilos.campo} value={p.nomePublico ?? ''} onChange={(e) => atualizarPessoa(p.id, { nomePublico: e.target.value })} title="Nome que aparece na escala pública. O telefone e o nome completo continuam privados" /></label>}
-                <label className={estilos.label}>Nome completo<input autoComplete="off" className={estilos.campo} value={p.nomeCompleto} onChange={(e) => atualizarPessoa(p.id, { nomeCompleto: e.target.value })} title="Nome privado da pessoa. Salve o cadastro para atualizar a VPS" /></label>
-                <label className={estilos.label}>Como gostaria de ser chamado<input autoComplete="off" className={estilos.campo} value={p.comoChamar} onChange={(e) => atualizarPessoa(p.id, { comoChamar: e.target.value })} title="Forma de tratamento usada na mensagem" /></label>
-                <label className={estilos.label}>Telefone<input type="tel" autoComplete="off" className={estilos.campo} value={p.telefone} onChange={(e) => atualizarPessoa(p.id, { telefone: e.target.value })} title="Número privado para avisos. Fica na VPS e não vai para a escala pública" />{!p.telefone.trim() && <span className="mt-1 block text-xs font-medium text-amber-800">Sem telefone</span>}</label>
-                <div className="flex flex-wrap items-end gap-2">
-                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { ativo: !p.ativo })} title={p.ativo ? 'Desativa esta pessoa sem apagar o cadastro' : 'Ativa esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.ativo ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
-                  <button type="button" disabled={ocupado} onClick={() => atualizarPessoa(p.id, { bloqueado: !p.bloqueado })} title={p.bloqueado ? 'Retira o bloqueio desta pessoa' : 'Bloqueia avisos para esta pessoa'} className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${p.bloqueado ? 'border-red-300 bg-red-50 text-red-800' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'}`}>{p.bloqueado ? 'Liberar avisos' : 'Bloquear avisos'}</button>
-                </div>
-              </article>)}
-              {!escala.pessoas.length && <p className="rounded-xl border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500">Acrescente as pessoas que fazem parte desta escala.</p>}
-            </div>
-          </section>
 
           <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             {escala.origem === 'manual' ? <>

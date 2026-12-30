@@ -25,6 +25,7 @@ import {
 } from './datas'
 import { ROTULO_TURNO, type Bloco, type Configuracao, type Pessoa, type TipoTurno, type Turno } from './tipos'
 import { construirGrade } from './malha'
+import { maiorSequenciaNoDia } from './estatisticas'
 
 export type Familia = 'DURA' | 'QUALIDADE'
 export type Status = 'ok' | 'falha' | 'aviso'
@@ -56,6 +57,12 @@ export interface Contexto {
    * cair em 01/09. Sem isto, todo bloco novo começa cego para o anterior.
    */
   ultimaEscalaAnterior: Record<string, DataISO>
+  /**
+   * Datas publicadas de cada pessoa ANTES do início do bloco (SOL-20261230-35). Q3 usa para enxergar
+   * uma sequência no mesmo dia da semana que começou no bloco anterior. Ausente = usa o histórico
+   * gravado no próprio bloco (`bloco.rodizio.historico`) e, na falta dele, só `ultimaEscalaAnterior`.
+   */
+  historicoAnterior?: Record<string, DataISO[]>
   /**
    * Quantas escalas cada pessoa JÁ tem em cada mês, nos blocos publicados antes deste.
    * Sem isto, o teto mensal é conferido bloco a bloco e o mês que o irmão vive estoura. Ver D7.
@@ -930,10 +937,39 @@ const Q3: Regra = {
   titulo: 'Variedade de dia da semana — ninguém preso sempre no mesmo dia',
   familia: 'QUALIDADE',
   explicacao:
-    'Ninguém preso sempre no mesmo dia da semana — quem sempre pega sábado acaba nunca indo ao culto de domingo com a família. Avisa quando mais de 70% das escalas de alguém caem no mesmo dia da semana; só avalia quem tem 4 escalas ou mais, porque abaixo disso a proporção não significa nada.',
+    'Ninguém preso sempre no mesmo dia da semana — quem sempre pega sábado acaba nunca indo ao culto de domingo com a família. Avisa em dois casos: quando alguém fica 4 semanas seguidas ou mais no mesmo dia da semana (contando o fim do período anterior), e quando mais de 70% das escalas de alguém caem no mesmo dia; a proporção só vale para quem tem 4 escalas ou mais. É aviso, não reprovação: o gerador prefere variar o dia, mas completa a escala quando falta gente.',
   avaliar(ctx) {
     const violacoes: Violacao[] = []
     let avaliadas = 0
+    let maiorSequencia = 0
+    /*
+      🔴 SEQUÊNCIAS NO MESMO DIA DA SEMANA — SOL-20261230-35 / DEC-20261230-17 (30/12/2026).
+
+      A proporção sozinha não via o caso que o Flavio mediu: 7 quartas seguidas de 16/12/2026 a
+      27/01/2027, metade em cada bloco. Aqui se conta, por pessoa, quantas semanas SEGUIDAS ela serviu
+      no mesmo dia da semana, juntando o histórico anterior ao bloco — e só se avisa a sequência que
+      toca o bloco. Quem só pode em UM dia da semana fica de fora, pela mesma razão da proporção
+      abaixo: a sequência é a própria restrição dele, e acusá-la treinaria a ignorar o aviso.
+    */
+    const historico = ctx.historicoAnterior ?? ctx.bloco.rodizio?.historico ?? {}
+    for (const p of pessoasDoBloco(ctx)) {
+      if (p.restricoes.diasPermitidos && p.restricoes.diasPermitidos.length <= 1) continue
+      const servidos = new Set<DataISO>(historico[p.id] ?? [])
+      const anterior = ctx.ultimaEscalaAnterior[p.id]
+      if (anterior) servidos.add(anterior)
+      for (const t of ctx.bloco.turnos) if (!t.santaCeia && t.pessoas.includes(p.id)) servidos.add(t.data)
+      // A mesma régua das telas de estatística — fonte única em `estatisticas.ts`.
+      const seq = maiorSequenciaNoDia(servidos, ctx.bloco.inicio, ctx.bloco.fim)
+      const melhor = seq && { n: seq.semanas, inicio: seq.inicio, fim: seq.fim }
+      if (melhor) maiorSequencia = Math.max(maiorSequencia, melhor.n)
+      if (melhor && melhor.n >= LIMIAR_SEQUENCIA_NO_DIA) {
+        violacoes.push({
+          pessoaId: p.id,
+          data: melhor.fim,
+          mensagem: `${p.nome}: ${melhor.n} semanas seguidas, sempre em ${NOMES_DIA[diaDaSemana(melhor.inicio)]} (${formatarBR(melhor.inicio)} a ${formatarBR(melhor.fim)})`,
+        })
+      }
+    }
     for (const p of pessoasDoBloco(ctx)) {
       // Quem tem dia restrito não tem escolha: cobrar variedade dele seria cobrar
       // que ele viole a própria restrição.
@@ -954,11 +990,14 @@ const Q3: Regra = {
     return {
       id: Q3.id, titulo: Q3.titulo, familia: 'QUALIDADE',
       status: violacoes.length ? 'aviso' : 'ok',
-      medida: `${avaliadas} pessoa(s) sem dia restrito avaliada(s)`,
+      medida: `maior sequência no mesmo dia da semana: ${maiorSequencia} semana(s) · ${avaliadas} pessoa(s) sem dia restrito avaliada(s) na proporção`,
       violacoes,
     }
   },
 }
+
+/** A partir de quantas semanas seguidas no mesmo dia da semana a Q3 avisa (DEC-20261230-17). */
+export const LIMIAR_SEQUENCIA_NO_DIA = 4
 
 const Q4: Regra = {
   id: 'Q4',

@@ -166,7 +166,7 @@ class TestDisparo(unittest.TestCase):
         self.assertEqual(len(EvolutionFalsa.enviados), 1)
         inst, tel, texto_enviado = EvolutionFalsa.enviados[0]
         self.assertEqual((inst, tel), ("remetente", DONO_TESTE))
-        self.assertTrue(texto_enviado.startswith("[TESTE] 🔔"))
+        self.assertTrue(texto_enviado.startswith(disparo.AVISO_TESTE + "🔔"))
         rc, texto = self.rodar("--teste", "--lembrete", "vespera", "--rotulo", "SOL-X", "--enviar",
                                agora=quando("2027-01-04T10:00"))
         self.assertIn("não reenvia", texto)
@@ -177,7 +177,7 @@ class TestDisparo(unittest.TestCase):
                                "--rotulo", "SOL-20261229-124-entrada", "--enviar",
                                agora=quando("2027-01-04T10:00"))
         self.assertEqual(rc, 0, texto)
-        self.assertIn("[TESTE]", EvolutionFalsa.enviados[0][2])
+        self.assertTrue(EvolutionFalsa.enviados[0][2].startswith(disparo.AVISO_TESTE))
         self.assertIn("incluído", EvolutionFalsa.enviados[0][2])
         rc, texto = self.rodar("--teste", "--lembrete", "alteracao", "--cenario-alteracao", "dispensa",
                                "--rotulo", "SOL-20261229-124-dispensa", "--enviar",
