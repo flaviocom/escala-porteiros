@@ -9,7 +9,7 @@
  * Só o ADMINISTRADOR muda de casa. A escala pública continua no github.io, porque é o link que as
  * pessoas já receberam e porque ela não pode depender do servidor do administrador estar no ar.
  *
- * O endereço é configuração de implantação (`VITE_ENDERECO_ADMIN`, em `.env.production`), não
+ * O endereço é configuração de implantação (`VITE_ENDERECO_ADMIN`, no `define` do `vite.config.ts`), não
  * texto do cliente no código: a trilha genérica não define a variável e não redireciona nada.
  */
 export const ENDERECO_ADMIN: string = import.meta.env.VITE_ENDERECO_ADMIN ?? ''

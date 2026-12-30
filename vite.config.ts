@@ -27,6 +27,11 @@ export default defineConfig(({ mode }) => {
   return {
   base: GENERICO ? '/escala-porteiros/generico/' : '/escala-porteiros/',
   publicDir: GENERICO ? 'public-generico' : 'public',
+  // Endereço único do administrador (SOL-20261229-147): o link antigo do github.io com #/admin
+  // redireciona para ele. Configuração de implantação da trilha principal; a genérica não tem.
+  define: {
+    'import.meta.env.VITE_ENDERECO_ADMIN': JSON.stringify(GENERICO ? '' : 'https://porteiros.charmway.com.br/'),
+  },
   plugins: [react(), {
     name: 'trava-dados-privados-na-publicacao',
     buildStart() {
