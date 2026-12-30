@@ -27,7 +27,3 @@ export function consumirCodigoDeAcesso(): string | null {
   pendente = null
   return c
 }
-
-export function haCodigoPendente(): boolean {
-  return pendente !== null
-}
