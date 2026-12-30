@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { consultarSessaoAdmin, pedirCodigoAdmin, sairAdmin } from './api-admin'
+import { consultarSessaoAdmin, pedirCodigoAdmin, publicarArquivoRemoto, sairAdmin } from './api-admin'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -24,4 +24,13 @@ describe('acesso do administrador pela sessão segura', () => {
     await sairAdmin()
     expect(requisicao).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }))
   })
+})
+it('só confirma o ensaio se o servidor não gravou e conferiu as duas cópias', async () => {
+  const enviar = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ok: true, dryRun: true, commits: [], arquivosConferidos: 2 }))
+    .mockResolvedValueOnce(Response.json({ ok: true, commits: [] }))
+  vi.stubGlobal('fetch', enviar)
+  await expect(publicarArquivoRemoto('blocos.json', {}, 'ensaio', true)).resolves.toMatchObject({ ok: true })
+  expect(JSON.parse(enviar.mock.calls[0][1].body).dryRun).toBe(true)
+  await expect(publicarArquivoRemoto('blocos.json', {}, 'ensaio', true)).rejects.toThrow(/simulação/)
 })
