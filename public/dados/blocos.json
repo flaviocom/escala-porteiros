@@ -1606,7 +1606,7 @@
     {
       "id": "bloco-2026-11-04-2027-12-31",
       "inicio": "2026-11-04",
-      "fim": "2027-12-31",
+      "fim": "2026-12-31",
       "geradoEm": "2026-11-03",
       "origem": "algoritmo",
       "pisoAlcancado": 4,
@@ -2193,35 +2193,668 @@
             "isac"
           ],
           "capacidade": 3
+        }
+      ],
+      "recortado": true
+    },
+    {
+      "id": "bloco-2027-01-01-2027-12-31",
+      "inicio": "2027-01-01",
+      "fim": "2027-12-31",
+      "geradoEm": "2026-12-30",
+      "origem": "algoritmo",
+      "pisoAlcancado": 7,
+      "pisoMinimo": 2,
+      "fronteiraDeTras": {
+        "ultima": {
+          "williams": "2026-12-12",
+          "carlos_henrique": "2026-12-26",
+          "donizete": "2026-12-30",
+          "adilson": "2026-12-06",
+          "eduardo": "2026-07-26",
+          "elson": "2026-12-26",
+          "thiago": "2026-08-05",
+          "flavio": "2026-12-30",
+          "isac": "2026-12-30",
+          "leandro": "2026-12-26",
+          "lucas": "2026-12-27",
+          "luis_henrique": "2026-12-27",
+          "luiz_felipe": "2026-12-27",
+          "luiz_cezar": "2026-12-27",
+          "marcos": "2026-12-27",
+          "vicente": "2026-12-27"
         },
-        {
-          "data": "2027-01-02",
-          "tipo": "TARDE",
-          "pessoas": [
-            "williams",
-            "carlos_henrique",
-            "elson"
+        "porMes": {
+          "williams": {
+            "2026-03": 3,
+            "2026-04": 3,
+            "2026-05": 3,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 3,
+            "2026-09": 3,
+            "2026-10": 3,
+            "2026-11": 3,
+            "2026-12": 3
+          },
+          "carlos_henrique": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 5,
+            "2026-06": 2,
+            "2026-07": 4,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 5,
+            "2026-12": 4
+          },
+          "donizete": {
+            "2026-03": 4,
+            "2026-04": 4,
+            "2026-05": 3,
+            "2026-06": 3,
+            "2026-07": 4,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 5,
+            "2026-12": 5
+          },
+          "adilson": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 5,
+            "2026-06": 2,
+            "2026-07": 4,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 1,
+            "2026-12": 1
+          },
+          "eduardo": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 4
+          },
+          "elson": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "thiago": {
+            "2026-03": 2,
+            "2026-04": 2,
+            "2026-05": 2,
+            "2026-06": 2,
+            "2026-07": 2,
+            "2026-08": 1
+          },
+          "flavio": {
+            "2026-03": 4,
+            "2026-04": 4,
+            "2026-05": 3,
+            "2026-06": 3,
+            "2026-07": 4,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 5,
+            "2026-12": 4
+          },
+          "isac": {
+            "2026-03": 4,
+            "2026-04": 4,
+            "2026-05": 3,
+            "2026-06": 3,
+            "2026-07": 4,
+            "2026-08": 3,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 5
+          },
+          "leandro": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 4,
+            "2026-08": 3,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "lucas": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "luis_henrique": {
+            "2026-03": 4,
+            "2026-04": 3,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "luiz_felipe": {
+            "2026-03": 3,
+            "2026-04": 4,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "luiz_cezar": {
+            "2026-03": 3,
+            "2026-04": 4,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 4,
+            "2026-11": 4,
+            "2026-12": 4
+          },
+          "marcos": {
+            "2026-03": 3,
+            "2026-04": 4,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 4,
+            "2026-10": 3,
+            "2026-11": 5,
+            "2026-12": 4
+          },
+          "vicente": {
+            "2026-03": 3,
+            "2026-04": 4,
+            "2026-05": 4,
+            "2026-06": 3,
+            "2026-07": 3,
+            "2026-08": 4,
+            "2026-09": 3,
+            "2026-10": 4,
+            "2026-11": 5,
+            "2026-12": 4
+          }
+        }
+      },
+      "rodizio": {
+        "peso": 2,
+        "historico": {
+          "adilson": [
+            "2026-07-05",
+            "2026-07-12",
+            "2026-07-19",
+            "2026-07-26",
+            "2026-08-02",
+            "2026-08-09",
+            "2026-08-23",
+            "2026-08-30",
+            "2026-09-06",
+            "2026-09-13",
+            "2026-09-20",
+            "2026-09-27",
+            "2026-10-04",
+            "2026-10-11",
+            "2026-10-18",
+            "2026-10-25",
+            "2026-11-01",
+            "2026-12-06"
           ],
-          "capacidade": 3,
-          "rotulo": "ENSAIO"
-        },
+          "carlos_henrique": [
+            "2026-07-04",
+            "2026-07-11",
+            "2026-07-19",
+            "2026-07-26",
+            "2026-08-02",
+            "2026-08-09",
+            "2026-08-22",
+            "2026-08-29",
+            "2026-09-05",
+            "2026-09-12",
+            "2026-09-19",
+            "2026-09-26",
+            "2026-10-03",
+            "2026-10-10",
+            "2026-10-18",
+            "2026-10-25",
+            "2026-11-01",
+            "2026-11-08",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-05",
+            "2026-12-12",
+            "2026-12-19",
+            "2026-12-26"
+          ],
+          "donizete": [
+            "2026-07-11",
+            "2026-07-19",
+            "2026-07-26",
+            "2026-08-02",
+            "2026-08-12",
+            "2026-08-23",
+            "2026-08-30",
+            "2026-09-05",
+            "2026-09-09",
+            "2026-09-16",
+            "2026-09-26",
+            "2026-10-03",
+            "2026-10-10",
+            "2026-10-18",
+            "2026-10-25",
+            "2026-11-01",
+            "2026-11-08",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-05",
+            "2026-12-09",
+            "2026-12-16",
+            "2026-12-23",
+            "2026-12-30"
+          ],
+          "eduardo": [
+            "2026-07-04",
+            "2026-07-12",
+            "2026-07-19",
+            "2026-07-26"
+          ],
+          "elson": [
+            "2026-07-04",
+            "2026-07-12",
+            "2026-07-19",
+            "2026-08-01",
+            "2026-08-08",
+            "2026-08-15",
+            "2026-08-23",
+            "2026-09-05",
+            "2026-09-12",
+            "2026-09-20",
+            "2026-09-27",
+            "2026-10-03",
+            "2026-10-11",
+            "2026-10-18",
+            "2026-10-25",
+            "2026-11-07",
+            "2026-11-14",
+            "2026-11-21",
+            "2026-11-28",
+            "2026-12-05",
+            "2026-12-12",
+            "2026-12-19",
+            "2026-12-26"
+          ],
+          "flavio": [
+            "2026-07-04",
+            "2026-07-12",
+            "2026-07-19",
+            "2026-07-29",
+            "2026-08-05",
+            "2026-08-15",
+            "2026-08-23",
+            "2026-08-30",
+            "2026-09-06",
+            "2026-09-13",
+            "2026-09-20",
+            "2026-09-27",
+            "2026-10-04",
+            "2026-10-11",
+            "2026-10-18",
+            "2026-10-25",
+            "2026-11-04",
+            "2026-11-08",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-06",
+            "2026-12-16",
+            "2026-12-23",
+            "2026-12-30"
+          ],
+          "isac": [
+            "2026-07-04",
+            "2026-07-12",
+            "2026-07-22",
+            "2026-07-29",
+            "2026-08-08",
+            "2026-08-15",
+            "2026-08-26",
+            "2026-09-02",
+            "2026-09-09",
+            "2026-09-19",
+            "2026-09-26",
+            "2026-10-03",
+            "2026-10-11",
+            "2026-10-18",
+            "2026-10-28",
+            "2026-11-04",
+            "2026-11-08",
+            "2026-11-18",
+            "2026-11-25",
+            "2026-12-02",
+            "2026-12-09",
+            "2026-12-16",
+            "2026-12-23",
+            "2026-12-30"
+          ],
+          "leandro": [
+            "2026-07-05",
+            "2026-07-12",
+            "2026-07-22",
+            "2026-07-29",
+            "2026-08-08",
+            "2026-08-19",
+            "2026-08-26",
+            "2026-09-02",
+            "2026-09-09",
+            "2026-09-19",
+            "2026-09-27",
+            "2026-10-04",
+            "2026-10-11",
+            "2026-10-21",
+            "2026-10-28",
+            "2026-11-04",
+            "2026-11-11",
+            "2026-11-18",
+            "2026-11-25",
+            "2026-12-02",
+            "2026-12-09",
+            "2026-12-19",
+            "2026-12-26"
+          ],
+          "lucas": [
+            "2026-07-05",
+            "2026-07-15",
+            "2026-07-22",
+            "2026-08-01",
+            "2026-08-09",
+            "2026-08-19",
+            "2026-08-26",
+            "2026-09-05",
+            "2026-09-13",
+            "2026-09-20",
+            "2026-09-27",
+            "2026-10-04",
+            "2026-10-14",
+            "2026-10-21",
+            "2026-10-28",
+            "2026-11-07",
+            "2026-11-11",
+            "2026-11-18",
+            "2026-11-25",
+            "2026-12-05",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "luis_henrique": [
+            "2026-07-05",
+            "2026-07-15",
+            "2026-07-25",
+            "2026-08-01",
+            "2026-08-09",
+            "2026-08-19",
+            "2026-08-29",
+            "2026-09-05",
+            "2026-09-13",
+            "2026-09-20",
+            "2026-09-27",
+            "2026-10-04",
+            "2026-10-14",
+            "2026-10-21",
+            "2026-10-31",
+            "2026-11-07",
+            "2026-11-14",
+            "2026-11-21",
+            "2026-11-28",
+            "2026-12-05",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "luiz_cezar": [
+            "2026-07-08",
+            "2026-07-18",
+            "2026-07-25",
+            "2026-08-01",
+            "2026-08-09",
+            "2026-08-22",
+            "2026-08-29",
+            "2026-09-05",
+            "2026-09-13",
+            "2026-09-20",
+            "2026-09-30",
+            "2026-10-04",
+            "2026-10-14",
+            "2026-10-24",
+            "2026-10-31",
+            "2026-11-07",
+            "2026-11-14",
+            "2026-11-21",
+            "2026-11-28",
+            "2026-12-05",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "luiz_felipe": [
+            "2026-07-05",
+            "2026-07-15",
+            "2026-07-25",
+            "2026-08-01",
+            "2026-08-09",
+            "2026-08-22",
+            "2026-08-30",
+            "2026-09-06",
+            "2026-09-13",
+            "2026-09-23",
+            "2026-09-30",
+            "2026-10-07",
+            "2026-10-17",
+            "2026-10-24",
+            "2026-10-31",
+            "2026-11-07",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-06",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "marcos": [
+            "2026-07-08",
+            "2026-07-18",
+            "2026-07-26",
+            "2026-08-02",
+            "2026-08-12",
+            "2026-08-23",
+            "2026-08-30",
+            "2026-09-06",
+            "2026-09-16",
+            "2026-09-23",
+            "2026-09-30",
+            "2026-10-07",
+            "2026-10-17",
+            "2026-10-24",
+            "2026-11-01",
+            "2026-11-08",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-06",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "thiago": [
+            "2026-07-08",
+            "2026-08-05"
+          ],
+          "vicente": [
+            "2026-07-11",
+            "2026-07-18",
+            "2026-07-26",
+            "2026-08-02",
+            "2026-08-12",
+            "2026-08-23",
+            "2026-08-30",
+            "2026-09-06",
+            "2026-09-16",
+            "2026-09-23",
+            "2026-10-03",
+            "2026-10-10",
+            "2026-10-17",
+            "2026-10-25",
+            "2026-11-01",
+            "2026-11-08",
+            "2026-11-15",
+            "2026-11-22",
+            "2026-11-29",
+            "2026-12-06",
+            "2026-12-13",
+            "2026-12-20",
+            "2026-12-27"
+          ],
+          "williams": [
+            "2026-07-04",
+            "2026-07-05",
+            "2026-08-01",
+            "2026-08-02",
+            "2026-08-05",
+            "2026-09-02",
+            "2026-09-06",
+            "2026-09-12",
+            "2026-10-03",
+            "2026-10-07",
+            "2026-10-11",
+            "2026-11-01",
+            "2026-11-07",
+            "2026-11-11",
+            "2026-12-02",
+            "2026-12-06",
+            "2026-12-12"
+          ]
+        }
+      },
+      "elenco": [
+        "adilson",
+        "carlos_henrique",
+        "donizete",
+        "elson",
+        "flavio",
+        "isac",
+        "leandro",
+        "lucas",
+        "luis_henrique",
+        "luiz_felipe",
+        "luiz_cezar",
+        "marcos",
+        "vicente",
+        "williams"
+      ],
+      "malha": {
+        "regras": [
+          {
+            "diaSemana": 0,
+            "turnos": [
+              "MANHA"
+            ],
+            "capacidade": 3
+          },
+          {
+            "diaSemana": 0,
+            "turnos": [
+              "NOITE"
+            ],
+            "capacidade": 3
+          },
+          {
+            "diaSemana": 3,
+            "turnos": [
+              "NOITE"
+            ],
+            "capacidade": 2
+          },
+          {
+            "diaSemana": 6,
+            "turnos": [
+              "NOITE"
+            ],
+            "capacidade": 2
+          },
+          {
+            "diaSemana": 6,
+            "turnos": [
+              "TARDE"
+            ],
+            "somenteOcorrencia": 1,
+            "rotulo": "ENSAIO",
+            "capacidade": 2
+          }
+        ],
+        "excecoes": [
+          {
+            "tipo": "mover",
+            "data": "2027-01-02",
+            "para": "2027-01-16",
+            "turno": "TARDE",
+            "rotulo": "ENSAIO",
+            "motivo": "Comunicado do cooperador: Ensaio Local de janeiro/2027 no 3º sábado"
+          }
+        ]
+      },
+      "turnos": [
         {
           "data": "2027-01-02",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "williams",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-03",
           "tipo": "MANHA",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "carlos_henrique",
+            "elson",
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -2230,8 +2863,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "vicente",
-            "donizete"
+            "lucas",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -2239,39 +2872,37 @@
           "data": "2027-01-06",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "flavio",
-            "isac"
+            "luiz_felipe",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-09",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "elson",
+            "vicente",
+            "donizete"
+          ],
+          "capacidade": 2
+        },
+        {
+          "data": "2027-01-10",
+          "tipo": "MANHA",
+          "pessoas": [
+            "isac",
+            "williams",
             "leandro"
           ],
           "capacidade": 3
         },
         {
           "data": "2027-01-10",
-          "tipo": "MANHA",
-          "pessoas": [
-            "williams",
-            "lucas",
-            "luis_henrique"
-          ],
-          "capacidade": 3
-        },
-        {
-          "data": "2027-01-10",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "carlos_henrique",
+            "elson",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -2279,29 +2910,37 @@
           "data": "2027-01-13",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "donizete",
-            "flavio"
+            "luis_henrique",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
+        },
+        {
+          "data": "2027-01-16",
+          "tipo": "TARDE",
+          "pessoas": [
+            "lucas",
+            "luiz_felipe"
+          ],
+          "capacidade": 2,
+          "rotulo": "ENSAIO"
         },
         {
           "data": "2027-01-16",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "carlos_henrique",
-            "elson"
+            "marcos",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-17",
           "tipo": "MANHA",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "williams",
+            "isac",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -2309,9 +2948,9 @@
           "data": "2027-01-17",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "vicente",
+            "elson",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -2319,29 +2958,27 @@
           "data": "2027-01-20",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "donizete",
-            "flavio"
+            "flavio",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-23",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "elson",
-            "isac"
+            "lucas",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-24",
           "tipo": "MANHA",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "luiz_cezar",
+            "donizete",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -2349,9 +2986,9 @@
           "data": "2027-01-24",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "isac",
+            "leandro",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -2359,29 +2996,27 @@
           "data": "2027-01-27",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "donizete",
-            "flavio"
+            "flavio",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-30",
           "tipo": "NOITE",
           "pessoas": [
             "carlos_henrique",
-            "elson",
-            "isac"
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-01-31",
           "tipo": "MANHA",
           "pessoas": [
-            "leandro",
             "lucas",
-            "luis_henrique"
+            "marcos",
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -2389,9 +3024,9 @@
           "data": "2027-01-31",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
+            "donizete",
             "luiz_felipe",
-            "marcos"
+            "isac"
           ],
           "capacidade": 3
         },
@@ -2400,39 +3035,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "vicente",
-            "donizete"
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-06",
           "tipo": "TARDE",
           "pessoas": [
             "flavio",
-            "carlos_henrique",
-            "elson"
+            "leandro"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-02-06",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "luis_henrique",
+            "carlos_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-07",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "luis_henrique",
-            "luiz_cezar"
+            "elson",
+            "lucas",
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -2441,8 +3073,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "luiz_felipe",
-            "marcos"
+            "luiz_cezar",
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -2450,29 +3082,27 @@
           "data": "2027-02-10",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "donizete",
-            "flavio"
+            "luiz_felipe",
+            "williams"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-13",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "carlos_henrique",
-            "elson"
+            "isac",
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-14",
           "tipo": "MANHA",
           "pessoas": [
-            "isac",
+            "carlos_henrique",
             "leandro",
-            "lucas"
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -2480,9 +3110,9 @@
           "data": "2027-02-14",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "elson",
+            "flavio",
+            "lucas"
           ],
           "capacidade": 3
         },
@@ -2490,29 +3120,27 @@
           "data": "2027-02-17",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "donizete"
+            "donizete",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-20",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "carlos_henrique",
-            "elson"
+            "marcos",
+            "williams"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-21",
           "tipo": "MANHA",
           "pessoas": [
             "isac",
-            "leandro",
-            "lucas"
+            "luiz_felipe",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -2520,9 +3148,9 @@
           "data": "2027-02-21",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "leandro",
+            "vicente",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -2530,29 +3158,27 @@
           "data": "2027-02-24",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "donizete"
+            "flavio",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-27",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "elson",
-            "flavio"
+            "donizete",
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-02-28",
           "tipo": "MANHA",
           "pessoas": [
+            "luiz_cezar",
             "isac",
-            "leandro",
-            "lucas"
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -2560,9 +3186,9 @@
           "data": "2027-02-28",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "luiz_felipe",
+            "carlos_henrique",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -2571,39 +3197,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "marcos",
             "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-06",
           "tipo": "TARDE",
           "pessoas": [
-            "donizete",
-            "carlos_henrique",
-            "elson"
+            "flavio",
+            "lucas"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-03-06",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "luis_henrique",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-07",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "lucas",
-            "luis_henrique"
+            "elson",
+            "luiz_cezar",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -2612,7 +3235,7 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "luiz_cezar",
+            "marcos",
             "luiz_felipe"
           ],
           "capacidade": 3
@@ -2621,29 +3244,27 @@
           "data": "2027-03-10",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "donizete"
+            "williams",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-13",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "carlos_henrique",
-            "elson"
+            "vicente",
+            "carlos_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-14",
           "tipo": "MANHA",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "donizete",
+            "luis_henrique",
+            "lucas"
           ],
           "capacidade": 3
         },
@@ -2651,8 +3272,8 @@
           "data": "2027-03-14",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
+            "elson",
+            "flavio",
             "luiz_cezar"
           ],
           "capacidade": 3
@@ -2662,28 +3283,26 @@
           "tipo": "NOITE",
           "pessoas": [
             "luiz_felipe",
-            "marcos",
-            "vicente"
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-20",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "carlos_henrique",
-            "elson"
+            "isac",
+            "williams"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-21",
           "tipo": "MANHA",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "carlos_henrique",
+            "leandro",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -2691,9 +3310,9 @@
           "data": "2027-03-21",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
             "luis_henrique",
-            "luiz_cezar"
+            "donizete",
+            "lucas"
           ],
           "capacidade": 3
         },
@@ -2701,28 +3320,26 @@
           "data": "2027-03-24",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "flavio",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-27",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
-            "elson"
+            "elson",
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-03-28",
           "tipo": "MANHA",
           "pessoas": [
-            "flavio",
             "isac",
+            "marcos",
             "leandro"
           ],
           "capacidade": 3
@@ -2731,9 +3348,9 @@
           "data": "2027-03-28",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "carlos_henrique",
+            "vicente",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -2741,40 +3358,37 @@
           "data": "2027-03-31",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "donizete",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-03",
           "tipo": "TARDE",
           "pessoas": [
             "williams",
-            "carlos_henrique",
-            "donizete"
+            "flavio"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-04-03",
           "tipo": "NOITE",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "luiz_cezar",
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-04",
           "tipo": "MANHA",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "elson",
+            "isac",
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -2783,8 +3397,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "luiz_cezar",
-            "luiz_felipe"
+            "leandro",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -2792,29 +3406,27 @@
           "data": "2027-04-07",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "marcos",
-            "vicente"
+            "vicente",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-10",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
-            "elson"
+            "williams",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-11",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
+            "lucas",
             "flavio",
-            "isac"
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -2822,9 +3434,9 @@
           "data": "2027-04-11",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "elson",
+            "luiz_felipe",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -2832,29 +3444,27 @@
           "data": "2027-04-14",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "marcos",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-17",
           "tipo": "NOITE",
           "pessoas": [
             "vicente",
-            "carlos_henrique",
-            "donizete"
+            "williams"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-18",
           "tipo": "MANHA",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "luis_henrique",
+            "donizete",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -2862,9 +3472,9 @@
           "data": "2027-04-18",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
+            "flavio",
             "lucas",
-            "luis_henrique"
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -2872,29 +3482,27 @@
           "data": "2027-04-21",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
             "luiz_felipe",
-            "marcos"
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-24",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "marcos",
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-04-25",
           "tipo": "MANHA",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "leandro",
+            "vicente",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -2902,9 +3510,9 @@
           "data": "2027-04-25",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "donizete",
+            "carlos_henrique",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -2912,40 +3520,37 @@
           "data": "2027-04-28",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "lucas",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-01",
           "tipo": "TARDE",
           "pessoas": [
             "williams",
-            "vicente",
-            "carlos_henrique"
+            "isac"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-05-01",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "luiz_felipe",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-02",
           "tipo": "MANHA",
           "pessoas": [
-            "isac",
+            "elson",
             "leandro",
-            "lucas"
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -2955,7 +3560,7 @@
           "pessoas": [
             "adilson",
             "luis_henrique",
-            "luiz_cezar"
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -2963,29 +3568,27 @@
           "data": "2027-05-05",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "luiz_felipe",
-            "marcos"
+            "flavio",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-08",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "williams",
+            "carlos_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-09",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
+            "isac",
             "elson",
-            "flavio"
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -2993,9 +3596,9 @@
           "data": "2027-05-09",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "luiz_felipe",
+            "marcos",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -3003,29 +3606,27 @@
           "data": "2027-05-12",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "vicente",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-15",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "flavio",
+            "williams"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-16",
           "tipo": "MANHA",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "carlos_henrique",
+            "lucas",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3034,8 +3635,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "isac",
-            "leandro",
-            "lucas"
+            "elson",
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -3043,39 +3644,37 @@
           "data": "2027-05-19",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "luiz_felipe",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-22",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
             "vicente",
+            "leandro"
+          ],
+          "capacidade": 2
+        },
+        {
+          "data": "2027-05-23",
+          "tipo": "MANHA",
+          "pessoas": [
+            "flavio",
+            "donizete",
             "carlos_henrique"
           ],
           "capacidade": 3
         },
         {
           "data": "2027-05-23",
-          "tipo": "MANHA",
-          "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
-          ],
-          "capacidade": 3
-        },
-        {
-          "data": "2027-05-23",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "lucas",
+            "luis_henrique",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -3083,29 +3682,27 @@
           "data": "2027-05-26",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
             "luiz_cezar",
             "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-29",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "elson",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-05-30",
           "tipo": "MANHA",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "vicente",
+            "flavio",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -3113,8 +3710,8 @@
           "data": "2027-05-30",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
+            "donizete",
+            "carlos_henrique",
             "lucas"
           ],
           "capacidade": 3
@@ -3124,39 +3721,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "luis_henrique",
-            "luiz_cezar"
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-05",
           "tipo": "TARDE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "luis_henrique",
+            "luiz_cezar"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-06-05",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
+            "luiz_felipe",
             "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-06",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "flavio",
-            "isac"
+            "marcos",
+            "vicente",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -3166,7 +3760,7 @@
           "pessoas": [
             "adilson",
             "leandro",
-            "lucas"
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -3174,29 +3768,27 @@
           "data": "2027-06-09",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "williams",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-12",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "marcos",
-            "vicente"
+            "carlos_henrique",
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-13",
           "tipo": "MANHA",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
-            "elson"
+            "elson",
+            "luiz_felipe",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3204,9 +3796,9 @@
           "data": "2027-06-13",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "luiz_cezar",
+            "marcos",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -3214,29 +3806,27 @@
           "data": "2027-06-16",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "williams",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-19",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "donizete",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-20",
           "tipo": "MANHA",
           "pessoas": [
             "carlos_henrique",
-            "donizete",
-            "elson"
+            "lucas",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -3244,9 +3834,9 @@
           "data": "2027-06-20",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "elson",
+            "luiz_felipe",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3254,29 +3844,27 @@
           "data": "2027-06-23",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "luiz_cezar",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-26",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "vicente",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-06-27",
           "tipo": "MANHA",
           "pessoas": [
-            "carlos_henrique",
             "donizete",
-            "elson"
+            "leandro",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -3284,9 +3872,9 @@
           "data": "2027-06-27",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
+            "lucas",
             "isac",
-            "leandro"
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3294,40 +3882,37 @@
           "data": "2027-06-30",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
             "luis_henrique",
             "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-03",
           "tipo": "TARDE",
           "pessoas": [
             "williams",
-            "luiz_felipe",
-            "marcos"
+            "elson"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-07-03",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "marcos",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-04",
           "tipo": "MANHA",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "vicente",
+            "donizete",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -3336,7 +3921,7 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "leandro",
+            "carlos_henrique",
             "lucas"
           ],
           "capacidade": 3
@@ -3345,29 +3930,27 @@
           "data": "2027-07-07",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "luis_henrique",
-            "luiz_cezar"
+            "isac",
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-10",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "williams",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-11",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "carlos_henrique",
-            "donizete"
+            "flavio",
+            "marcos",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -3375,9 +3958,9 @@
           "data": "2027-07-11",
           "tipo": "NOITE",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "luiz_cezar",
+            "vicente",
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -3386,28 +3969,26 @@
           "tipo": "NOITE",
           "pessoas": [
             "leandro",
-            "lucas",
-            "luis_henrique"
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-17",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "williams",
+            "carlos_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-18",
           "tipo": "MANHA",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "luiz_felipe",
+            "luis_henrique",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -3415,9 +3996,9 @@
           "data": "2027-07-18",
           "tipo": "NOITE",
           "pessoas": [
+            "isac",
             "elson",
-            "flavio",
-            "isac"
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -3425,29 +4006,27 @@
           "data": "2027-07-21",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "luiz_cezar",
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-24",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "donizete",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-25",
           "tipo": "MANHA",
           "pessoas": [
-            "vicente",
             "carlos_henrique",
-            "donizete"
+            "lucas",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3455,9 +4034,9 @@
           "data": "2027-07-25",
           "tipo": "NOITE",
           "pessoas": [
+            "luis_henrique",
             "elson",
-            "flavio",
-            "isac"
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -3465,29 +4044,27 @@
           "data": "2027-07-28",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "lucas",
-            "luis_henrique"
+            "isac",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-07-31",
           "tipo": "NOITE",
           "pessoas": [
             "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-01",
           "tipo": "MANHA",
           "pessoas": [
             "williams",
-            "vicente",
-            "carlos_henrique"
+            "donizete",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -3496,8 +4073,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "donizete",
-            "elson"
+            "carlos_henrique",
+            "lucas"
           ],
           "capacidade": 3
         },
@@ -3506,39 +4083,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "flavio",
-            "isac",
-            "leandro"
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-07",
           "tipo": "TARDE",
           "pessoas": [
-            "williams",
-            "lucas",
-            "luis_henrique"
+            "elson",
+            "luiz_felipe"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-08-07",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
+            "isac",
             "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-08",
           "tipo": "MANHA",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "williams",
+            "luiz_cezar",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -3546,9 +4120,9 @@
           "data": "2027-08-08",
           "tipo": "NOITE",
           "pessoas": [
-            "elson",
-            "flavio",
-            "isac"
+            "donizete",
+            "leandro",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -3556,29 +4130,27 @@
           "data": "2027-08-11",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "leandro",
-            "lucas"
+            "lucas",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-14",
           "tipo": "NOITE",
           "pessoas": [
             "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-15",
           "tipo": "MANHA",
           "pessoas": [
+            "williams",
             "marcos",
-            "vicente",
-            "carlos_henrique"
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3586,9 +4158,9 @@
           "data": "2027-08-15",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "isac",
+            "luiz_cezar",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -3596,29 +4168,27 @@
           "data": "2027-08-18",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "donizete",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-21",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "carlos_henrique",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-22",
           "tipo": "MANHA",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "elson",
+            "lucas",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3626,9 +4196,9 @@
           "data": "2027-08-22",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "marcos",
+            "luiz_felipe",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -3636,29 +4206,27 @@
           "data": "2027-08-25",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "luiz_cezar",
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-28",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "donizete",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-08-29",
           "tipo": "MANHA",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "flavio",
+            "carlos_henrique",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -3666,9 +4234,9 @@
           "data": "2027-08-29",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "elson",
-            "flavio"
+            "lucas",
+            "luis_henrique",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3677,39 +4245,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "isac",
-            "leandro"
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-04",
           "tipo": "TARDE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
+            "marcos",
             "luiz_cezar"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-09-04",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "vicente",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-05",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "carlos_henrique",
-            "donizete"
+            "leandro",
+            "flavio",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -3719,7 +4284,7 @@
           "pessoas": [
             "adilson",
             "elson",
-            "flavio"
+            "lucas"
           ],
           "capacidade": 3
         },
@@ -3727,27 +4292,25 @@
           "data": "2027-09-08",
           "tipo": "NOITE",
           "pessoas": [
-            "isac",
-            "leandro",
-            "lucas"
+            "williams",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-11",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "luis_henrique",
-            "luiz_cezar"
+            "luiz_felipe",
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-12",
           "tipo": "MANHA",
           "pessoas": [
-            "luiz_felipe",
+            "luiz_cezar",
             "marcos",
             "vicente"
           ],
@@ -3757,9 +4320,9 @@
           "data": "2027-09-12",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
             "donizete",
-            "elson"
+            "leandro",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -3767,29 +4330,27 @@
           "data": "2027-09-15",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "williams",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-18",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "carlos_henrique",
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-19",
           "tipo": "MANHA",
           "pessoas": [
             "luiz_felipe",
-            "marcos",
-            "vicente"
+            "isac",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3797,9 +4358,9 @@
           "data": "2027-09-19",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
-            "elson"
+            "luiz_cezar",
+            "marcos",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -3807,29 +4368,27 @@
           "data": "2027-09-22",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "donizete",
+            "flavio"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-25",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "leandro",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-09-26",
           "tipo": "MANHA",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "elson",
+            "carlos_henrique",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3837,9 +4396,9 @@
           "data": "2027-09-26",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "donizete",
-            "elson"
+            "isac",
+            "luis_henrique",
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -3847,40 +4406,37 @@
           "data": "2027-09-29",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "marcos",
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-02",
           "tipo": "TARDE",
           "pessoas": [
             "williams",
-            "lucas",
-            "luis_henrique"
+            "donizete"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-10-02",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "flavio",
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-03",
           "tipo": "MANHA",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "lucas",
+            "elson",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -3889,8 +4445,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "elson",
-            "flavio"
+            "isac",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -3898,29 +4454,27 @@
           "data": "2027-10-06",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "isac",
-            "leandro"
+            "luis_henrique",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-09",
           "tipo": "NOITE",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "williams",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-10",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "luiz_felipe",
-            "marcos"
+            "vicente",
+            "leandro",
+            "flavio"
           ],
           "capacidade": 3
         },
@@ -3928,9 +4482,9 @@
           "data": "2027-10-10",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "donizete",
+            "lucas",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -3938,29 +4492,27 @@
           "data": "2027-10-13",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
             "isac",
-            "leandro"
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-16",
           "tipo": "NOITE",
           "pessoas": [
-            "elson",
-            "lucas",
-            "luis_henrique"
+            "williams",
+            "carlos_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-17",
           "tipo": "MANHA",
           "pessoas": [
+            "marcos",
             "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -3969,8 +4521,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "vicente",
-            "carlos_henrique",
-            "donizete"
+            "flavio",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -3978,29 +4530,27 @@
           "data": "2027-10-20",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "donizete",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-23",
           "tipo": "NOITE",
           "pessoas": [
             "elson",
-            "lucas",
-            "luis_henrique"
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-24",
           "tipo": "MANHA",
           "pessoas": [
-            "luiz_cezar",
+            "carlos_henrique",
             "luiz_felipe",
-            "marcos"
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -4008,9 +4558,9 @@
           "data": "2027-10-24",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "marcos",
+            "luis_henrique",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -4019,28 +4569,26 @@
           "tipo": "NOITE",
           "pessoas": [
             "flavio",
-            "isac",
             "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-30",
           "tipo": "NOITE",
           "pessoas": [
-            "elson",
-            "lucas",
-            "luis_henrique"
+            "donizete",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-10-31",
           "tipo": "MANHA",
           "pessoas": [
-            "luiz_cezar",
-            "luiz_felipe",
-            "marcos"
+            "elson",
+            "isac",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -4048,9 +4596,9 @@
           "data": "2027-10-31",
           "tipo": "NOITE",
           "pessoas": [
-            "vicente",
-            "carlos_henrique",
-            "donizete"
+            "luiz_felipe",
+            "luiz_cezar",
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -4059,39 +4607,36 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "flavio",
-            "isac"
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-06",
           "tipo": "TARDE",
           "pessoas": [
-            "leandro",
-            "elson",
-            "lucas"
+            "vicente",
+            "flavio"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
           "data": "2027-11-06",
           "tipo": "NOITE",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "leandro",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-07",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "marcos",
-            "vicente"
+            "lucas",
+            "elson",
+            "isac"
           ],
           "capacidade": 3
         },
@@ -4101,7 +4646,7 @@
           "pessoas": [
             "adilson",
             "carlos_henrique",
-            "donizete"
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -4109,29 +4654,27 @@
           "data": "2027-11-10",
           "tipo": "NOITE",
           "pessoas": [
-            "flavio",
-            "isac",
-            "leandro"
+            "williams",
+            "luiz_cezar"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-13",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "elson",
-            "lucas"
+            "marcos",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-14",
           "tipo": "MANHA",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "donizete",
+            "leandro",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -4139,9 +4682,9 @@
           "data": "2027-11-14",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "flavio",
+            "lucas",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -4149,29 +4692,27 @@
           "data": "2027-11-17",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "flavio",
+            "williams",
             "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-20",
           "tipo": "NOITE",
           "pessoas": [
-            "leandro",
-            "elson",
-            "lucas"
+            "carlos_henrique",
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-21",
           "tipo": "MANHA",
           "pessoas": [
-            "luis_henrique",
             "luiz_cezar",
-            "luiz_felipe"
+            "luis_henrique",
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -4179,9 +4720,9 @@
           "data": "2027-11-21",
           "tipo": "NOITE",
           "pessoas": [
-            "marcos",
-            "vicente",
-            "carlos_henrique"
+            "donizete",
+            "leandro",
+            "vicente"
           ],
           "capacidade": 3
         },
@@ -4189,29 +4730,27 @@
           "data": "2027-11-24",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
             "flavio",
-            "isac"
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-27",
           "tipo": "NOITE",
           "pessoas": [
             "elson",
-            "leandro",
-            "lucas"
+            "isac"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-11-28",
           "tipo": "MANHA",
           "pessoas": [
-            "luis_henrique",
-            "luiz_cezar",
-            "luiz_felipe"
+            "carlos_henrique",
+            "luiz_felipe",
+            "luis_henrique"
           ],
           "capacidade": 3
         },
@@ -4219,9 +4758,9 @@
           "data": "2027-11-28",
           "tipo": "NOITE",
           "pessoas": [
+            "luiz_cezar",
             "marcos",
-            "vicente",
-            "carlos_henrique"
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -4230,20 +4769,18 @@
           "tipo": "NOITE",
           "pessoas": [
             "williams",
-            "donizete",
-            "flavio"
+            "vicente"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-04",
           "tipo": "TARDE",
           "pessoas": [
-            "isac",
-            "elson",
-            "leandro"
+            "leandro",
+            "flavio"
           ],
-          "capacidade": 3,
+          "capacidade": 2,
           "rotulo": "ENSAIO"
         },
         {
@@ -4251,18 +4788,17 @@
           "tipo": "NOITE",
           "pessoas": [
             "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "elson"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-05",
           "tipo": "MANHA",
           "pessoas": [
-            "williams",
-            "luiz_felipe",
-            "marcos"
+            "isac",
+            "carlos_henrique",
+            "luiz_felipe"
           ],
           "capacidade": 3
         },
@@ -4271,8 +4807,8 @@
           "tipo": "NOITE",
           "pessoas": [
             "adilson",
-            "vicente",
-            "carlos_henrique"
+            "luis_henrique",
+            "luiz_cezar"
           ],
           "capacidade": 3
         },
@@ -4280,29 +4816,27 @@
           "data": "2027-12-08",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "flavio",
-            "isac"
+            "williams",
+            "marcos"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-11",
           "tipo": "NOITE",
           "pessoas": [
-            "williams",
-            "elson",
-            "leandro"
+            "vicente",
+            "donizete"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-12",
           "tipo": "MANHA",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "flavio",
+            "leandro",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -4310,9 +4844,9 @@
           "data": "2027-12-12",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "lucas",
+            "isac",
+            "carlos_henrique"
           ],
           "capacidade": 3
         },
@@ -4320,29 +4854,27 @@
           "data": "2027-12-15",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "flavio",
-            "isac"
+            "williams",
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-18",
           "tipo": "NOITE",
           "pessoas": [
-            "carlos_henrique",
-            "elson",
-            "leandro"
+            "luiz_cezar",
+            "luiz_felipe"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-19",
           "tipo": "MANHA",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "marcos",
+            "vicente",
+            "donizete"
           ],
           "capacidade": 3
         },
@@ -4350,9 +4882,9 @@
           "data": "2027-12-19",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "flavio",
+            "elson",
+            "leandro"
           ],
           "capacidade": 3
         },
@@ -4360,29 +4892,27 @@
           "data": "2027-12-22",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
-            "flavio",
-            "isac"
+            "isac",
+            "lucas"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-25",
           "tipo": "NOITE",
           "pessoas": [
             "carlos_henrique",
-            "elson",
-            "leandro"
+            "luis_henrique"
           ],
-          "capacidade": 3
+          "capacidade": 2
         },
         {
           "data": "2027-12-26",
           "tipo": "MANHA",
           "pessoas": [
-            "lucas",
-            "luis_henrique",
-            "luiz_cezar"
+            "luiz_cezar",
+            "luiz_felipe",
+            "marcos"
           ],
           "capacidade": 3
         },
@@ -4390,9 +4920,9 @@
           "data": "2027-12-26",
           "tipo": "NOITE",
           "pessoas": [
-            "luiz_felipe",
-            "marcos",
-            "vicente"
+            "vicente",
+            "donizete",
+            "elson"
           ],
           "capacidade": 3
         },
@@ -4400,11 +4930,10 @@
           "data": "2027-12-29",
           "tipo": "NOITE",
           "pessoas": [
-            "donizete",
             "flavio",
-            "isac"
+            "leandro"
           ],
-          "capacidade": 3
+          "capacidade": 2
         }
       ]
     }

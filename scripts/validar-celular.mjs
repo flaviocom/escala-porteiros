@@ -18,6 +18,7 @@ import { chromium, devices } from 'playwright'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4303
@@ -28,6 +29,8 @@ const APARELHO = devices['iPhone 13']
 const navegador = await chromium.launch()
 const contexto = await navegador.newContext({ ...APARELHO })
 const pagina = await contexto.newPage()
+// SOL-20261230-11: o login por token saiu com o PR #18; a sessão agora é simulada (dados fictícios, sem rede).
+await simularSessaoAdmin(pagina, { autenticado: true })
 
 const erros = []
 pagina.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()) })
@@ -65,7 +68,7 @@ await conferir('a engrenagem é alcançável no celular', async () => {
 
 await conferir('a área administrativa abre e NÃO rola de lado', async () => {
   await pagina.goto(BASE + '#/admin', { waitUntil: 'networkidle' })
-  await pagina.waitForTimeout(900)
+  await esperarPainel(pagina) // SOL-20261230-11: o painel só abre com a sessão simulada
   const { conteudo, janela } = await rolaDeLado()
   return { ok: conteudo <= janela + 1, detalhe: `conteúdo ${conteudo}px · janela ${janela}px` }
 })
@@ -130,7 +133,7 @@ await conferir('os botões têm alvo de toque de pelo menos 44px — NAS DUAS TE
   // 🔒 Voltar para o admin: os passos seguintes assumem essa tela, e mudar isso em silêncio
   //    reproduziria exatamente o defeito que este bloco existe para consertar.
   await pagina.goto(BASE + '#/admin', { waitUntil: 'networkidle' })
-  await pagina.waitForTimeout(700)
+  await esperarPainel(pagina) // SOL-20261230-11: volta ao painel com a sessão simulada
 
   const pequenos = [...daPublica, ...doAdmin]
   return {
@@ -146,8 +149,10 @@ await conferir('os botões têm alvo de toque de pelo menos 44px — NAS DUAS TE
  * própria régua. Agora o campo é escolhido pelo RÓTULO, que não muda de dono.
  */
 await conferir('dá para digitar no celular sem perder o texto', async () => {
-  const campo = pagina.getByLabel(/Token do GitHub/i).first()
+  // SOL-20261230-11: não há mais campo de token (PR #18); usa-se um campo de texto real do cadastro, em Irmãos e lembretes.
+  const campo = pagina.getByLabel('Nome completo').first()
   await campo.click()
+  await campo.fill('') // SOL-20261230-11: limpa o valor real do cadastro antes do teste, senão o texto soma ao nome
   await campo.type('teste-de-toque-123', { delay: 10 })
   const v = await campo.inputValue()
   return { ok: v === 'teste-de-toque-123', detalhe: v === 'teste-de-toque-123' ? 'o texto chegou inteiro' : `veio "${v}"` }
@@ -164,11 +169,12 @@ await conferir('dá para digitar no celular sem perder o texto', async () => {
  * navegador rolando, não o layout se movendo. Foi assim que a primeira medição errou por 360 px.
  */
 await conferir('o campo em que se digita NÃO se desloca ao redesenhar', async () => {
-  const campo = pagina.getByLabel(/Token do GitHub/i).first()
+  // SOL-20261230-11: mesmo campo de texto do cadastro (no lugar do token, que não existe mais).
+  const campo = pagina.getByLabel('Nome completo').first()
   const onde = () => campo.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
   const antes = await onde()
   await campo.fill('')
-  await campo.type('github_pat_de_teste', { delay: 8 })
+  await campo.type('Nome de teste', { delay: 8 }) // SOL-20261230-11: texto de teste, não token
   await pagina.waitForTimeout(500)
   const desloc = Math.abs((await onde()) - antes)
   return { ok: desloc <= 24, detalhe: `${desloc.toFixed(0)} px de deslocamento (teto: 24)` }

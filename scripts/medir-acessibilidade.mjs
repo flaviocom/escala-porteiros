@@ -39,6 +39,7 @@ import { chromium } from 'playwright'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin } from './_admin-sessao-simulada.mjs' // SOL-20261230-11: sessão simulada para a cena da porta
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4304
@@ -88,7 +89,21 @@ const CENAS = [
     nome: 'porta da área administrativa',
     viewport: { width: 390, height: 844 },
     hash: '#/admin',
-    preparar: async (p) => { await p.waitForTimeout(900) },
+    // SOL-20261230-11: a PORTA é a tela de entrada por código (sem sessão). Antes, a sessão não era
+    // respondida e a tela ficava vazia (4 textos). A sessão simulada SEM login a faz renderizar — e os
+    // critérios desta cena (piso de 10 textos, 3 focáveis, contraste e foco) continuam os mesmos.
+    antes: async (p) => {
+      await simularSessaoAdmin(p, { autenticado: false })
+      // SOL-20261230-35: o pedido de código é SIMULADO — nenhum código sai para o WhatsApp no teste.
+      await p.route('**/api/auth/request-code', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }))
+    },
+    // A porta tem dois estados; o que tem MAIS a medir é o do campo do código (rótulo, campo, dois
+    // botões, ajuda e o caminho de volta). Abre-se esse estado antes de medir — os critérios não mudam.
+    preparar: async (p) => {
+      await p.getByRole('button', { name: /Enviar código pelo WhatsApp/i }).click({ timeout: 5000 })
+      await p.getByLabel(/Código recebido/i).waitFor({ timeout: 5000 })
+      await p.waitForTimeout(600)
+    },
   },
 ]
 
@@ -250,6 +265,8 @@ async function medirFoco(pagina) {
 const porCena = []
 for (const cena of CENAS) {
   const pagina = await navegador.newPage({ viewport: cena.viewport, deviceScaleFactor: 2 })
+  // SOL-20261230-11: a sessão simulada precisa estar registrada ANTES do goto (a rota é lida na 1ª requisição).
+  if (cena.antes) await cena.antes(pagina)
   await pagina.goto(URL + cena.hash, { waitUntil: 'networkidle', timeout: 60_000 })
   await pagina.waitForTimeout(2500)
   await cena.preparar(pagina)

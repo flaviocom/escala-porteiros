@@ -1215,3 +1215,13 @@ repetição de grupos: 32 de 75 formações distintas apareceram três ou mais v
 furos. Testes reportados pela frente de implementação: 36/36 casos de geração, 10/10 de publicação
 interceptada com duas configurações locais iguais e sem publicação real. A leitura SSH da VPS
 conferiu 5/5 arquivos de avisos. O bloco local que já cobre 2027 não foi alterado.
+
+## 30/12/2026 (16:20 SP) · SOL-20261230-35 · Rodízio por dia da semana e tela única da malha
+
+Implementados os 8 pontos da DEC-20261230-17: exceções por data na malha (Ensaio de janeiro/2027 em
+16/01), tela única de dias/turnos/pessoas, continuidade pelo histórico, rodízio por dia da semana como
+peso, Q3 com sequências, estatísticas por dia da semana, cadastro de telefones à vista e o Flavio como
+porteiro nos avisos. Escala de 2027 regerada: maior sequência no mesmo dia de 27 para 4, piso 7,
+passado idêntico ao backup. Testes: 532 casos no vitest e 148 em Python. Skills: padrao-ouro,
+metodo-gauntlet, loop-autonomo, ponytail, impeccable. Detalhe:
+[`docs/RODIZIO_E_EXCECOES.md`](docs/RODIZIO_E_EXCECOES.md).

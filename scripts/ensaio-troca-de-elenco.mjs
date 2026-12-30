@@ -293,8 +293,20 @@ const toleranciaCarga = Math.max(2, Math.ceil(mediaLivres * 0.05))
 provar(`a) equilíbrio entre os ${semRestricao.length} sem restrição (amplitude ≤ ${toleranciaCarga})`, amplitude <= toleranciaCarga,
   `${Math.min(...cargasLivres)} a ${Math.max(...cargasLivres)} turnos — amplitude ${amplitude}`)
 
-/** Cota de quem tem teto: `tetoMensal` × meses em que ele não está ausente o mês inteiro. */
+/**
+ * Cota de quem tem teto: `tetoMensal` × meses em que ele não está ausente o mês inteiro.
+ *
+ * 🔴 Só meses INTEIROS do período (30/12/2026, SOL-20261230-35): quando o fim caiu em 01/05/2027,
+ * maio entrava com a cota cheia por causa de um único dia — sábado, que o irmão de ensaio não pode —
+ * e a promessa reprovava 6 de 8 com o gerador antigo e com o novo. O defeito era da régua.
+ */
+const ultimoDiaDoMesISO = (m) => {
+  const [a, mm] = m.split('-').map(Number)
+  const dias = [31, (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mm - 1]
+  return `${m}-${String(dias).padStart(2, '0')}`
+}
 const mesesDoBloco = [...new Set(r.bloco.turnos.map((t) => t.data.slice(0, 7)))].sort()
+  .filter((m) => `${m}-01` >= r.bloco.inicio && ultimoDiaDoMesISO(m) <= r.bloco.fim)
 const comTeto = novoElencoPessoas.filter((p) => p.ativo && p.restricoes?.tetoMensal != null)
 const aproveitamento = comTeto.map((p) => {
   const mesesUteis = mesesDoBloco.filter(

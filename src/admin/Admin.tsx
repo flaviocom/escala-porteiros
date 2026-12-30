@@ -11,7 +11,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle, CheckCircle, Download, Loader2, LogOut, Plus, RefreshCw,
-  History, RotateCcw, ShieldCheck, Trash2, Upload, X, XCircle,
+  History, RotateCcw, ShieldCheck, Trash2, Upload, Users, X, XCircle,
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { exportarCofre, type Segredos } from './cofre'
@@ -27,14 +27,15 @@ import { construirGrade, diaTemCulto } from '../dominio/malha'
 import { gerarVariasVersoes } from '../dominio/gerador'
 import { distribuir } from '../dominio/estatisticas'
 import { validar, resumir } from '../dominio/validacao'
-import { CATALOGO, menorIntervalo } from '../dominio/regras'
+import { CATALOGO, LIMIAR_SEQUENCIA_NO_DIA, menorIntervalo } from '../dominio/regras'
 import { conferirPorFora } from '../dominio/conferencia-independente'
-import { conferirBuracoNaEscala, conferirPassadoPreservado, conferirReversao, cotaMensalJaPublicada, montarBlocosParaPublicar, proximaEscalaPublicada, cotaMensalPublicadaDepois, publicacaoImpedida, inicioGeravel } from '../dominio/blocos'
+import { conferirBuracoNaEscala, conferirPassadoPreservado, conferirReversao, cotaMensalJaPublicada, montarBlocosParaPublicar, proximaEscalaPublicada, cotaMensalPublicadaDepois, publicacaoImpedida, inicioGeravel, historicoPublicadoAntes } from '../dominio/blocos'
 import { diaDaSemana, diferencaEmDias, ehDataValida, formatarBR, sugerirFim, hojeSaoPaulo, NOMES_DIA, NOMES_DIA_CURTO, somarDias } from '../dominio/datas'
 import { rotulosDosMeses } from '../dominio/rotulos-meses'
 import { AbaAjustar } from './AbaAjustar'
 import { lerRascunho, gravarRascunho, limparRascunho, rascunhoDescartado, type Rascunho } from './rascunho'
-import { aplicarCapacidadesPorTurno, capacidadesDaMalha, mesclarCapacidadesDaMalha } from './capacidades-malha'
+import { aplicarCapacidadesPorTurno, capacidadesDaMalha, malhaDoRascunho } from './capacidades-malha'
+import { EditorDaMalha } from './EditorDaMalha'
 import { arbitrar, auditar, medir, pedirProposta, type Placar, type ProgressoMotor } from './motor'
 import { Sparkles } from 'lucide-react'
 import { sugerirInicioEscala } from './periodo-sugerido'
@@ -227,12 +228,13 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
    * mão, no repositório. Para uma congregação com um administrador técnico ao lado, passava; para
    * um produto vendido, é um recurso que não existe.
    */
-  // A malha segue vindo do publicado. Só as capacidades editáveis do rascunho são combinadas com
-  // ela, para um rascunho antigo não reintroduzir dias ou turnos que já saíram da escala.
+  // Desde a SOL-20261230-35 a malha inteira é editável na tela: o rascunho do dia traz dias, turnos e
+  // exceções. Rascunho do formato anterior (sem `excecoes`) só traz quantidades, combinadas com o
+  // publicado — ver `malhaDoRascunho`.
   const [config, setConfig] = useState<Configuracao>(() => {
     const inicial = rascunhoInicial
-      ? { ...rascunhoInicial.config, malhaPadrao: mesclarCapacidadesDaMalha(dados.config, rascunhoInicial.config).malhaPadrao }
-      : { ...dados.config }
+      ? { ...rascunhoInicial.config, malhaPadrao: malhaDoRascunho(dados.config, rascunhoInicial.config) }
+      : { ...dados.config, malhaPadrao: { ...dados.config.malhaPadrao, excecoes: [...(dados.config.malhaPadrao.excecoes ?? [])] } }
     return aplicarCapacidadesPorTurno(inicial, capacidadesDaMalha(inicial))
   })
   const [blocoNovo, setBlocoNovo] = useState<Bloco | null>(null)
@@ -468,6 +470,17 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
               <button type="button" title="Volta ao início para pedir um novo código" disabled={acessoOcupado} onClick={() => { setCodigoEnviado(false); setCodigoAcesso(''); setErroAcesso('') }} className="min-h-10 w-full rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-700">Enviar outro código</button>
             </form>}
             {erroAcesso && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{erroAcesso}</p>}
+            {/*
+              SOL-20261230-35: a porta só tinha título, uma frase e um botão — sem ajuda e sem caminho de
+              volta. Quem chegou aqui por engano (um irmão procurando a escala) ficava preso.
+            */}
+            <ul aria-label="Como funciona a entrada" className="mt-5 list-inside list-disc space-y-1 text-xs leading-relaxed text-gray-600">
+              <li>O código chega no WhatsApp do administrador em poucos segundos.</li>
+              <li>Ele tem 6 números e serve para uma única entrada.</li>
+              <li>Não chegou? Toque em «Enviar outro código» e use o mais recente.</li>
+              <li>Os telefones ficam só no servidor privado, nunca no site público.</li>
+            </ul>
+            <a href="#/" title="Volta para a escala pública, que não precisa de código" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-indigo-700 hover:text-indigo-900">Ver a escala pública</a>
           </>}
         </section>
       </div>
@@ -483,7 +496,7 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
   ]
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="area-admin min-h-screen bg-gray-50">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -491,6 +504,22 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
             <p className="text-xs text-gray-500">{config.identidade.titulo} · {config.identidade.subtitulo}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {/*
+              🔴 ATALHO DO CADASTRO — SOL-20261230-35. O dono pediu a lista de cadastros "bem explícita e
+              fácil de achar logo na área do administrador", sem procurar outra área. Fica no cabeçalho
+              fixo, visível no computador e no celular, e leva direto à ficha de cada um.
+            */}
+            <button
+              type="button"
+              title={`Abre o cadastro dos ${config.identidade.pessoa.plural.toLocaleLowerCase('pt-BR')}: nome completo, como gostaria de ser chamado, telefone e ID`}
+              onClick={() => {
+                setAba('elenco')
+                setTimeout(() => document.getElementById('cadastro-pessoas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+              }}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700"
+            >
+              <Users className="h-4 w-4" /> <span>Cadastro<span className="hidden sm:inline"> e telefones</span></span>
+            </button>
             <a href="#/" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-3 py-2">
               Ver o site
             </a>
@@ -1368,6 +1397,8 @@ const AbaGerar: React.FC<{
         {
           inicio: deAgora, fim: ate, grade, pessoas, elenco, malha: config.malhaPadrao,
           ultimaEscalaAnterior: fronteiraEm(deAgora),
+          // O histórico real antes do início (SOL-20261230-35): o rodízio por dia da semana não zera.
+          historicoAnterior: historicoPublicadoAntes(dados.blocos, deAgora),
           pisoMinimo: config.pisoMinimo,
           // A cota do mês também atravessa a fronteira — ver `cotaMensalJaPublicada`. Desde 03/11/2026
           // as duas: o que vem antes do início E o que continua publicado depois do fim.
@@ -1445,6 +1476,7 @@ const AbaGerar: React.FC<{
       blocoNovo
         ? validar({
             bloco: blocoNovo, pessoas, ultimaEscalaAnterior: fronteira, config,
+            historicoAnterior: historicoPublicadoAntes(dados.blocos, blocoNovo.inicio),
             // As duas fronteiras: o mês dividido com o que continua no ar, e a escala publicada depois.
             escalasPorMesAnterior: cotaMensalJaPublicada(dados.blocos, blocoNovo.inicio, blocoNovo.fim),
             proximaEscalaPosterior: proximaEscalaPublicada(dados.blocos, blocoNovo.fim),
@@ -1572,42 +1604,15 @@ const AbaGerar: React.FC<{
           </button>
         </div>
         {/*
-          🔴 QUANTAS PESSOAS POR TURNO — pedido do Flavio em 05/08/2026, e é regra de ESCOPO:
-          *"é uma escala genérica, configurável, mas genérica, com intenção de comercialização"*.
-          O número sempre existiu no dado; faltava a porta. Numa portaria de prédio pode ser 1.
+          🔴 TELA ÚNICA DE DIAS, TURNOS, RECORRÊNCIAS, PESSOAS POR SLOT E EXCEÇÕES — SOL-20261230-35.
+          Substitui a lista que só editava a quantidade (SOL-20261229-131): agora dias, turnos, recorrência
+          e exceções por data também são dado editado aqui, sem mexer em arquivo.
         */}
-        <fieldset className="mt-4 rounded-xl border border-gray-200 p-3">
-          <legend className="px-1 text-sm font-semibold text-gray-700">Pessoas necessárias por dia e turno</legend>
-          <p className="mb-3 text-xs text-gray-500">Cada combinação pode ter um número diferente. Vale na próxima geração.</p>
-          <div className="grid max-w-2xl gap-2">
-            {capacidadesDaMalha(config).map((item, indice) => {
-              const ocorrencia = item.somenteOcorrencia ? ` · ${item.somenteOcorrencia}ª ocorrência do mês` : ''
-              const cadencia = item.cadaNDias ? ` · a cada ${item.cadaNDias} dia(s)${item.ancora ? ` desde ${formatarBR(item.ancora)}` : ''}` : ''
-              const nomeTurno = item.rotulo ? `${item.rotulo} (${ROTULO_TURNO[item.turno]})` : ROTULO_TURNO[item.turno]
-              const descricao = `${NOMES_DIA[item.diaSemana]} · ${nomeTurno}${ocorrencia}${cadencia}`
-              return (
-                <label key={item.chave} className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
-                  <span>{descricao}</span>
-                  <CampoInteiro
-                    id={`capacidade-turno-${indice}`}
-                    min={1}
-                    max={Math.max(20, item.capacidade)}
-                    valor={item.capacidade}
-                    title={`Quantidade de pessoas para ${descricao}. Vale na próxima geração.`}
-                    aoMudar={(n) => aoMudarConfig(aplicarCapacidadesPorTurno(
-                      config,
-                      capacidadesDaMalha(config).map((atual) => ({
-                        chave: atual.chave,
-                        capacidade: atual.chave === item.chave ? n : atual.capacidade,
-                      })),
-                    ))}
-                  />
-                </label>
-              )
-            })}
-          </div>
-          <p className="mt-3 text-xs text-gray-500">A escala já publicada mantém o número de pessoas que estava definido ao gerar cada turno.</p>
-        </fieldset>
+        <EditorDaMalha
+          malha={config.malhaPadrao}
+          capacidadePadrao={config.capacidadePadrao}
+          aoMudar={(malha) => aoMudarConfig({ ...config, malhaPadrao: malha })}
+        />
 
         {/*
           🔴 DISTÂNCIA MÍNIMA — pedido do Flavio em 03/11/2026: *"1 dia de distância é muito pouco
@@ -2246,7 +2251,7 @@ const TabelaDeDistribuicao: React.FC<{
   pessoas: Pessoa[]
   vocabulario: { singular: string; plural: string }
 }> = ({ bloco, pessoas, vocabulario }) => {
-  const d = useMemo(() => distribuir(bloco.turnos, pessoas), [bloco, pessoas])
+  const d = useMemo(() => distribuir(bloco.turnos, pessoas, bloco.rodizio?.historico), [bloco, pessoas])
   const rotulosMeses = useMemo(() => rotulosDosMeses(d.meses), [d.meses])
   const periodo = `${formatarBR(bloco.inicio)} a ${formatarBR(bloco.fim)}`
   const diferenca = d.menor != null && d.maior != null ? d.maior - d.menor : null
@@ -2296,6 +2301,10 @@ const TabelaDeDistribuicao: React.FC<{
               {d.tipos.map((t) => (
                 <th key={t} scope="col" className="px-2 py-2 text-center font-semibold">{ROTULO_TURNO[t]}</th>
               ))}
+              {d.dias.map((dia) => (
+                <th key={`dia-${dia}`} scope="col" title={`Turnos em ${NOMES_DIA[dia]}`} className="px-2 py-2 text-center font-semibold text-teal-700">{NOMES_DIA_CURTO[dia]}</th>
+              ))}
+              <th scope="col" title="Maior número de semanas seguidas no mesmo dia da semana, contando o fim do período anterior" className="px-2 py-2 text-center font-semibold text-teal-700">Seguidas</th>
               {d.meses.map((m, i) => (
                 <th key={m} scope="col" className="px-2 py-2 text-center font-semibold">
                   {rotulosMeses[i]}
@@ -2321,6 +2330,10 @@ const TabelaDeDistribuicao: React.FC<{
                 {d.tipos.map((t) => (
                   <td key={t} className="px-2 py-2 text-center text-gray-600">{l.porTipo[t] || '-'}</td>
                 ))}
+                {d.dias.map((dia) => (
+                  <td key={`dia-${dia}`} className="px-2 py-2 text-center text-teal-800">{l.porDiaSemana[dia] || '-'}</td>
+                ))}
+                <td className={clsx('px-2 py-2 text-center', l.maiorSequencia >= LIMIAR_SEQUENCIA_NO_DIA ? 'font-bold text-amber-700' : 'text-gray-600')}>{l.maiorSequencia || '-'}</td>
                 {d.meses.map((m) => (
                   <td key={m} className="px-2 py-2 text-center text-gray-600">{l.porMes[m] || '-'}</td>
                 ))}

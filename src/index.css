@@ -113,3 +113,17 @@ body {
  * Ficaria inerte para sempre — até alguém reintroduzir a classe por engano e a imagem voltar a
  * mudar de aparência sem que nada no código de exportação tivesse sido tocado.
  */
+/*
+ * 👆 ALVO DE TOQUE DO PAINEL — SOL-20261230-35 (30/12/2026).
+ * O `vivo:celular` mediu 40 a 42 px nos botões do administrador (abas de lembrete, dias, variáveis
+ * do modelo, fichas do elenco) e 36 px nos botões só de ícone — abaixo dos 44 px da régua da casa
+ * (Apple 44, Material 48). A régua não muda: muda a tela. Vale para tela estreita ou dedo.
+ */
+@media (max-width: 640px), (pointer: coarse) {
+  .area-admin button {
+    min-height: 44px;
+  }
+  .area-admin button:has(> svg:only-child) {
+    min-width: 44px;
+  }
+}

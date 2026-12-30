@@ -36,6 +36,16 @@
         "rotulo": "ENSAIO",
         "capacidade": 2
       }
+    ],
+    "excecoes": [
+      {
+        "tipo": "mover",
+        "data": "2027-01-02",
+        "para": "2027-01-16",
+        "turno": "TARDE",
+        "rotulo": "ENSAIO",
+        "motivo": "Comunicado do cooperador: Ensaio Local de janeiro/2027 no 3º sábado"
+      }
     ]
   },
   "santaCeia": [

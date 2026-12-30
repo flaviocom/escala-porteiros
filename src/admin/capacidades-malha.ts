@@ -54,6 +54,17 @@ export function aplicarCapacidadesPorTurno(
   }
 }
 
+/**
+ * A malha que a tela abre a partir de um rascunho do dia (SOL-20261230-35).
+ *
+ * Rascunho gravado pela tela única já traz `excecoes` (mesmo vazio): é a malha editada, e vale
+ * inteira. Rascunho do formato anterior não tem: só as quantidades dele valem, sobre a malha publicada.
+ */
+export function malhaDoRascunho(publicada: Configuracao, rascunho: Configuracao): Configuracao['malhaPadrao'] {
+  if (Array.isArray(rascunho.malhaPadrao.excecoes)) return rascunho.malhaPadrao
+  return { ...mesclarCapacidadesDaMalha(publicada, rascunho).malhaPadrao, excecoes: [...(publicada.malhaPadrao.excecoes ?? [])] }
+}
+
 /** Migra capacidades de um rascunho sem permitir que ele substitua dias/turnos publicados. */
 export function mesclarCapacidadesDaMalha(publicada: Configuracao, rascunho: Configuracao): Configuracao {
   // Rascunhos anteriores não tinham capacidade por regra. Não transforme o antigo valor global

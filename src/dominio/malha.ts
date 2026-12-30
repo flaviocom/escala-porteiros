@@ -8,7 +8,7 @@
  * Aqui a malha é **dado**. Trocar dias e turnos é editar configuração, não código.
  */
 import { diaDaSemana, diferencaEmDias, ehDataValida, intervaloDeDatas, ocorrenciaNoMes, type DataISO } from './datas'
-import type { Malha, Turno } from './tipos'
+import type { Malha, TipoTurno, Turno } from './tipos'
 
 export interface OpcoesMalha {
   inicio: DataISO
@@ -40,7 +40,62 @@ function regraValeEm(regra: Malha['regras'][number], data: DataISO): boolean {
  * reimplementar a malha, e fonte dupla é o que produziu metade dos defeitos deste projeto.
  */
 export function diaTemCulto(data: DataISO, malha: Malha): boolean {
-  return malha.regras.some((r) => regraValeEm(r, data))
+  return turnosDaData(data, malha, 1).length > 0
+}
+
+/** A exceção casa com este turno (mesma data e, quando indicados, mesmo turno e rótulo)? */
+function excecaoCasa(e: { turno?: TipoTurno; rotulo?: string }, tipo: TipoTurno, rotulo: string | undefined): boolean {
+  if (e.turno && e.turno !== tipo) return false
+  if (e.rotulo != null && e.rotulo !== '' && (e.rotulo ?? '') !== (rotulo ?? '')) return false
+  return true
+}
+
+/** Turnos que só a RECORRÊNCIA produziria nesta data, sem exceções e sem Santa Ceia. */
+function turnosDaRecorrencia(data: DataISO, malha: Malha, capacidadePadrao: number): Turno[] {
+  const saida: Turno[] = []
+  for (const regra of malha.regras) {
+    if (!regraValeEm(regra, data)) continue
+    for (const tipo of regra.turnos) {
+      saida.push({
+        data,
+        tipo,
+        pessoas: [],
+        capacidade: regra.capacidade ?? capacidadePadrao,
+        ...(regra.rotulo ? { rotulo: regra.rotulo } : {}),
+      })
+    }
+  }
+  return saida
+}
+
+/**
+ * Turnos de UMA data, com as exceções aplicadas (SOL-20261230-35):
+ * recorrência − canceladas − movidas daqui + movidas para cá + extras.
+ *
+ * Mover lê a ocorrência de origem pela recorrência da data de origem — mesmo que ela esteja fora do
+ * período gerado —, para que gerar só janeiro ainda encontre o Ensaio movido de 02/01 para 16/01.
+ */
+export function turnosDaData(data: DataISO, malha: Malha, capacidadePadrao: number): Turno[] {
+  const excecoes = malha.excecoes ?? []
+  const saida = turnosDaRecorrencia(data, malha, capacidadePadrao).filter((t) => !excecoes.some((e) =>
+    (e.tipo === 'cancelar' || e.tipo === 'mover') && e.data === data && excecaoCasa(e, t.tipo, t.rotulo)))
+  for (const e of excecoes) {
+    if (e.tipo === 'mover' && e.para === data && ehDataValida(e.data)) {
+      for (const t of turnosDaRecorrencia(e.data, malha, capacidadePadrao)) {
+        if (excecaoCasa(e, t.tipo, t.rotulo)) saida.push({ ...t, data })
+      }
+    }
+    if (e.tipo === 'extra' && e.data === data) {
+      saida.push({
+        data,
+        tipo: e.turno,
+        pessoas: [],
+        capacidade: Math.max(0, Math.floor(Number(e.capacidade) || 0)),
+        ...(e.rotulo ? { rotulo: e.rotulo } : {}),
+      })
+    }
+  }
+  return saida
 }
 
 /**
@@ -70,29 +125,22 @@ export function construirGrade(op: OpcoesMalha): Turno[] {
   const ceias = new Set(op.santaCeia ?? [])
   const turnos: Turno[] = []
 
+  for (const e of op.malha.excecoes ?? []) {
+    if (!ehDataValida(e.data)) throw new Error(`Data de exceção "${e.data}" não existe no calendário.`)
+    if (e.tipo === 'mover' && !ehDataValida(e.para)) throw new Error(`Data de destino "${e.para}" não existe no calendário.`)
+  }
+
   for (const data of intervaloDeDatas(op.inicio, op.fim)) {
+    const doDia = turnosDaData(data, op.malha, op.capacidadePadrao)
     if (ceias.has(data)) {
       // Só marca o dia se ele teria culto — Santa Ceia numa quinta-feira sem culto
       // não precisa aparecer na escala.
-      const teriaCulto = op.malha.regras.some((r) => regraValeEm(r, data))
-      if (teriaCulto) {
+      if (doDia.length > 0) {
         turnos.push({ data, tipo: 'MANHA', pessoas: [], capacidade: 0, santaCeia: true, rotulo: 'SANTA CEIA' })
       }
       continue
     }
-
-    for (const regra of op.malha.regras) {
-      if (!regraValeEm(regra, data)) continue
-      for (const tipo of regra.turnos) {
-        turnos.push({
-          data,
-          tipo,
-          pessoas: [],
-          capacidade: regra.capacidade ?? op.capacidadePadrao,
-          ...(regra.rotulo ? { rotulo: regra.rotulo } : {}),
-        })
-      }
-    }
+    turnos.push(...doDia)
   }
 
   // Ordem cronológica estável: por data e, no mesmo dia, manhã → tarde → noite.

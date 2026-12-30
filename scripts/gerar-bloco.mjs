@@ -47,7 +47,7 @@ esbuild.buildSync({ entryPoints: [entrada], outfile: saidaJs, format: 'esm', pla
 
 const dominio = await import(pathToFileURL(saidaJs).href)
 const { construirGrade, gerarVariasVersoes, validar, resumir, menorIntervalo, formatarBR, diferencaEmDias,
-  montarBlocosParaPublicar, conferirPassadoPreservado, cotaMensalJaPublicada, cotaMensalPublicadaDepois, proximaEscalaPublicada, inicioGeravel, hojeSaoPaulo } = dominio
+  montarBlocosParaPublicar, conferirPassadoPreservado, cotaMensalJaPublicada, historicoPublicadoAntes, cotaMensalPublicadaDepois, proximaEscalaPublicada, inicioGeravel, hojeSaoPaulo } = dominio
 
 // ---------------------------------------------------------------------------
 const args = process.argv.slice(2)
@@ -168,6 +168,10 @@ const escolha = gerarVariasVersoes({
   elenco: pessoas.filter((p) => p.ativo).map((p) => p.id),
   malha: MALHA,
   ultimaEscalaAnterior: fronteira,
+  // O histórico real antes do início (SOL-20261230-35): rodízio por dia da semana sem zerar na virada.
+  historicoAnterior: historicoPublicadoAntes(blocosArq.blocos, DE),
+  // `--peso N` só para medir alternativas; sem ele vale o peso padrão do gerador (o mesmo da tela).
+  ...(arg('--peso', null) != null ? { pesoRodizio: Number(arg('--peso', null)) } : {}),
   // A mesma distância mínima da tela — sem isto o script gerava abaixo dela (auditoria de 03/11/2026).
   pisoMinimo: config.pisoMinimo,
   // As fronteiras do lado de FORA do período, como a tela: cota do mês e a escala publicada depois do fim.
@@ -196,7 +200,7 @@ if (!r.ok) {
 
 console.log('✅ ' + r.relato + '\n')
 
-const ctx = { bloco: r.bloco, pessoas, ultimaEscalaAnterior: fronteira, config }
+const ctx = { bloco: r.bloco, pessoas, ultimaEscalaAnterior: fronteira, config, historicoAnterior: historicoPublicadoAntes(blocosArq.blocos, DE) }
 const rel = validar(ctx)
 console.log('VALIDAÇÃO — ' + resumir(rel))
 console.log(`Regras avaliadas: ${rel.avaliadas} de ${rel.totalNoCatalogo}\n`)

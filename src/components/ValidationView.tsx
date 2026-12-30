@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle, ShieldCheck, XCircle } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { DadosPublicados } from '../dados/carregar'
 import { validar, resumir } from '../dominio/validacao'
-import { blocoJaAconteceu } from '../dominio/blocos'
+import { blocoJaAconteceu, historicoPublicadoAntes } from '../dominio/blocos'
 import { hojeSaoPaulo } from '../dominio/datas'
 import type { Bloco } from '../dominio/tipos'
 
@@ -35,7 +35,9 @@ export const ValidationView: React.FC<ValidationViewProps> = ({ dados }) => {
           }
         }
       }
-      return { bloco, relatorio: validar({ bloco, pessoas: dados.pessoas, ultimaEscalaAnterior, config: dados.config }) }
+      // O histórico anterior (SOL-20261230-35): a Q3 enxerga a sequência que começou no bloco de antes.
+      const historicoAnterior = historicoPublicadoAntes(ordenados.slice(0, i), bloco.inicio)
+      return { bloco, relatorio: validar({ bloco, pessoas: dados.pessoas, ultimaEscalaAnterior, config: dados.config, historicoAnterior }) }
     })
   }, [dados])
   // Escala que já aconteceu não se reconfere com as regras de hoje — ver `blocoJaAconteceu`.

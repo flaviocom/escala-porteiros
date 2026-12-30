@@ -31,6 +31,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, entrarNoPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4297
@@ -42,6 +43,7 @@ let navegador
 try {
   navegador = await chromium.launch()
   const pagina = await navegador.newPage({ viewport: { width: 1400, height: 1400 } })
+  await simularSessaoAdmin(pagina, { autenticado: false })
 
   // A medida roda dentro da página porque só lá existe o que a plataforma realmente resolve:
   // `offsetParent` para "está visível", `CSS.escape` para id com caractere esquisito.
@@ -84,8 +86,7 @@ try {
 
   somar('trava', await medir('trava'))
 
-  await pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first().click()
-  await pagina.waitForTimeout(1500)
+  await entrarNoPainel(pagina)
 
   // As abas são LIDAS da tela, não escritas aqui. Uma lista minha envelheceria calada no dia em que
   // uma aba nova aparecesse — e aba não medida é o buraco que este portão existe para não ter.

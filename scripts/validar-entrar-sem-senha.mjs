@@ -1,16 +1,19 @@
 /**
- * Prova as DUAS pontas do conserto de 05/08/2026:
+ * Prova a regra de ENTRADA da área administrativa (PR #18), nas três pontas:
  *
- *   · sem token, a tela NÃO pede senha e não guarda nada no navegador;
- *   · com token digitado, a senha VOLTA a ser exigida — a proteção não sumiu, ela ficou proporcional
- *     ao que existe para proteger.
+ *   (a) SEM sessão, a página mostra «Área administrativa» e «Enviar código pelo WhatsApp», e NÃO
+ *       aparece nenhum campo de token, senha ou chave do motor (medido pelo rótulo E pelo tipo);
+ *   (b) COM sessão (simulada, com API fictícia), o painel abre com a aba «Irmãos e lembretes»;
+ *   (c) em NENHUM dos dois estados se grava cofre no localStorage.
  *
- * Provar só a primeira deixaria passar um conserto que abriu o cofre para todo mundo.
+ * Provar só (a) deixaria passar uma tela que nunca abre o painel. Provar só (b) deixaria passar um
+ * painel que guarda o token no navegador. As duas, juntas, fecham o caso.
  */
 import { chromium } from 'playwright'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4292
@@ -18,86 +21,73 @@ const PORTA = 4292
 const checagens = []
 const conferir = (nome, ok, detalhe = '') => checagens.push({ nome, ok, detalhe })
 
-console.log('ENTRAR SEM SENHA E SEM TOKEN — as duas pontas\n')
+console.log('ENTRADA DA ÁREA ADMINISTRATIVA — sem sessão, com sessão, e nada de cofre\n')
 
 const servidor = await subirServidor({ raiz: RAIZ, porta: PORTA, modo: 'preview' })
 let navegador
 try {
   navegador = await chromium.launch()
-  const pagina = await navegador.newPage({ viewport: { width: 1400, height: 1000 } })
+  const contexto = await navegador.newContext({ viewport: { width: 1400, height: 1000 } })
   const erros = []
-  pagina.on('pageerror', (e) => erros.push(e.message))
 
-  let subiu = false
-  for (let i = 0; i < 40 && !subiu; i++) {
-    try {
-      await pagina.goto(servidor.url + '#/admin', { waitUntil: 'networkidle', timeout: 3000 })
-      subiu = true
-    } catch { await pagina.waitForTimeout(500) }
-  }
-  if (!subiu) throw new Error('o servidor não subiu')
-  await pagina.waitForTimeout(1200)
+  // ── (a) SEM sessão ───────────────────────────────────────────────────────
+  const semSessao = await contexto.newPage()
+  semSessao.on('pageerror', (e) => erros.push(e.message))
+  await simularSessaoAdmin(semSessao, { autenticado: false })
+  await semSessao.goto(servidor.url + '#/admin', { waitUntil: 'networkidle', timeout: 60_000 })
+  await semSessao.waitForTimeout(900)
 
-  // ── PONTA 1: sem segredo, sem senha ─────────────────────────────────────
-  // ⚠️ Contar `input[type=password]` MEDE A COISA ERRADA: o campo do token e o da chave do motor
-  // também são desse tipo. O que precisa sumir são os campos SENHA e REPITA A SENHA — então a
-  // medição é pelo RÓTULO. Errar isso daria um vermelho no produto por defeito da régua.
-  const contarSenhas = () => pagina.getByLabel(/^(Senha \(mínimo|Repita a senha)/i).count()
-  const camposSenhaAntes = await contarSenhas()
-  const rotulos = await pagina.locator('body').innerText()
-  conferir('NENHUM campo de SENHA aparece de saída', camposSenhaAntes === 0,
-    `${camposSenhaAntes} campo(s) rotulado(s) como senha`)
-  conferir('a tela diz que não precisa de token nem senha', /sem senha, sem token/i.test(rotulos),
-    rotulos.match(/Entrar agora[^\n]*/i)?.[0] ?? '(botão não encontrado)')
+  const textoSem = await semSessao.locator('body').innerText()
+  conferir('(a) sem sessão aparece «Área administrativa»', /Área administrativa/.test(textoSem),
+    /Área administrativa/.test(textoSem) ? 'título presente' : 'título AUSENTE')
+  const botaoCodigo = await semSessao.getByRole('button', { name: /Enviar código pelo WhatsApp/i }).count()
+  conferir('(a) sem sessão aparece «Enviar código pelo WhatsApp»', botaoCodigo > 0,
+    botaoCodigo > 0 ? 'botão presente' : 'botão AUSENTE')
 
-  const entrarDireto = pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first()
-  await entrarDireto.click()
-  await pagina.waitForTimeout(2000)
+  // Medido por TIPO e por RÓTULO: o campo de senha de verdade e o de token/chave também são mascarados
+  // ou rotulados de outro jeito, então contar só um dos dois esconderia um campo que sobrou.
+  const camposSenha = await semSessao.locator('input[type="password"]').count()
+  const rotulos = await semSessao.locator('label').allInnerTexts()
+  const rotulosProibidos = rotulos.filter((r) => /token|senha|chave/i.test(r))
+  conferir('(a) sem sessão NÃO há campo de token, senha ou chave', camposSenha === 0 && rotulosProibidos.length === 0,
+    `campos mascarados: ${camposSenha} · rótulos proibidos: ${rotulosProibidos.length}${rotulosProibidos.length ? ' → ' + rotulosProibidos.join(' / ') : ''}`)
 
-  const dentro = await pagina.locator('body').innerText()
-  const entrou = !/Configurar o acesso/i.test(dentro)
-  conferir('ENTROU com um clique, sem digitar nada', entrou,
-    entrou ? 'a tela de configuração saiu' : 'continuou na configuração')
+  const cofreSem = await semSessao.evaluate(() => Object.keys(localStorage).filter((k) => /cofre/i.test(k)))
+  conferir('(c) sem sessão, nada de cofre no localStorage', cofreSem.length === 0,
+    cofreSem.length ? `guardou: ${cofreSem.join(', ')}` : 'nenhuma chave de cofre')
+  await semSessao.close()
 
-  const cofre = await pagina.evaluate(() =>
-    Object.keys(localStorage).filter((k) => /cofre|segred|admin/i.test(k)))
-  conferir('NADA foi guardado no navegador', cofre.length === 0,
-    cofre.length ? `guardou: ${cofre.join(', ')}` : 'nenhuma chave de cofre no localStorage')
+  // ── (b) COM sessão simulada ──────────────────────────────────────────────
+  const comSessao = await contexto.newPage()
+  comSessao.on('pageerror', (e) => erros.push(e.message))
+  await simularSessaoAdmin(comSessao, { autenticado: true })
+  await comSessao.goto(servidor.url + '#/admin', { waitUntil: 'networkidle', timeout: 60_000 })
+  await comSessao.getByRole('button', { name: /^Sair$/ }).first().waitFor({ timeout: 15_000 }).catch(() => {})
+  await comSessao.waitForTimeout(600)
 
-  for (const aba of ['Elenco', 'Gerar escala', 'Publicar']) {
-    const achou = await pagina.getByRole('button', { name: new RegExp(`^${aba}`, 'i') }).count()
-    conferir(`aba "${aba}" utilizável`, achou > 0, achou ? 'presente' : 'AUSENTE')
-  }
-  conferir('o elenco carrega', ['Adilson', 'Williams', 'Thiago'].every((n) => dentro.includes(n)),
-    'nomes dos irmãos na tela')
+  const textoCom = await comSessao.locator('body').innerText()
+  conferir('(b) com sessão o painel abre (botão Sair presente)', (await comSessao.getByRole('button', { name: /^Sair$/ }).count()) > 0,
+    /Enviar código pelo WhatsApp/.test(textoCom) ? 'ainda na tela de entrada' : 'painel aberto')
+  conferir('(b) com sessão a primeira aba é «Irmãos e lembretes»', /Irmãos e lembretes/.test(textoCom),
+    /Irmãos e lembretes/.test(textoCom) ? 'aba presente' : 'aba AUSENTE')
+  conferir('(b) com sessão o cadastro fictício carrega', /Cadastro carregado/.test(textoCom),
+    /Cadastro carregado/.test(textoCom) ? 'aviso «Cadastro carregado» na tela' : 'cadastro não apareceu')
 
-  // ── PONTA 2: com token, a senha VOLTA ───────────────────────────────────
-  await pagina.goto(servidor.url + '#/admin', { waitUntil: 'networkidle' })
-  await pagina.waitForTimeout(1200)
-  const campoToken = pagina.getByLabel(/Token do GitHub/i).first()
-  await campoToken.fill('ghp_valor_sintetico_apenas_para_o_teste')
-  await pagina.waitForTimeout(600)
+  const cofreCom = await comSessao.evaluate(() => Object.keys(localStorage).filter((k) => /cofre/i.test(k)))
+  conferir('(c) com sessão, nada de cofre no localStorage', cofreCom.length === 0,
+    cofreCom.length ? `guardou: ${cofreCom.join(', ')}` : 'nenhuma chave de cofre')
 
-  const camposSenhaDepois = await contarSenhas()
-  conferir('🔴 com token digitado, os campos de SENHA reaparecem', camposSenhaDepois === 2,
-    `${camposSenhaAntes} antes → ${camposSenhaDepois} depois`)
-
-  const textoComToken = await pagina.locator('body').innerText()
-  conferir('e o botão passa a falar em guardar com senha', /Conferir e guardar com senha/i.test(textoComToken),
-    textoComToken.match(/Conferir e guardar[^\n]*/i)?.[0] ?? '(rótulo não mudou)')
-
-  conferir('nenhum erro no console', erros.length === 0, erros.slice(0, 2).join(' · ') || 'limpo')
-  await pagina.goto(servidor.url + '#/admin', { waitUntil: 'networkidle' })
-  await pagina.waitForTimeout(900)
-  await pagina.screenshot({ path: join(RAIZ, 'capturas', 'entrar-sem-senha.png'), fullPage: false })
+  conferir('nenhum erro de página', erros.length === 0, erros.slice(0, 2).join(' · ') || 'limpo')
+  await comSessao.screenshot({ path: join(RAIZ, 'capturas', 'entrar-sem-senha.png'), fullPage: false })
+  await comSessao.close()
 } finally {
   if (navegador) await navegador.close()
   await servidor.derrubar()
 }
 
 console.log('')
-for (const c of checagens) console.log(`  ${c.ok ? '✅' : '🔴'} ${c.nome.padEnd(50)} ${c.detalhe}`)
+for (const c of checagens) console.log(`  ${c.ok ? '✅' : '🔴'} ${c.nome.padEnd(56)} ${c.detalhe}`)
 const falhas = checagens.filter((c) => !c.ok)
 console.log(`\n  ${checagens.length - falhas.length} de ${checagens.length} checagens aprovadas`)
-if (falhas.length) { console.log('\n🔴 NÃO está utilizável.'); process.exit(1) }
-console.log('\n✅ Entra com um clique e sem guardar nada — e a senha volta quando há token para proteger.')
+if (falhas.length) { console.log('\n🔴 A entrada NÃO está como a regra nova manda.'); process.exit(1) }
+console.log('\n✅ Sem sessão mostra o código pelo WhatsApp e nenhum campo de segredo; com sessão abre o painel; nada vai para o navegador.')

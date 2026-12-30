@@ -106,6 +106,9 @@ for (const alvo of blocos) {
     malha: alvo.malha, ultimaEscalaAnterior: fronteira, escalasPorMesAnterior: cota,
     proximaEscalaPosterior: proxima, escalasPorMesPosterior: cotaDepois,
     ...(alvo.semente == null ? {} : { semente: alvo.semente, candidatos: 3 }),
+    // O rodízio por dia da semana (SOL-20261230-35) é entrada do gerador: bloco sem ele usa peso 0.
+    pesoRodizio: alvo.rodizio?.peso ?? 0,
+    ...(alvo.rodizio?.historico ? { historicoAnterior: alvo.rodizio.historico } : {}),
     // O mínimo exigido também é entrada do gerador (03/11/2026) — sem ele o refazer não reproduz.
     ...(alvo.pisoMinimo ? { pisoMinimo: alvo.pisoMinimo } : {}),
   })

@@ -14,13 +14,17 @@
  *
  * Uso: node scripts/validar-caminho-do-flavio.mjs
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
+// SOL-20261230-11: a aba "Elenco" virou "<plural> e lembretes" (config.identidade.pessoa.plural).
+const PLURAL = JSON.parse(readFileSync(join(RAIZ, 'public/dados/config.json'), 'utf8')).identidade.pessoa.plural
+const ABA_IRMAOS = new RegExp(`^${PLURAL} e lembretes$`, 'i')
 
 /*
   O catálogo REAL, compilado do mesmo código que a tela usa. Sem isto, esta régua decoraria os ids —
@@ -58,6 +62,7 @@ const exigir = (cond, msg) => { if (!cond) throw new Error(msg) }
 
 try {
   const p = await navegador.newPage({ viewport: { width: 1440, height: 1100 } })
+  await simularSessaoAdmin(p, { autenticado: true })
   p.on('pageerror', (e) => erros.push('pageerror: ' + e.message))
   p.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text()) })
 
@@ -206,12 +211,16 @@ try {
   console.log('\nPARTE 2 — o caminho do administrador\n')
   await p.goto(servidor.url + '#/admin', { waitUntil: 'networkidle' })
   await p.waitForTimeout(900)
-  await p.locator('button', { hasText: /Entrar agora/i }).first().click()
-  await p.waitForTimeout(1000)
+  await esperarPainel(p)
 
   await passo('1. Elenco abre e lista as pessoas com suas restrições', async () => {
-    await p.locator('button', { hasText: /^Elenco$/i }).first().click()
+    await p.locator('button', { hasText: ABA_IRMAOS }).first().click() // SOL-20261230-11: era "Elenco"
     await p.waitForTimeout(900)
+    // SOL-20261230-11: as restrições por pessoa estão num <details> fechado, e o innerText não lê o que está
+    // fechado. Abre-se a seção como um usuário faria, antes de ler a lista.
+    const secao = p.locator('details', { has: p.locator('summary', { hasText: 'Dias e turnos de cada um' }) }).first()
+    if (!(await secao.evaluate((d) => d.open))) await secao.locator('summary').click()
+    await p.waitForTimeout(500)
     await p.screenshot({ path: join(RAIZ, 'capturas', 'caminho-1-elenco.png'), fullPage: true })
     const t = await p.locator('#root').innerText()
     exigir(/Adilson/.test(t), 'não lista as pessoas')

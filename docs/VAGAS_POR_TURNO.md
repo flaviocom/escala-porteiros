@@ -9,8 +9,8 @@ malha com dia, turno, rótulo quando houver e quantidade de pessoas. Turnos no m
 separadamente. O rascunho guarda as escolhas até o fim do dia em São Paulo e a publicação as
 escreve em `config.json`, na capacidade da regra correspondente.
 
-Os demais detalhes da malha, como dias, turnos e recorrência, ainda são configurados por arquivo.
-Essa parte continua na fase 2, como descrito em [`FASE2.md`](FASE2.md).
+Atualização de 30/12/2026 (SOL-20261230-35): dias, turnos, recorrência e exceções por data também
+passaram a ser editados na tela, na mesma seção. Ver [`RODIZIO_E_EXCECOES.md`](RODIZIO_E_EXCECOES.md).
 
 ## Valores preparados
 

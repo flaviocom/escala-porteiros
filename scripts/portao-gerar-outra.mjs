@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4301
@@ -47,6 +48,7 @@ let navegador
 try {
   navegador = await chromium.launch()
   const pagina = await navegador.newPage({ viewport: { width: 1400, height: 1400 } })
+  await simularSessaoAdmin(pagina, { autenticado: true })
 
   let subiu = false
   for (let i = 0; i < 40 && !subiu; i++) {
@@ -56,8 +58,7 @@ try {
   if (!subiu) throw new Error('o servidor não subiu')
   await pagina.waitForTimeout(1200)
 
-  await pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first().click()
-  await pagina.waitForTimeout(1200)
+  await esperarPainel(pagina)
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(700)
 

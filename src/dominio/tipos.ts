@@ -103,8 +103,30 @@ export interface RegraMalha {
   capacidade?: number
 }
 
+/**
+ * 🔴 EXCEÇÃO PONTUAL POR DATA — SOL-20261230-35 / DEC-20261230-17 (30/12/2026).
+ *
+ * A recorrência (`regras`) diz o que acontece TODA semana ou todo mês. A exceção mexe numa ocorrência
+ * só, e a recorrência segue normal nas outras:
+ *
+ *   • `cancelar` — tira os turnos daquela data (todos, ou só o turno/rótulo indicado);
+ *   • `mover`    — leva a ocorrência de `data` para `para`, com o mesmo tipo, rótulo e quantidade.
+ *                  No rodízio e nas estatísticas vale o dia da semana da data NOVA;
+ *   • `extra`    — acrescenta um turno avulso (ensaio, batismo, culto extra) com quantidade livre.
+ *
+ * Mora DENTRO da malha, e não ao lado dela, de propósito: a malha viaja gravada em cada bloco, e é
+ * isso que permite refazer um bloco byte a byte (`npm run refazer`) e conferir a grade (D10/D11).
+ * Exemplo real: o Ensaio Local de janeiro/2027 foi movido de 02/01 para 16/01 pelo cooperador.
+ */
+export type ExcecaoMalha =
+  | { tipo: 'cancelar'; data: DataISO; turno?: TipoTurno; rotulo?: string; motivo?: string }
+  | { tipo: 'mover'; data: DataISO; para: DataISO; turno?: TipoTurno; rotulo?: string; motivo?: string }
+  | { tipo: 'extra'; data: DataISO; turno: TipoTurno; capacidade: number; rotulo?: string; motivo?: string }
+
 export interface Malha {
   regras: RegraMalha[]
+  /** Exceções por data. Ausente ou vazio = só a recorrência. */
+  excecoes?: ExcecaoMalha[]
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +182,12 @@ export interface Bloco {
    * que valeu; ausente (blocos de antes disto), deriva dos outros blocos como sempre fez.
    */
   fronteiraDeTras?: { ultima: Record<string, string>; porMes: Record<string, Record<string, number>> }
+  /**
+   * O RODÍZIO POR DIA DA SEMANA que valeu nesta geração (SOL-20261230-35): o peso e o histórico real
+   * lido antes do início. Gravado pelo mesmo motivo das fronteiras: refazer o bloco byte a byte.
+   * Ausente = bloco anterior ao rodízio (peso 0, o gerador antigo).
+   */
+  rodizio?: { peso: number; historico?: Record<string, string[]> }
   /**
    * Pedaço de um bloco cortado por uma geração posterior (cabeça ou cauda). Os turnos são os
    * publicados, intocados — mas já não são o resultado INTEIRO de uma geração, então não se refazem.

@@ -33,19 +33,29 @@
  *   · acentos sobrevivem (o base64 é de UTF-8, não de bytes soltos);
  *   · a tela diz que publicou.
  *
+ * ── 30/12/2026 · SOL-20261230-35 — O CAMINHO MUDOU, A PROVA ACOMPANHA ─────────────────────────────
+ *
+ * Desde o PR #18 o administrador entra por código no WhatsApp e publica pelo SERVIDOR do painel
+ * (`POST /api/admin/publish`), que grava as duas pastas no GitHub do lado de lá. O cofre de token no
+ * navegador só existe fora do endereço oficial. Este validador passou a apertar o botão no caminho
+ * que o dono usa: a página é servida no endereço oficial (`porteiros.charmway.com.br`) POR
+ * INTERCEPTAÇÃO, com o build local, e as rotas `/api/*` respondem um servidor FALSO. Nenhum pedido
+ * sai da máquina, nenhum código é enviado, nenhum aviso é disparado. A gravação nas DUAS pastas é
+ * responsabilidade do servidor e é conferida pelo que ele DEVOLVE (os dois caminhos gravados).
+ *
  * Uso: node scripts/validar-publicar-de-verdade.mjs
  */
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4291
 
-/** Valor inventado, com a forma de um token e nenhum poder. Nunca sai desta máquina. */
-const TOKEN_FALSO = 'ghp_' + 'X'.repeat(36)
-const SENHA_FALSA = 'senha-de-teste-nao-e-do-dono'
+/** O endereço oficial do painel — servido aqui por interceptação, com o build local. */
+const ORIGEM_ADMIN = 'https://porteiros.charmway.com.br'
 
 const checagens = []
 const conferir = (nome, ok, detalhe = '') => checagens.push({ nome, ok, detalhe })
@@ -55,8 +65,10 @@ console.log('📤 O BOTÃO PUBLICAR, APERTADO DE VERDADE\n')
 const servidor = await subirServidor({ raiz: RAIZ, porta: PORTA, modo: 'preview' })
 let navegador
 let mensagemPublicacaoFinal = false
-/** O que o "GitHub" recebeu. É sobre isto que as checagens falam. */
+/** O que o servidor de publicação gravou (as duas pastas que ele devolve). É sobre isto que as checagens falam. */
 const recebido = []
+/** O que foi apenas SIMULADO (Testar publicação) — não pode gravar nada. */
+const simulados = []
 
 try {
   navegador = await chromium.launch()
@@ -64,65 +76,48 @@ try {
   const errosDeConsole = []
   pagina.on('pageerror', (e) => errosDeConsole.push(e.message))
 
-  // ── O GITHUB FALSO, na borda da rede ───────────────────────────────────────────────────────────
-  await pagina.route('**://api.github.com/**', async (rota) => {
-    const req = rota.request()
-    const url = req.url()
-    const metodo = req.method()
-
-    // `conferirToken` pergunta pelo repositório.
-    if (/\/repos\/[^/]+\/[^/]+$/.test(url) && metodo === 'GET') {
-      return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ permissions: { push: true } }) })
+  // ── O ENDEREÇO OFICIAL, servido pelo build local ───────────────────────────────────────────────
+  // A rota mais antiga é a mais genérica: o Playwright consulta as rotas da MAIS NOVA para a mais
+  // antiga, então as de `/api/*` registradas depois vencem, e esta só serve HTML, JS, CSS e dados.
+  await pagina.route(`${ORIGEM_ADMIN}/**`, async (rota) => {
+    const u = new URL(rota.request().url())
+    if (u.pathname.startsWith('/api/')) return rota.fulfill({ status: 404, contentType: 'application/json', body: '{"erro":"rota não simulada"}' })
+    const resposta = await rota.fetch({ url: servidor.url.replace(/\/$/, '') + u.pathname + u.search })
+    return rota.fulfill({ response: resposta })
+  })
+  await simularSessaoAdmin(pagina, { autenticado: true })
+  await pagina.route('**/api/admin/publish/status', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, podePublicar: true }) }))
+  // ── O SERVIDOR DE PUBLICAÇÃO FALSO. É o que este validador existe para ver. ─────────────────────
+  await pagina.route('**/api/admin/publish', async (rota) => {
+    const corpo = rota.request().postDataJSON?.() ?? {}
+    const caminhos = [`public/dados/${corpo.nome}`, `docs/dados/${corpo.nome}`]
+    if (corpo.dryRun) {
+      simulados.push(corpo.nome)
+      return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, dryRun: true, arquivosConferidos: 2, commits: [] }) })
     }
-    // Histórico de publicações.
-    if (url.includes('/commits')) {
-      return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
-    }
-    // Ler o arquivo antes de gravar — devolve um `sha` para o PUT ser substituição.
-    if (url.includes('/contents/') && metodo === 'GET') {
-      return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sha: 'sha-de-mentira', content: '' }) })
-    }
-    // A GRAVAÇÃO. É o que este validador existe para ver.
-    if (url.includes('/contents/') && metodo === 'PUT') {
-      const corpo = JSON.parse(req.postData() ?? '{}')
-      recebido.push({
-        caminho: decodeURIComponent(url.split('/contents/')[1].split('?')[0]),
-        mensagem: corpo.message,
-        conteudo: Buffer.from(corpo.content ?? '', 'base64').toString('utf8'),
-      })
-      return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'sha-novo' }, commit: { sha: 'commit-novo' } }) })
-    }
-    return rota.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    for (const caminho of caminhos) recebido.push({ caminho, mensagem: corpo.descricao, conteudo: JSON.stringify(corpo.conteudo) })
+    return rota.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, commits: caminhos.map((caminho) => ({ caminho, sha: 'sha-novo' })) }) })
   })
 
   let subiu = false
   for (let i = 0; i < 40 && !subiu; i++) {
-    try { await pagina.goto(servidor.url + '#/admin', { waitUntil: 'networkidle', timeout: 3000 }); subiu = true }
+    try { await pagina.goto(ORIGEM_ADMIN + '/#/admin', { waitUntil: 'networkidle', timeout: 3000 }); subiu = true }
     catch { await pagina.waitForTimeout(500) }
   }
   if (!subiu) throw new Error('o servidor não subiu')
-  await pagina.waitForTimeout(1200)
+  await pagina.getByRole('button', { name: /^Sair$/ }).first().waitFor({ timeout: 20_000 }).catch(() => {})
+  await pagina.waitForTimeout(600)
 
-  // ── Cofre com o token inventado ──────────────────────────────────────────────────
-  //
-  // Por RÓTULO, nunca por posição — a lição de 06/08/2026, quando um campo novo entrou no meio de
-  // uma tela e o teste passou a preencher o campo errado sem avisar.
-  await pagina.getByLabel(/Token do GitHub/i).fill(TOKEN_FALSO)
-  await pagina.getByLabel(/^Senha/i).fill(SENHA_FALSA)
-  await pagina.getByLabel(/Repita a senha/i).fill(SENHA_FALSA)
-  await pagina.waitForTimeout(300)
-  const botaoGuardar = pagina.getByRole('button', { name: /Conferir e guardar com senha/i }).first()
-  const entrouComToken = (await botaoGuardar.count()) > 0
-  if (entrouComToken) { await botaoGuardar.click(); await pagina.waitForTimeout(3000) }
   const noPainel = (await pagina.getByRole('button', { name: /^Gerar escala/i }).count()) > 0
-  conferir('o cofre aceitou o token e abriu o painel', entrouComToken && noPainel,
-    noPainel ? 'entrou com token guardado' : 'não chegou ao painel — o cofre recusou')
+  conferir('a sessão do administrador (simulada) abriu o painel', noPainel,
+    noPainel ? 'entrou no endereço oficial, sem código real' : 'não chegou ao painel')
 
   // ── Gerar uma escala, que é o que se publica ───────────────────────────────────────────────────
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(900)
-  await pagina.getByLabel('Domingo · Manhã').fill('2')
-  await pagina.getByLabel('Domingo · Noite').fill('4')
+  // SOL-20261230-35: a tela única da malha acha cada linha pelo título, não por "Domingo · Manhã".
+  await pagina.locator('input[title^="Quantidade de pessoas para todo domingo · Manhã"]').fill('2')
+  await pagina.locator('input[title^="Quantidade de pessoas para todo domingo · Noite"]').fill('4')
   // ⚠️ UM MÊS, não dois. Este passo entrou no gate gerando 01/01 → 28/02 e virou o mais lento de
   // todos — o gate deixou de caber numa espera razoável, e gate que ninguém consegue rodar é gate
   // desligado. Um mês exercita exatamente as mesmas peças: o botão, o `fetch`, o base64, a ordem das
@@ -135,13 +130,25 @@ try {
   const gerou = /Piso alcançado|não foi possível cobrir/i.test(await pagina.locator('body').innerText())
   conferir('há escala gerada para publicar (sem isto o resto é vácuo)', gerou, gerou ? 'proposta na tela' : 'NADA foi gerado')
 
+  // ── TESTAR PUBLICAÇÃO (simulação) — não grava nada ───────────────────────────────────────────
+  await pagina.getByRole('button', { name: /^Publicar/i }).first().click()
+  await pagina.waitForTimeout(900)
+  const botaoTestar = pagina.getByRole('button', { name: /Testar publicação/i }).first()
+  if (await botaoTestar.count()) {
+    await botaoTestar.click()
+    await pagina.getByText(/Simulação concluída/i).first().waitFor({ timeout: 15_000 }).catch(() => {})
+  }
+  const simulouSemGravar = simulados.length > 0 && recebido.length === 0 && (await pagina.getByText(/Simulação concluída/i).count()) > 0
+  conferir('🔴 "Testar publicação" só simula: nada é gravado', simulouSemGravar,
+    `${simulados.length} arquivo(s) simulado(s) · ${recebido.length} gravação(ões)`)
+
   // ── O BOTÃO ───────────────────────────────────────────────────────────────────────────────────
   await pagina.getByRole('button', { name: /^Publicar/i }).first().click()
   await pagina.waitForTimeout(900)
   const botaoPublicar = pagina.getByRole('button', { name: /^Publicar$|Publicando/ }).last()
   const habilitado = (await botaoPublicar.count()) > 0 && (await botaoPublicar.isEnabled())
-  conferir('🔴 o botão Publicar está HABILITADO com token no cofre', habilitado,
-    habilitado ? 'clicável' : 'desabilitado — o caminho com token não abriu')
+  conferir('🔴 o botão Publicar está HABILITADO com a sessão do administrador', habilitado,
+    habilitado ? 'clicável' : 'desabilitado — a permissão de publicar não abriu')
   if (habilitado) {
     let mensagemCancelamento = ''
     pagina.once('dialog', async (dialogo) => {
@@ -219,7 +226,7 @@ try {
   conferir('🔴 o que foi gravado é uma escala válida, com turnos', jsonOk, `${turnos} turnos no arquivo`)
 
   const comAcento = recebido.some((r) => /[áàâãéêíóôõúç]/i.test(r.conteudo))
-  conferir('acentos sobreviveram à viagem (base64 de UTF-8, não de bytes soltos)', comAcento,
+  conferir('acentos sobreviveram à viagem (JSON em UTF-8)', comAcento,
     comAcento ? 'acentos íntegros' : 'nenhum acento encontrado — suspeito')
 
   conferir('🔴 a tela mostra o resultado específico da publicação', mensagemPublicacaoFinal,

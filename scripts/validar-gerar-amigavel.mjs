@@ -15,9 +15,13 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { subirServidor } from './lib/servidor-de-teste.mjs'
+import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4293
+// SOL-20261230-11: a aba "Elenco" virou "<plural> e lembretes" (config.identidade.pessoa.plural).
+const PLURAL = JSON.parse(readFileSync(join(RAIZ, 'public/dados/config.json'), 'utf8')).identidade.pessoa.plural
+const ABA_IRMAOS = new RegExp(`^${PLURAL} e lembretes`, 'i')
 
 /*
   🔴 DATAS RELATIVAS A HOJE, NUNCA CRAVADAS — 03/11/2026.
@@ -67,6 +71,7 @@ let navegador
 try {
   navegador = await chromium.launch()
   const pagina = await navegador.newPage({ viewport: { width: 1400, height: 1200 } })
+  await simularSessaoAdmin(pagina, { autenticado: true })
   const erros = []
   pagina.on('pageerror', (e) => erros.push(e.message))
 
@@ -78,8 +83,7 @@ try {
   if (!subiu) throw new Error('o servidor não subiu')
   await pagina.waitForTimeout(1200)
 
-  await pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first().click()
-  await pagina.waitForTimeout(1500)
+  await esperarPainel(pagina)
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(900)
 
@@ -110,7 +114,8 @@ try {
   await campoAte.fill(ALVO.fim)
   await pagina.waitForTimeout(400)
 
-  const quem = pagina.locator('select').first()
+  // SOL-20261230-11: o select "quem" é pelo id estável; `select` genérico pegava outro campo da aba.
+  const quem = pagina.locator('#ausencia-antes-quem')
   const nomeAusente = await quem.locator('option').nth(1).innerText()
   await quem.selectOption({ index: 1 })
   // 🔴 POR RÓTULO, NUNCA POR POSIÇÃO. Estas duas linhas eram `nth(2)` e `nth(3)`. Em 05/08/2026 um
@@ -202,7 +207,7 @@ try {
     'explicação disponível')
 
   // ── 1b. trocar de aba e voltar NÃO perde o intervalo ─────────────────────
-  await pagina.getByRole('button', { name: /^Elenco/i }).first().click()
+  await pagina.getByRole('button', { name: ABA_IRMAOS }).first().click()
   await pagina.waitForTimeout(700)
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(700)
@@ -216,8 +221,16 @@ try {
   //
   // Provar só que os dois mostram algo não basta: duas cópias sincronizadas na hora do carregamento
   // também mostrariam. O que distingue é o ESCRITO NUM aparecer no OUTRO, e o APAGADO sumir dos dois.
-  await pagina.getByRole('button', { name: /^Elenco/i }).first().click()
-  await pagina.waitForTimeout(800)
+  // SOL-20261230-11: as restrições por pessoa ("Dias e turnos de cada um") são um <details> FECHADO, e o
+  // innerText não lê o que está fechado. Abre-se a seção como um usuário faria, antes de ler o texto.
+  const abrirElenco = async () => {
+    await pagina.getByRole('button', { name: ABA_IRMAOS }).first().click()
+    await pagina.waitForTimeout(800)
+    const secao = pagina.locator('details', { has: pagina.locator('summary', { hasText: 'Dias e turnos de cada um' }) }).first()
+    if (!(await secao.evaluate((d) => d.open))) await secao.locator('summary').click()
+    await pagina.waitForTimeout(500)
+  }
+  await abrirElenco()
   const noElenco = await pagina.locator('body').innerText()
   const linhaDoAusente = noElenco.split('\n').findIndex((l) => l.includes(nomeAusente))
   const etiquetaNoElenco = noElenco.split('\n').slice(linhaDoAusente, linhaDoAusente + 3).join(' ')
@@ -229,13 +242,14 @@ try {
   await pagina.waitForTimeout(700)
   await pagina.getByTitle(`Tirar a ausência de ${nomeAusente}`).click()
   await pagina.waitForTimeout(600)
-  await pagina.getByRole('button', { name: /^Elenco/i }).first().click()
-  await pagina.waitForTimeout(800)
+  await abrirElenco()
   const depoisDeApagar = await pagina.locator('body').innerText()
   const linha2 = depoisDeApagar.split('\n').findIndex((l) => l.includes(nomeAusente))
   const etiqueta2 = depoisDeApagar.split('\n').slice(linha2, linha2 + 3).join(' ')
+  // SOL-20261230-11: a negativa só vale se o NOME está visível no Elenco. Sem essa exigência, a aba
+  // fechada (ou o nome sumido por outro motivo) passaria como "sem etiqueta" — verde por vácuo.
   conferir('🔴 e o apagado em GERAR some do ELENCO — uma lista só, não duas',
-    !/ausência\(s\)/.test(etiqueta2), etiqueta2.trim().slice(0, 60) || '(sem etiqueta, como esperado)')
+    linha2 >= 0 && !/ausência\(s\)/.test(etiqueta2), linha2 < 0 ? 'o nome nem aparece no Elenco — teste vazio' : (etiqueta2.trim().slice(0, 60) || '(sem etiqueta, como esperado)'))
 
   // ── 7. GRASP: comparou várias e deixa pedir outra ───────────────────────
   //
@@ -381,15 +395,15 @@ try {
   const recarregar = async () => {
     await pagina.goto(servidor.url + '#/admin', { waitUntil: 'networkidle' })
     await pagina.waitForTimeout(1300)
-    const e = pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first()
-    if (await e.count()) { await e.click(); await pagina.waitForTimeout(1600) }
+    await esperarPainel(pagina)
     await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
     await pagina.waitForTimeout(1100)
   }
   const temAviso = async () => /em andamento/.test(await pagina.locator('body').innerText())
 
-  const capacidadeManhaDomingo = pagina.getByLabel('Domingo · Manhã')
-  const capacidadeNoiteDomingo = pagina.getByLabel('Domingo · Noite')
+  // SOL-20261230-11: o campo de capacidade não tem mais rótulo "Domingo · Manhã"; acha-se pelo título (linha do turno).
+  const capacidadeManhaDomingo = pagina.locator('input[title^="Quantidade de pessoas para todo domingo · Manhã"]')
+  const capacidadeNoiteDomingo = pagina.locator('input[title^="Quantidade de pessoas para todo domingo · Noite"]')
   await capacidadeManhaDomingo.fill('4')
   await capacidadeNoiteDomingo.fill('2')
   await campoDe.fill(TRIMESTRE.ini)
@@ -405,8 +419,7 @@ try {
 
   await pagina.getByRole('button', { name: /Descartar e usar o publicado/i }).first().click()
   await pagina.waitForTimeout(2500)
-  const e3 = pagina.getByRole('button', { name: /Entrar agora — sem senha, sem token/i }).first()
-  if (await e3.count()) { await e3.click(); await pagina.waitForTimeout(1600) }
+  await esperarPainel(pagina)
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(1100)
   const semRascunho = !(await temAviso()) &&

@@ -47,6 +47,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 FINAL_TESTE = "2614"  # o dono confirmou às 09:11 de 29/12/2026: testes vão para o final 2614
+# SOL-20261230-35 (30/12/2026, adendo das 15:19): TODA mensagem de teste começa com este aviso explícito.
+AVISO_TESTE = "*TESTE — esta é uma mensagem de teste. Você pode desconsiderar.*\n\n"
 CONFIRMACAO_LIGAR = "LIGAR"
 MINUTOS_ESTABILIDADE_ALTERACAO = 5
 HORA_INICIO_ENVIO = "06:00"
@@ -195,7 +197,8 @@ def conhecimento_por_pessoa(caminho, escala_id):
                     evento = json.loads(linha)
                 except json.JSONDecodeError:
                     raise Recusado("registro privado inválido; alteração suspensa") from None
-                if (evento.get("estado") != "enviado" or evento.get("escalaId") != escala_id
+                # `absorvido` (SOL-20261230-35) conta como conhecimento, mas NÃO como janela comunicada.
+                if (evento.get("estado") not in ("enviado", "absorvido") or evento.get("escalaId") != escala_id
                         or not evento.get("pessoaId") or not isinstance(evento.get("janela"), list)
                         or len(evento["janela"]) != 2 or not isinstance(evento.get("turnos"), list)):
                     continue  # registros antigos por chave não provam o conteúdo comunicado
@@ -388,6 +391,23 @@ def _candidato_estavel(raiz, escala_id, foto, agora):
         raise Recusado("estado de estabilidade inválido; alteração suspensa") from None
 
 
+def _tirado_por_excecao(excecoes, dia_iso, tipo, rotulo):
+    """O turno da recorrência foi cancelado ou movido nesta data? (SOL-20261230-35)
+
+    Espelha `excecaoCasa` de `src/dominio/malha.ts`: a exceção vale para a data e, quando indica,
+    só para aquele turno e rótulo. Sem isto, a conferência de cobertura acusaria de "publicação
+    incompleta" o Ensaio movido de 02/01/2027 e suspenderia os avisos."""
+    for e in excecoes:
+        if not isinstance(e, dict) or e.get("tipo") not in ("cancelar", "mover") or e.get("data") != dia_iso:
+            continue
+        if e.get("turno") and e["turno"] != tipo:
+            continue
+        if e.get("rotulo") and e["rotulo"] != (rotulo or ""):
+            continue
+        return True
+    return False
+
+
 def _foto_publicada(escala, publicado, agora=None):
     """Lê todos os turnos atuais por pessoa e aborta perante publicação vazia ou estruturalmente inválida."""
     try:
@@ -411,7 +431,8 @@ def _foto_publicada(escala, publicado, agora=None):
                     continue
                 inicio_b, fim_b = dt.date.fromisoformat(bi), dt.date.fromisoformat(bf)
                 malha = (b.get("malha") or {}).get("regras") or []
-                if not isinstance(malha, list):
+                excecoes = (b.get("malha") or {}).get("excecoes") or []
+                if not isinstance(malha, list) or not isinstance(excecoes, list):
                     raise ValueError
                 presentes = {(t["data"], t["tipo"]) for t in b["turnos"]
                              if isinstance(t, dict) and isinstance(t.get("data"), str)
@@ -426,6 +447,7 @@ def _foto_publicada(escala, publicado, agora=None):
                                     regra.get("somenteOcorrencia") is None
                                     or regra.get("somenteOcorrencia") == ocorrencia):
                                 if any((dia_iso, tipo_esperado) not in presentes
+                                       and not _tirado_por_excecao(excecoes, dia_iso, tipo_esperado, regra.get("rotulo"))
                                        for tipo_esperado in (regra.get("turnos") or [])):
                                     raise ValueError
                     dia += dt.timedelta(days=1)
@@ -534,8 +556,15 @@ def _hora_permitida(agora):
     return agora.time() >= dt.time(inicio_h, inicio_m) and agora.time() < dt.time(fim_h, fim_m)
 
 
-def _texto_mudancas(mudancas, horarios):
+def _texto_mudancas(mudancas, horarios, existentes=None):
+    """Texto do aviso. `existentes` = {(data, tipo)} ainda publicados: turno removido que NÃO existe
+    mais na escala foi CANCELADO (data cancelada ou movida), e a mensagem diz isso em vez de
+    "dispensado" (SOL-20261230-35). Sem `existentes`, tudo o que saiu é dispensa, como antes."""
     linhas = []
+    cancelados = []
+    if existentes is not None:
+        cancelados = [t for t in mudancas["removidos"] if (t["data"], t["tipo"]) not in existentes]
+        mudancas = dict(mudancas, removidos=[t for t in mudancas["removidos"] if t not in cancelados])
     for turno in mudancas["adicionados"]:
         linhas.append("Você foi incluído em um turno:\n" + msg.linha_do_turno(turno, horarios))
     for par in mudancas["alterados"]:
@@ -543,7 +572,13 @@ def _texto_mudancas(mudancas, horarios):
                       + "\nAgora: " + msg.linha_do_turno(par["depois"], horarios))
     for turno in mudancas["removidos"]:
         linhas.append("Você foi dispensado deste turno:\n" + msg.linha_do_turno(turno, horarios))
+    for turno in cancelados:
+        linhas.append("Este turno foi cancelado:\n" + msg.linha_do_turno(turno, horarios))
     return "\n\n".join(linhas)
+
+
+def _turnos_existentes(foto):
+    return {(t["data"], t["tipo"]) for t in foto.get("turnosPublicados", [])}
 
 
 def _chave_alteracao(escala_id, pessoa_id, conhecidos, atuais, desde):
@@ -724,7 +759,7 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
                                         novos_relevantes, estabilidade_desde)
             if registro.situacao(id_chave) != "livre":
                 continue
-            mudancas = _texto_mudancas(delta, escala.get("horarios"))
+            mudancas = _texto_mudancas(delta, escala.get("horarios"), _turnos_existentes(foto))
             valores = {"nome": pessoa["comoChamar"], "escala": escalas.titulo_da_escala(escala, publicado),
                        "mudancas": mudancas, "link": aw.SITE_PADRAO, "dia": "", "data": "",
                        "turno": "", "horario": "", "periodo": "", "turnos": "", "funcao": ""}
@@ -764,7 +799,7 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
                     aviso["mensagem"] = msg.preencher(lem["modelo"]["texto"], {
                         "nome": contatos[aviso["pessoaId"]]["comoChamar"],
                         "escala": escalas.titulo_da_escala(escala, publicado),
-                        "mudancas": _texto_mudancas(delta, escala.get("horarios")),
+                        "mudancas": _texto_mudancas(delta, escala.get("horarios"), _turnos_existentes(foto)),
                         "link": aw.SITE_PADRAO, "dia": "", "data": "", "turno": "", "horario": "",
                         "periodo": "", "turnos": "", "funcao": ""})
                     remanescentes.append(aviso)
@@ -797,8 +832,13 @@ def destino_de_teste(cliente_teste, ambiente):
     return aw.normalizar_telefone(dono)
 
 
-def proxima_ocorrencia(escala, lem, bloqueios, publicado, hoje, limite_dias=21):
-    """Primeiro dia (a partir de amanhã) em que o lembrete teria alguém para avisar."""
+def proxima_ocorrencia(escala, lem, bloqueios, publicado, hoje, limite_dias=21, pessoa_id=None):
+    """Primeiro dia (a partir de amanhã) em que o lembrete teria alguém para avisar.
+
+    Com `pessoa_id` (SOL-20261230-35), procura a mensagem DESSA pessoa — o teste ao dono usa a escala
+    dele, e não a de outro irmão — e alarga a busca para 90 dias."""
+    if pessoa_id:
+        limite_dias = max(limite_dias, 90)
     for n in range(1, limite_dias + 1):
         dia = hoje + dt.timedelta(days=n)
         if lem["cobertura"] == "semana" and dia.isoweekday() not in lem["dias"]:
@@ -808,20 +848,27 @@ def proxima_ocorrencia(escala, lem, bloqueios, publicado, hoje, limite_dias=21):
             continue  # mesmo filtro do vencimento (achado A8)
         _, inicio, fim = msg.periodo_de(lem, dia.isoformat())
         itens = escalas.montar(escala, lem, inicio, fim, bloqueios, publicado)
+        if pessoa_id:
+            itens = [x for x in itens if x["pessoaId"] == pessoa_id]
         if itens:
             return dia.isoformat(), itens[0]
     raise Recusado("nenhuma ocorrência com pessoa escalada nos próximos dias")
 
 
+CENARIOS_TESTE = ("entrada", "troca", "dispensa", "cancelamento")
+
+
 def _mudancas_de_teste(cenario, agora, escala):
-    if cenario not in ("entrada", "troca", "dispensa"):
-        raise Recusado("informe --cenario-alteracao entrada, troca ou dispensa")
+    """Delta SIMULADO para o teste de alteração — nunca lê nem muda a escala publicada.
+    `cancelamento` (SOL-20261230-35) é uma data cancelada: o turno sai e não existe mais."""
+    if cenario not in CENARIOS_TESTE:
+        raise Recusado("informe --cenario-alteracao entrada, troca, dispensa ou cancelamento")
     tipo = "NOITE" if "NOITE" in escala["turnos"] else escala["turnos"][0]
     inicio = agora.date() + dt.timedelta(days=3)
     novo = {"data": inicio.isoformat(), "tipo": tipo, "funcao": escala["funcoes"][0]}
     if cenario == "entrada":
         return {"adicionados": [novo], "alterados": [], "removidos": []}
-    if cenario == "dispensa":
+    if cenario in ("dispensa", "cancelamento"):
         return {"adicionados": [], "alterados": [], "removidos": [novo]}
     antigo = dict(novo)
     antigo["data"] = (inicio + dt.timedelta(days=1)).isoformat()
@@ -838,23 +885,32 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
     lem = escalas.lembrete_da_escala(escala, lembrete_id)
     if publicado is None and escala["origem"] == "publicada":
         publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
+    # A ficha do dono como porteiro (SOL-20261230-35): o teste usa a escala e o nome DELE.
+    pessoa_dono = (ambiente.get("TESTE_DESTINO_PESSOA_ID") or "").strip() or None
+    ficha_dono = next((p for p in escala["pessoas"] if p["id"] == pessoa_dono), None) if pessoa_dono else None
     if lem.get("cobertura") == "alteracao":
         if cenario_alteracao is None:
             raise Recusado("com lembrete alteracao informe --cenario-alteracao")
         delta = _mudancas_de_teste(cenario_alteracao, agora, escala)
-        mudancas = _texto_mudancas(delta, escala.get("horarios"))
+        # Cancelamento: o turno simulado não existe mais na escala → o texto diz "cancelado".
+        mudancas = _texto_mudancas(delta, escala.get("horarios"),
+                                   set() if cenario_alteracao == "cancelamento" else None)
         modelo = lem["modelo"]["texto"]
-        valores = {"nome": "Flavio", "escala": escalas.titulo_da_escala(escala, publicado),
+        valores = {"nome": (ficha_dono or {}).get("comoChamar") or "Flavio",
+                   "escala": escalas.titulo_da_escala(escala, publicado),
                    "mudancas": mudancas, "link": aw.SITE_PADRAO, "dia": "", "data": "",
                    "turno": "", "horario": "", "periodo": "", "turnos": "", "funcao": ""}
         mensagem = msg.preencher(modelo, valores)
-        dia, texto = (agora.date() + dt.timedelta(days=3)).isoformat(), "[TESTE] " + mensagem
+        dia, texto = (agora.date() + dt.timedelta(days=3)).isoformat(), AVISO_TESTE + mensagem
     else:
         if cenario_alteracao:
             raise Recusado("--cenario-alteracao só vale com o lembrete alteracao")
-        dia, item = proxima_ocorrencia(escala, lem, bloqueios, publicado, agora.date())
-        texto = "[TESTE] " + item["mensagem"]
-    chave_teste = f"teste:{rotulo}:{escala_id}:{lembrete_id}"
+        dia, item = proxima_ocorrencia(escala, lem, bloqueios, publicado, agora.date(),
+                                       pessoa_id=pessoa_dono if ficha_dono else None)
+        texto = AVISO_TESTE + item["mensagem"]
+    if not texto.startswith(AVISO_TESTE):
+        raise Recusado("mensagem de teste sem o aviso explícito de teste")
+    chave_teste = f"teste:{rotulo}:{escala_id}:{lembrete_id}" + (f":{cenario_alteracao}" if cenario_alteracao else "")
     registro = aw.Registro(caminhos(raiz)["testes"])
     saida = {"chave": chave_teste, "dia": dia, "mensagem": texto, "enviar": enviar}
     situacao = registro.situacao(chave_teste)
@@ -872,10 +928,16 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
     if not instancia_teste or instancia_teste == cfg["instancia"]:
         raise Recusado("TESTE_INSTANCIA_DESTINO ausente ou igual ao remetente")
     destino = destino_de_teste(aw.Evolution(cfg["url"], remetente.chave, instancia_teste, abrir=abrir, dormir=dormir), ambiente)
-    contatos = {tel for e in banco["escalas"] for p in e["pessoas"]
+    # O dono agora também é porteiro (SOL-20261230-35): o telefone dele está no cadastro. A trava
+    # continua para TODOS os outros — se o destino coincidir com o telefone de qualquer pessoa que não
+    # seja a ficha declarada em TESTE_DESTINO_PESSOA_ID, o teste é recusado.
+    contatos = {tel for e in banco["escalas"] for p in e["pessoas"] if not (pessoa_dono and p["id"] == pessoa_dono)
                 for tel in aw.equivalentes_telefone(aw.normalizar_telefone(p.get("telefone")))}
     if not destino or aw.equivalentes_telefone(destino) & contatos:
         raise Recusado("destino de teste coincide com o telefone de alguém da escala")
+    if ficha_dono and ficha_dono.get("telefone") and not (
+            aw.equivalentes_telefone(aw.normalizar_telefone(ficha_dono["telefone"])) & aw.equivalentes_telefone(destino)):
+        raise Recusado("a ficha TESTE_DESTINO_PESSOA_ID não tem o telefone do destino de teste")
     if destino.endswith(cfg["sufixo"]):
         raise Recusado("destino de teste é o próprio remetente")
     hash_msg = hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
@@ -893,6 +955,71 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
     return saida
 
 
+# ── Absorver uma publicação sem avisar ────────────────────────────────────────────────────────────
+
+CONFIRMACAO_ABSORVER = "ABSORVER"
+
+
+def absorver_publicacao(raiz, ambiente, rotulo, confirmo=None, agora=None, abrir=urllib.request.urlopen,
+                        publicado=None):
+    """Registra a escala publicada AGORA como já conhecida por todos, SEM ENVIAR NADA.
+
+    SOL-20261230-35 (30/12/2026): a regeneração de 2027 muda turnos de 01 a 03/01/2027, semana já
+    informada no resumo de segunda. Sem isto, o aviso de alteração mandaria mensagem aos outros
+    porteiros — e a ordem do dono é que nesta entrega o único destinatário seja o 2614.
+
+    Para cada pessoa cuja escala conhecida difere da publicada nas janelas já comunicadas, grava um
+    evento `absorvido` (modo delta, sem telefone, nome ou texto). `conhecimento_por_pessoa` o lê
+    como conhecimento, então a próxima passada do agendador não encontra mudança a avisar. Os
+    lembretes normais (véspera e resumo semanal) continuam saindo nos horários de sempre.
+
+    Sem `--confirmo ABSORVER` é só uma prévia com a contagem."""
+    agora = aw.hoje_sao_paulo(agora)
+    banco, _ = carregar(raiz, ambiente)
+    escalas_alvo = [e for e in banco["escalas"] if not e["teste"] and e["origem"] == "publicada"]
+    if publicado is None and escalas_alvo:
+        publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
+    aplicar = confirmo == CONFIRMACAO_ABSORVER
+    caminho = caminhos(raiz)["registro"]
+    resumo = {"em": agora.isoformat(timespec="seconds"), "aplicado": aplicar, "rotulo": rotulo, "escalas": []}
+    with aw.Trava(caminho + ".trava"):
+        for escala in escalas_alvo:
+            foto = _foto_publicada(escala, publicado, agora)
+            janelas = janelas_comunicadas(caminho, escala["id"])
+            if not janelas:
+                resumo["escalas"].append({"escala": escala["id"], "pessoas": 0, "motivo": "nenhuma janela comunicada"})
+                continue
+            _validar_cobertura_das_janelas(foto, janelas, agora.date())
+            conhecidos = conhecimento_por_pessoa(caminho, escala["id"])
+            candidatos = {pid: turnos_futuros(t, agora, escala.get("horarios")) for pid, t in foto["porPessoa"].items()}
+            registro = aw.Registro(caminho)
+            n = 0
+            for pessoa_id in sorted(set(conhecidos) | set(candidatos)):
+                antigos = [t for t in turnos_futuros(conhecidos.get(pessoa_id, []), agora, escala.get("horarios"))
+                           if _na_janela(t["data"], janelas)]
+                novos = [t for t in candidatos.get(pessoa_id, []) if _na_janela(t["data"], janelas)]
+                delta = calcular_mudancas(antigos, novos)
+                if not any(delta.values()):
+                    continue
+                n += 1
+                if not aplicar:
+                    continue
+                adicoes = list(delta["adicionados"]) + [p["depois"] for p in delta["alterados"]]
+                retirados = list(delta["removidos"]) + [p["antes"] for p in delta["alterados"]]
+                datas = [t["data"] for t in adicoes + retirados]
+                digest = hashlib.sha256(json.dumps([rotulo, sorted(_chave_turno(t) for t in novos)],
+                                                   ensure_ascii=False).encode()).hexdigest()[:16]
+                registro.anotar(f"absorvido:{escala['id']}:{pessoa_id}:{digest}", "absorvido",
+                                escalaId=escala["id"], pessoaId=pessoa_id, janela=[min(datas), max(datas)],
+                                turnos=adicoes, removidos=retirados, modo="delta", origem="absorvido",
+                                tipoAviso="alteracao", rotulo=rotulo)
+            resumo["escalas"].append({"escala": escala["id"], "pessoas": n})
+    if aplicar:
+        _anotar_agenda(raiz, {"em": resumo["em"], "absorvido": rotulo,
+                              "pessoas": sum(e["pessoas"] for e in resumo["escalas"])})
+    return resumo
+
+
 # ── Linha de comando ──────────────────────────────────────────────────────────────────────────────
 
 def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=time.sleep, agora=None, raiz=AQUI):
@@ -907,8 +1034,10 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
     ap.add_argument("--escala", default="porteiros")
     ap.add_argument("--lembrete", default="semanal")
     ap.add_argument("--rotulo", default="manual", help="identifica o teste no registro (ex.: o SOL-ID)")
-    ap.add_argument("--cenario-alteracao", choices=["entrada", "troca", "dispensa"],
+    ap.add_argument("--cenario-alteracao", choices=list(CENARIOS_TESTE),
                     help="com --teste --lembrete alteracao: caso sintético enviado só ao dono")
+    ap.add_argument("--absorver-publicacao", action="store_true",
+                    help="registra a escala publicada como já conhecida, SEM enviar (use --confirmo ABSORVER)")
     ap.add_argument("--enviar", action="store_true", help="com --teste: envia de fato ao número do dono")
     a = ap.parse_args(argv)
     amb = dict(os.environ if ambiente is None else ambiente)
@@ -934,6 +1063,10 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
                          and any(k.startswith(("falhou", "incerto")) for k in b["resultado"])
                          for b in resultados)
             return 1 if falhou else 0
+        if a.absorver_publicacao:
+            r = absorver_publicacao(raiz, amb, a.rotulo, a.confirmo, agora=agora, abrir=abrir)
+            print(json.dumps(r, ensure_ascii=False))
+            return 0
         if a.teste:
             r = teste(raiz, amb, a.escala, a.lembrete, a.rotulo, enviar=a.enviar, agora=agora,
                       abrir=abrir, dormir=dormir, cenario_alteracao=a.cenario_alteracao)

@@ -44,6 +44,13 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 30/12 · S-085 · Rodízio por dia da semana e tela única da malha (SOL-20261230-35)
+
+A escala de 01/01 a 31/12/2027 foi regerada com rodízio por dia da semana, que é preferência e não
+trava, e com o Ensaio Local de janeiro movido para 16/01. A maior sequência no mesmo dia caiu de 27
+para 4 semanas, o piso ficou em 7 dias e o passado foi preservado. Dias, turnos, recorrências,
+quantidades e exceções agora são editados numa tela só. O cadastro de telefones abre pelo botão **Cadastro e telefones**. O Flavio recebe os avisos como porteiro. Ver [Rodízio e exceções](docs/RODIZIO_E_EXCECOES.md).
+
 ## 30/12 · S-084 · Acesso e cadastro (SOL-20261229-147)
 
 A DEC-20261229-69 substitui o acesso por atalho no uso diário. O código chega somente ao
