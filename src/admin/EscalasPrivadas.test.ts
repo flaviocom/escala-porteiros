@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   criarEscalaLocal,
   formatarDataEscala,
-  escolherCredencialDeRetomada,
   proximaDataDoDia,
   separarOpcoes,
   validarBancoEscalas,
@@ -21,10 +20,12 @@ const banco = (teste: boolean): BancoEscalas => ({
 })
 
 describe('cadastro privado de escalas', () => {
-  it('prioriza um código novo e só retoma a sessão em memória quando não há código', () => {
-    expect(escolherCredencialDeRetomada('codigo-novo', 'sessao-anterior')).toEqual({ tipo: 'codigo', valor: 'codigo-novo' })
-    expect(escolherCredencialDeRetomada(null, 'sessao-anterior')).toEqual({ tipo: 'sessao', valor: 'sessao-anterior' })
-    expect(escolherCredencialDeRetomada(null, null)).toBeNull()
+  it('exige o nome que aparece no site para incluir alguém na escala publicada', () => {
+    const dados = banco(false)
+    dados.escalas[0] = { ...dados.escalas[0], origem: 'publicada', pessoas: [{ ...dados.escalas[0].pessoas[0], telefone: '11 90000-0000', nomePublico: '' }] }
+    expect(validarParaSalvar(dados)).toContain('nome que aparece no site')
+    dados.escalas[0].pessoas[0].nomePublico = 'Pessoa'
+    expect(validarParaSalvar(dados)).toBeNull()
   })
 
   it('valida a estrutura completa e recusa dados incompletos da API', () => {

@@ -229,7 +229,7 @@ pulada na contagem, com o motivo escrito no código.
 anúncio apagada — e aprova a árvore limpa.
 
 ### 14. `generico` — nenhum nome de cliente cravado (§0)
-**População:** 41 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **37 testes pulados**, contados
+**População:** 51 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **41 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
 sem barra invertida) · `Escala (de) Porteiros` · o prompt do motor cravado · `porteiro(s)` como
@@ -359,7 +359,7 @@ o motivo certo; árvore limpa → EXIT=0.
 regra sem regenerar → vermelho.
 
 ### 22. `doc:comandos` — todo comando citado existe
-**População:** os 30 documentos vivos · isentos os append-only.
+**População:** os 31 documentos vivos · isentos os append-only.
 **Critério:** todo `npm run <nome>` está no `package.json`; todo `node scripts/<arquivo>` existe em
 disco. **Achou defeito na primeira execução:** `npm run tempo`, citado na documentação, não existia.
 
@@ -430,7 +430,7 @@ real), e camada de tela.
 auditou escreveu o código.
 
 ### 29. `regras-mestras` — tooltip em todo botão
-**População:** 97 botões medidos.
+**População:** 89 botões medidos.
 **Também mede:** clicáveis fora de `<button>` (div/span com `onClick` e sem papel declarado) — hoje 0
 — e aspas duplas dentro do atributo, que quebram o HTML em silêncio.
 

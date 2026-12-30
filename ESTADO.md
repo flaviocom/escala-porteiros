@@ -2,7 +2,7 @@
 
 > **Onde o projeto está agora.** Documento **vivo**: sobrescrito, não acumulado.
 >
-> **Última atualização:** 29/12/2026 · **Fuso:** America/São_Paulo
+> **Última atualização:** 30/12/2026 · **Fuso:** America/São_Paulo
 >
 > **Cadeia de navegação, nesta ordem:**
 > **`ESTADO.md` (você está aqui)** → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → [`BACKLOG.md`](BACKLOG.md)
@@ -40,33 +40,26 @@ agente/harness ou trabalho paralelo em arquivos disjuntos.
 ## Em uma frase
 
 A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/03/2026 a
-31/12/2027. No [administrador](https://flaviocom.github.io/escala-porteiros/#/admin), use
-**Abrir cadastro privado de escalas** ou consulte o histórico. O **envio geral está ligado** desde 29/12 às 17h33,
-por decisão do dono (DEC-20261229-54). [Aviso de alteração ativo](docs/AVISOS_WHATSAPP.md) e [atalho conferido sem publicar](docs/historico/SOLICITACOES/2026-12-29.md).
+31/12/2027. O [administrador](https://porteiros.charmway.com.br/) reúne o cadastro e os lembretes. Consulte o
+[guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
+O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
+
+## 30/12 · S-084 · Acesso e cadastro (SOL-20261229-147)
+
+A DEC-20261229-69 substitui o acesso por atalho no uso diário. O código chega somente ao
+responsável. Cada aparelho mantém sua sessão por até 30 dias. Nenhum contato faz parte do site
+público. A próxima sugestão começa no dia após o fim do bloco, ainda que ele termine sem turno.
+O link antigo do github.io com `#/admin` leva ao endereço novo; a tela de chaves saiu do código.
+Na VPS, o serviço `escala-admin` atende atrás do Traefik. Ver o
+[diário de 30/12](docs/historico/SOLICITACOES/2026-12-30.md).
 
 ## 29/12 · SOL-20261229-131 — capacidades por dia e turno
 Simulação 2027: 220 turnos, 544 vagas, piso e menor distância de 7 dias incluindo dezembro. Catálogo: 17 regras, zero falhas obrigatórias e Q4 avisando repetição de grupos (32 das 75 formações distintas ocorreram 3+ vezes). Conferência: oito promessas, zero furos. Bloco publicado intacto. Ver [`docs/VAGAS_POR_TURNO.md`](docs/VAGAS_POR_TURNO.md).
 
-## 29/12 · Acesso em um clique sem pedido de permissão (S-081)
+## 29/12 · Histórico de acesso e lembretes
 
-SOL-20261229-72. Na R5, o atalho falhava de duas formas: caía sem console e a página pública pedia
-"acesso à rede local". Agora o túnel serve o próprio administrador em
-`http://127.0.0.1:18763/escala-porteiros/`, na mesma origem da API. O atalho roda escondido, e
-**Desconectar** encerra o túnel. A prova foi feita com o atalho real no Edge, o navegador padrão, e
-no Chrome logado, sem intervenção. Guia: [`docs/telas/ESCALAS_PRIVADAS.md`](docs/telas/ESCALAS_PRIVADAS.md).
-
-## 29/12 · R5 — formato da igreja, editor de mensagens e acesso em um clique (S-080)
-
-SOL-20261229-28, 29 e 30. O formato da igreja voltou ao resumo semanal (segunda 08:00) e ao lembrete
-de véspera (18:00), com os quatro ajustes aceitos e teste de regressão. A tela **Escalas privadas**
-ganhou o editor **Mensagens e lembretes** (objetivo, tamanho, variáveis, prévia ao lado, salvar,
-voltar ao anterior); o motor só sugere o modelo, o envio só preenche variáveis. O atalho
-`Abrir-Escalas.cmd` abre o navegador já conectado, com código de um uso. O disparo agendado
-(`scripts/vps/disparo.py`) naquela versão rodava a cada 15 min com o envio desligado; o modo de teste manda
-só ao final 2614. Guia: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) §R5.
-**No ar e provado (29/12, 11:45):** PR #12 integrado e publicado, VPS igual à main, os dois testes
-`[TESTE]` recebidos no 2614 e o atalho de um clique testado — provas no
-[diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md). Histórico e continuidade em [`BACKLOG.md`](BACKLOG.md) §P0.3 e §P4.0.
+As etapas S-080 e S-081, com o antigo túnel e o primeiro editor, foram preservadas no
+[diário de 29/12](docs/historico/SOLICITACOES/2026-12-29.md) e na [operação da R5](docs/AVISOS_WHATSAPP.md).
 
 ## 29/12 · Sequência aprovada para o Padrão Ouro (S-079)
 

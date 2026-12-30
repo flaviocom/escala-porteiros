@@ -8,24 +8,21 @@
  * O fluxo é: **elenco → gerar → conferir → publicar**, e a publicação não tira o site do ar em
  * momento nenhum — ela grava um arquivo de dados, e o site passa a ler o arquivo novo.
  */
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
-  AlertTriangle, CheckCircle, Download, Eye, EyeOff, KeyRound, Loader2, LogOut, Plus, RefreshCw,
+  AlertTriangle, CheckCircle, Download, Loader2, LogOut, Plus, RefreshCw,
   History, RotateCcw, ShieldCheck, Trash2, Upload, X, XCircle,
 } from 'lucide-react'
 import { clsx } from 'clsx'
-import { abrirCofre, apagarCofre, cofreExiste, exportarCofre, gravarCofre, importarCofre, type Segredos } from './cofre'
-import { baixarPacoteManual, COMO_CRIAR_O_TOKEN, conferirToken, DESTINOS, historicoPublicacoes, lerDadosNoCommit, publicarDados, reverterPara, type Publicacao } from './github'
+import { exportarCofre, type Segredos } from './cofre'
+import { baixarPacoteManual, DESTINOS, historicoPublicacoes, lerDadosNoCommit, publicarDados, reverterPara, type Publicacao } from './github'
 import { completarConfig, retratoPublicado, type ConfigLida, type DadosPublicados } from '../dados/carregar'
 import type { ArquivoBlocos, ArquivoPessoas, Bloco, Configuracao, Pessoa, TipoTurno, Turno } from '../dominio/tipos'
 import { ROTULO_TURNO } from '../dominio/tipos'
-import { idDoNome } from '../utils/nomes'
 import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
-import { assinarSessaoLocal, lerSessaoLocal } from './sessao-local'
-import { conferirPublicadorLocal, publicarPelaEstacao } from './publicador-local'
+import { consultarPublicadorRemoto, consultarSessaoAdmin, entrarAdmin, pedirCodigoAdmin, publicarArquivoRemoto, sairAdmin } from './api-admin'
 import { EscalasPrivadas } from './EscalasPrivadas'
-import { haCodigoPendente } from './acesso-um-clique'
-import { ATALHOS_ADMIN } from './atalhos-admin'
+import { estaNoEnderecoAdmin } from './redirecionar-admin'
 import { construirGrade, diaTemCulto } from '../dominio/malha'
 import { gerarVariasVersoes } from '../dominio/gerador'
 import { distribuir } from '../dominio/estatisticas'
@@ -40,6 +37,7 @@ import { lerRascunho, gravarRascunho, limparRascunho, rascunhoDescartado, type R
 import { aplicarCapacidadesPorTurno, capacidadesDaMalha, mesclarCapacidadesDaMalha } from './capacidades-malha'
 import { arbitrar, auditar, medir, pedirProposta, type Placar, type ProgressoMotor } from './motor'
 import { Sparkles } from 'lucide-react'
+import { sugerirInicioEscala } from './periodo-sugerido'
 
 type Aba = 'elenco' | 'escalas' | 'gerar' | 'ajustar' | 'conferir' | 'publicar'
 
@@ -175,293 +173,6 @@ function LevarParaOutroAparelho() {
   )
 }
 
-/**
- * 🔴 O PASSO A PASSO DO TOKEN, NA TELA ONDE A PESSOA ESTÁ TRAVADA.
- *
- * Ele existia num `.cmd` na Área de Trabalho — longe do lugar onde a pergunta aparece, e num
- * arquivo que **nunca foi testado**. Guia que mora noutro lugar é guia que não se lê: quem chega
- * aqui sem token precisa da instrução aqui, com os valores exatos e um botão que abre a página.
- *
- * Os valores vêm de `COMO_CRIAR_O_TOKEN`, no mesmo arquivo que confere o token — para o que a tela
- * MANDA marcar e o que o código EXIGE nunca divergirem.
- */
-function ComoCriarOToken() {
-  const [aberto, setAberto] = useState(false)
-
-  return (
-    <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50">
-      <button title="Passo a passo para criar o token, com os valores exatos"
-        onClick={() => setAberto((v) => !v)}
-        className="flex min-h-[2.75rem] w-full items-center justify-between px-4 text-sm font-bold text-gray-700"
-      >
-        <span>Não tenho token — como criar (3 minutos)</span>
-        <span className="text-gray-400">{aberto ? '−' : '+'}</span>
-      </button>
-
-      {aberto && (
-        <div className="px-4 pb-4 text-sm text-gray-600">
-          <a
-            href={COMO_CRIAR_O_TOKEN.url}
-            target="_blank"
-            rel="noreferrer"
-            title="Abre a página do GitHub onde o token é criado"
-            className="mb-3 flex min-h-[2.75rem] items-center justify-center rounded-xl bg-gray-900 px-4 text-sm font-bold text-white hover:bg-black"
-          >
-            Abrir a página do GitHub →
-          </a>
-
-          <p className="mb-2 text-xs">Lá, preencha exatamente assim:</p>
-          <dl className="mb-3 overflow-hidden rounded-lg border border-gray-200 bg-white">
-            {COMO_CRIAR_O_TOKEN.passos.map((p, i) => (
-              <div key={p.campo} className={clsx('flex flex-col gap-0.5 px-3 py-2', i > 0 && 'border-t border-gray-100')}>
-                <dt className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{p.campo}</dt>
-                <dd className="text-sm font-semibold text-gray-900">{p.valor}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <p className="text-xs leading-relaxed text-gray-500">
-            Não marque mais nada. Um token que só escreve arquivo <strong>neste</strong> repositório não
-            alcança nenhum outro. Clique em <strong>Generate token</strong>, copie o valor — ele aparece
-            <strong> uma única vez</strong> — e cole aqui no campo abaixo.
-          </p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** O outro lado: colar o código trazido de um aparelho já configurado. */
-function ColarCofre() {
-  const [aberto, setAberto] = useState(false)
-  const [codigo, setCodigo] = useState('')
-  const [erro, setErro] = useState('')
-
-  if (!aberto) {
-    return (
-      // 🔴 Alvo de toque, DE NOVO. Botão em forma de link nasce com a altura do texto — 16px aqui —
-      // e é a terceira vez nesta sessão que a mesma classe aparece em código novo. O piso de 44px
-      // não pode viver na minha cabeça; vive no portão `vivo:celular`, que foi quem pegou este.
-      <button title="Se você já configurou noutro aparelho, traga o cofre de lá em vez de cadastrar tudo de novo"
-        onClick={() => setAberto(true)}
-        className="mb-4 -ml-2 flex min-h-[2.75rem] items-center px-2 text-xs font-bold text-indigo-600 hover:underline"
-      >
-        Já configurei noutro aparelho — colar o código de lá
-      </button>
-    )
-  }
-
-  return (
-    <div className="mb-5 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
-      <p className="text-xs text-indigo-800 mb-2 leading-relaxed">
-        Cole o código copiado do outro aparelho. Ele é cifrado — a senha continua sendo pedida depois.
-      </p>
-      <textarea
-        value={codigo}
-        onChange={(e) => setCodigo(e.target.value)}
-        placeholder="ESCALA-PORTEIROS-COFRE-V1...."
-        className="w-full h-20 p-2 text-[11px] font-mono border border-indigo-200 rounded-lg bg-white resize-none"
-      />
-      {erro && <p className="text-xs text-red-600 mt-1 font-semibold">{erro}</p>}
-      <button title="Instala o cofre neste navegador — a senha é pedida em seguida"
-        onClick={() => {
-          const r = importarCofre(codigo)
-          if (r.ok) location.reload()
-          else setErro(r.motivo)
-        }}
-        className="mt-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700"
-      >
-        Usar este cofre
-      </button>
-    </div>
-  )
-}
-
-const PrimeiroAcesso: React.FC<{ aoAbrir: (s: Segredos) => void }> = ({ aoAbrir }) => {
-  const [senha, setSenha] = useState('')
-  const [repetir, setRepetir] = useState('')
-  const [token, setToken] = useState('')
-  const [chaveMotor, setChaveMotor] = useState('')
-  const [erro, setErro] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-
-  /**
-   * 🔴 SEM SEGREDO, SEM SENHA — corrigido em 05/08/2026, a pedido do Flavio.
-   *
-   * A senha existe por UM motivo: cifrar o token no `localStorage`. Quando não há token nem chave do
-   * motor, o cofre é um objeto vazio — e a tela estava exigindo oito caracteres para proteger nada.
-   *
-   * Quem só quer ENTRAR e olhar a escala pagava um pedágio inventado, com dois campos de senha e um
-   * campo de token que ele não tem. Pior: os dados são públicos (o repositório é público), então a
-   * senha não guardava sequer sigilo — guardava apenas o token, que ali não existia.
-   *
-   * Agora há dois caminhos, e o de cima não pede nada.
-   */
-  const entrarSemGuardarNada = () => aoAbrir({ tokenGitHub: '' })
-
-  /** Só há o que proteger se houver um segredo para guardar. */
-  const temSegredo = Boolean(token.trim() || chaveMotor.trim())
-
-  const criar = async () => {
-    setErro('')
-    if (!temSegredo) return entrarSemGuardarNada()
-    if (senha.length < 8) return setErro('A senha precisa ter ao menos 8 caracteres.')
-    if (senha !== repetir) return setErro('As duas senhas não são iguais.')
-    /**
-     * 🔴 O TOKEN É OPCIONAL — e antes não era, o que tornava INALCANÇÁVEL o caminho de publicar
-     * à mão que existe logo ali dentro. Quem não quisesse cadastrar token não passava desta tela,
-     * então a alternativa construída para essa pessoa nunca chegava a ela. Código inerte com cara
-     * de recurso.
-     *
-     * Sem token: gera, valida, ajusta e baixa. Só o botão Publicar fica de fora — e a tela diz
-     * isso com todas as letras, em vez de deixar o botão morto sem explicação.
-     */
-    setOcupado(true)
-    if (token.trim()) {
-      const teste = await conferirToken(token.trim())
-      if (!teste.ok) {
-        setOcupado(false)
-        return setErro(teste.detalhe)
-      }
-    }
-    const segredos: Segredos = { tokenGitHub: token.trim(), ...(chaveMotor.trim() ? { chaveMotor: chaveMotor.trim() } : {}) }
-    await gravarCofre(senha, segredos)
-    setOcupado(false)
-    aoAbrir(segredos)
-  }
-
-  return (
-    <Moldura titulo="Configurar o acesso" subtitulo="Só desta vez, neste aparelho">
-      <p className="text-sm text-gray-600 mb-4 leading-relaxed">
-        Você não precisa de token nem de senha para <strong>entrar e trabalhar</strong>. Elas só
-        entram em cena se você quiser que este aparelho <strong>guarde</strong> o token — e aí a
-        senha é a chave que o decifra.
-      </p>
-
-      {/* O caminho de cima não pede nada, porque não guarda nada. */}
-      <div className="mb-5 rounded-xl border-2 border-indigo-200 bg-indigo-50/60 p-4">
-        <button
-          onClick={entrarSemGuardarNada}
-          title="Entra agora, sem senha e sem guardar nada neste navegador"
-          className="flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700"
-        >
-          <KeyRound className="h-4 w-4" />
-          Entrar agora — sem senha, sem token
-        </button>
-        <p className="mt-2.5 text-xs leading-relaxed text-gray-600">
-          Você gera a escala, confere regra a regra, ajusta turno a turno e baixa os arquivos.
-          <strong> Nada é guardado neste navegador</strong> — por isso não há o que proteger com
-          senha. Só o botão <em>Publicar</em> fica de fora, e a tela ensina a subir o arquivo pelo
-          GitHub com o seu login normal, sem token nenhum.
-        </p>
-      </div>
-
-      <details className="mb-5">
-        <summary className="cursor-pointer text-sm font-bold text-gray-700">
-          Prefiro guardar o token neste aparelho (aí sim tem senha)
-        </summary>
-        <p className="mt-2 text-xs leading-relaxed text-gray-500">
-          Vale a pena quando você publica com frequência: o botão <em>Publicar</em> passa a
-          funcionar e você não repete o processo. O token fica cifrado aqui, e a senha é a única
-          coisa que o abre.
-        </p>
-      </details>
-
-      <ColarCofre />
-      <ComoCriarOToken />
-      <Campo
-        rotulo="Token do GitHub (opcional)"
-        tipo="senha"
-        valor={token}
-        aoMudar={setToken}
-        nome="token-github"
-        dica="Fine-grained · Only select repositories → escala-porteiros · Repository permissions → Contents: Read and write"
-      />
-      <p className="-mt-2 mb-4 text-xs leading-relaxed text-gray-500">
-        <strong>Sem token também funciona:</strong> você gera, valida, ajusta e baixa os arquivos —
-        só o botão <em>Publicar</em> fica de fora, e a tela mostra como subir à mão em duas paradas.
-        Dá para cadastrar o token depois, sem refazer nada.
-      </p>
-      <Campo
-        rotulo="Chave do motor (opcional)"
-        tipo="senha"
-        valor={chaveMotor}
-        aoMudar={setChaveMotor}
-        nome="chave-do-motor"
-        dica="Sem ela, o algoritmo continua gerando e validando — só não há proposta nem explicação do motor."
-      />
-      {/*
-        🔴 OS CAMPOS DE SENHA NASCEM ABAIXO DO TOKEN — e a ordem não é estética.
-
-        Eles ficavam ACIMA. Medido num iPhone 13 em 05/08/2026: ao digitar o token, o campo em que a
-        pessoa estava digitando **saltava 184 px para cima**, porque dois campos nasciam em cima dele
-        e empurravam tudo. O texto e o foco sobreviviam — mas com o teclado aberto o campo foge de
-        debaixo do dedo, e quem digita um token de 90 caracteres perde a linha.
-
-        Abaixo, nada do que já estava na tela se move.
-      */}
-      {temSegredo && (
-        <>
-          <Campo rotulo="Senha (mínimo 8 caracteres)" tipo="senha" valor={senha} aoMudar={setSenha}
-            nome="senha-do-cofre" autoCompletar="new-password" />
-          <Campo rotulo="Repita a senha" tipo="senha" valor={repetir} aoMudar={setRepetir}
-            nome="senha-do-cofre-repetida" autoCompletar="new-password" />
-        </>
-      )}
-      {erro && <Aviso tom="erro">{erro}</Aviso>}
-      {/*
-        O botão de baixo só existe quando há segredo a guardar. Sem isso, ele ficava idêntico ao de
-        cima, dois botões iguais na mesma tela — e botão repetido faz a pessoa procurar a diferença
-        que não existe.
-      */}
-      {temSegredo && (
-        <Botao aoClicar={criar} ocupado={ocupado} icone={KeyRound}>
-          Conferir e guardar com senha
-        </Botao>
-      )}
-    </Moldura>
-  )
-}
-
-const Entrar: React.FC<{ aoAbrir: (s: Segredos) => void; identidade: Configuracao['identidade'] }> = ({ aoAbrir, identidade }) => {
-  const [senha, setSenha] = useState('')
-  const [erro, setErro] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-
-  const entrar = async () => {
-    setOcupado(true)
-    setErro('')
-    const s = await abrirCofre(senha)
-    setOcupado(false)
-    if (!s) return setErro('Senha incorreta.')
-    aoAbrir(s)
-  }
-
-  return (
-    <Moldura titulo="Área administrativa" subtitulo={`${identidade.titulo} — ${identidade.subtitulo}`}>
-      <p className="mb-4 text-sm leading-relaxed text-gray-600">
-        O token já está guardado neste aparelho, cifrado. Ele <strong>não é pedido de novo</strong> —
-        só esta senha, que é a chave que o abre.
-      </p>
-      <Campo rotulo="Senha" tipo="senha" valor={senha} aoMudar={setSenha} aoEnter={entrar}
-        nome="senha-do-cofre" autoCompletar="current-password" />
-      {erro && <Aviso tom="erro">{erro}</Aviso>}
-      <Botao aoClicar={entrar} ocupado={ocupado} icone={KeyRound}>Entrar</Botao>
-      <p className="mt-3 text-xs leading-relaxed text-gray-500">
-        Para não digitar nem isto: quando o navegador perguntar <strong>“salvar senha?”</strong>,
-        aceite. Da próxima vez ele preenche sozinho e você só clica em <em>Entrar</em>. Guardar a
-        senha no navegador é mais seguro do que este site guardá-la — o token continua cifrado.
-      </p>
-      <button title="Apaga o token deste navegador para configurar de novo. Não revoga o token no GitHub"
-        onClick={() => { if (confirm('Isto apaga o token guardado neste navegador. Continuar?')) { apagarCofre(); location.reload() } }}
-        className="w-full mt-3 text-xs text-gray-600 hover:text-gray-800 underline"
-      >
-        Esqueci a senha — configurar de novo
-      </button>
-    </Moldura>
-  )
-}
-
 // ===========================================================================
 // ADMIN
 // ===========================================================================
@@ -496,8 +207,12 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
 
   const [dados, setDados] = useState<DadosPublicados>(dadosIniciais)
   const [segredos, setSegredos] = useState<Segredos | null>(null)
+  const [estadoAcesso, setEstadoAcesso] = useState<'conferindo' | 'fora' | 'dentro'>('conferindo')
+  const [codigoAcesso, setCodigoAcesso] = useState('')
+  const [codigoEnviado, setCodigoEnviado] = useState(false)
+  const [erroAcesso, setErroAcesso] = useState('')
+  const [acessoOcupado, setAcessoOcupado] = useState(false)
   // Atalho de um clique: com código pendente, abre direto o cadastro privado (SOL-20261229-28).
-  const [abrirPrivadoSemCofre, setAbrirPrivadoSemCofre] = useState(haCodigoPendente)
   const [aba, setAba] = useState<Aba>('elenco')
   const [pessoas, setPessoas] = useState<Pessoa[]>(
     () => (rascunhoInicial?.pessoas ?? dados.pessoas).map((p) => ({ ...p, restricoes: { ...p.restricoes } })),
@@ -549,6 +264,43 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
    */
   const [jaRecusouAlguma, setJaRecusouAlguma] = useState(false)
 
+  useEffect(() => {
+    let vigente = true
+    void consultarSessaoAdmin().then((ativa) => {
+      if (!vigente) return
+      setEstadoAcesso(ativa ? 'dentro' : 'fora')
+      if (ativa) setSegredos({ tokenGitHub: '' })
+    }).catch(() => {
+      if (vigente) { setEstadoAcesso('fora'); setErroAcesso('Não foi possível conferir seu acesso. Tente novamente.') }
+    })
+    return () => { vigente = false }
+  }, [])
+
+  const enviarCodigoAcesso = async () => {
+    setErroAcesso(''); setAcessoOcupado(true)
+    try { await pedirCodigoAdmin(); setCodigoEnviado(true) }
+    catch (falha) { setErroAcesso(falha instanceof Error ? falha.message : 'Não foi possível enviar o código.') }
+    finally { setAcessoOcupado(false) }
+  }
+
+  const confirmarCodigoAcesso = async () => {
+    const codigo = codigoAcesso.replace(/\D/g, '')
+    if (!codigo) { setErroAcesso('Digite o código recebido no WhatsApp.'); return }
+    setErroAcesso(''); setAcessoOcupado(true)
+    try {
+      await entrarAdmin(codigo)
+      setEstadoAcesso('dentro')
+      setSegredos({ tokenGitHub: '' })
+    } catch (falha) { setErroAcesso(falha instanceof Error ? falha.message : 'O código não foi aceito.') }
+    finally { setAcessoOcupado(false) }
+  }
+
+  const encerrarAcesso = async () => {
+    try { await sairAdmin() }
+    catch (falha) { setErroAcesso(falha instanceof Error ? falha.message : 'Não foi possível encerrar o acesso.'); return }
+    setSegredos(null); setEstadoAcesso('fora'); setCodigoAcesso(''); setCodigoEnviado(false)
+  }
+
   /**
    * 🔴 O INTERVALO MORA AQUI, e não dentro da aba — corrigido em 05/08/2026 a pedido do Flavio.
    *
@@ -562,12 +314,8 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
    * publicado**, que é onde a escala nova precisa começar para não deixar buraco nem sobrepor o que
    * os irmãos já viram.
    */
-  const inicioSugerido = useMemo(() => {
-    const ultimo = dados.blocos.flatMap((b) => b.turnos).map((t) => t.data).sort().at(-1)
-    const amanha = somarDias(hojeSaoPaulo(), 1)
-    // Se o publicado já acabou no passado, começar amanhã: continuar de trás seria criar escala velha.
-    return ultimo && diferencaEmDias(ultimo, amanha) < 0 ? somarDias(ultimo, 1) : amanha
-  }, [dados.blocos])
+  const sugestaoPeriodo = useMemo(() => sugerirInicioEscala(dados.blocos, hojeSaoPaulo()), [dados.blocos])
+  const inicioSugerido = sugestaoPeriodo.inicio
   const [de, setDe] = useState(() => rascunhoInicial?.de || inicioSugerido)
   /*
     🔴 O FIM SUGERIDO NÃO PODE NASCER CURTO DEMAIS — achado da verificação visual de 05/08/2026.
@@ -658,11 +406,7 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
       Os campos abaixo são repostos na sequência, e o efeito de gravação guarda os novos valores.
     */
     limparRascunho()
-    const ultimo = d.blocos.flatMap((b) => b.turnos).map((t) => t.data).sort().at(-1)
-    if (!ultimo) return
-    const seguinte = somarDias(ultimo, 1)
-    const amanha = somarDias(hojeSaoPaulo(), 1)
-    const novoDe = diferencaEmDias(ultimo, amanha) < 0 ? seguinte : amanha
+    const novoDe = sugerirInicioEscala(d.blocos, hojeSaoPaulo()).inicio
     setDe(novoDe)
     // A mesma regra do domínio, num lugar só: duas cópias divergem em silêncio (já divergiram).
     setAte(sugerirFim(novoDe))
@@ -712,34 +456,26 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
   }, [dados.blocos, blocoNovo])
 
   if (!segredos) {
-    if (abrirPrivadoSemCofre) {
-      return <div className="min-h-screen bg-gray-50 p-4 sm:p-6"><div className="mx-auto max-w-5xl space-y-4"><button type="button" title="Volta para a entrada da área administrativa" onClick={() => setAbrirPrivadoSemCofre(false)} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">Voltar ao acesso administrativo</button><EscalasPrivadas publicadas={dados.pessoas} aoVoltarParaGeracao={() => { setSegredos({ tokenGitHub: '' }); setAbrirPrivadoSemCofre(false); setAba('gerar') }} /></div></div>
-    }
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-2xl space-y-4">
-          <section aria-labelledby="orientacao-admin-titulo" className="rounded-2xl border-2 border-indigo-300 bg-white p-3 shadow-sm sm:p-4">
-            <h2 id="orientacao-admin-titulo" className="text-base font-bold text-gray-900">Cadastro privado e acompanhamento</h2>
-            <p className="mt-1 text-sm leading-relaxed text-gray-600">{ATALHOS_ADMIN.cadastroPrivado.orientacao}</p>
-            <button type="button" title="Abre o cadastro privado da VPS sem destrancar o cofre do GitHub" onClick={() => setAbrirPrivadoSemCofre(true)} className="mt-2 min-h-11 w-full rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 shadow-sm transition hover:bg-indigo-100">Abrir cadastro privado de escalas</button>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-              <a href={ATALHOS_ADMIN.cadastroPrivado.operacao} target="_blank" rel="noreferrer" title="Abre as instruções operacionais privadas, com a sessão autenticada do GitHub" className="min-h-9 inline-flex items-center rounded px-1 font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:bg-indigo-50">Instruções do cadastro privado</a>
-              <nav aria-label="Acompanhamento das entregas" className="flex flex-wrap gap-x-2 gap-y-1">
-                {[ATALHOS_ADMIN.estado, ATALHOS_ADMIN.pendencias, ATALHOS_ADMIN.historico].map((atalho) => (
-                  <a key={atalho.href} href={atalho.href} target="_blank" rel="noreferrer" title={atalho.texto} className="min-h-9 inline-flex items-center rounded px-1 font-semibold text-gray-700 underline decoration-gray-300 underline-offset-2 hover:text-indigo-700">{atalho.texto}</a>
-                ))}
-              </nav>
-            </div>
-          </section>
-          {cofreExiste() ? <Entrar aoAbrir={setSegredos} identidade={config.identidade} /> : <PrimeiroAcesso aoAbrir={setSegredos} />}
-        </div>
+        <section aria-labelledby="acesso-admin-titulo" className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+          <h1 id="acesso-admin-titulo" className="text-xl font-bold text-gray-900">Área administrativa</h1>
+          {estadoAcesso === 'conferindo' ? <p role="status" className="mt-3 text-sm text-gray-600">Conferindo seu acesso…</p> : <>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600">Entre com um código enviado ao WhatsApp do administrador. O código é de uso único.</p>
+            {!codigoEnviado ? <button type="button" disabled={acessoOcupado} onClick={() => void enviarCodigoAcesso()} title="Envia um código de acesso para o administrador" className="mt-5 min-h-11 w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">{acessoOcupado ? 'Enviando código…' : 'Enviar código pelo WhatsApp'}</button> : <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); void confirmarCodigoAcesso() }}>
+              <label className="block text-sm font-semibold text-gray-700">Código recebido<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={codigoAcesso} onChange={(e) => setCodigoAcesso(e.target.value.replace(/\D/g, '').slice(0, 8))} className="mt-1 block min-h-11 w-full rounded-xl border border-gray-300 px-3 text-base" /></label>
+              <button type="submit" disabled={acessoOcupado || !codigoAcesso} title="Confirma o código e abre o administrador" className="min-h-11 w-full rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">{acessoOcupado ? 'Conferindo…' : 'Entrar'}</button>
+              <button type="button" title="Volta ao início para pedir um novo código" disabled={acessoOcupado} onClick={() => { setCodigoEnviado(false); setCodigoAcesso(''); setErroAcesso('') }} className="min-h-10 w-full rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-700">Enviar outro código</button>
+            </form>}
+            {erroAcesso && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{erroAcesso}</p>}
+          </>}
+        </section>
       </div>
     )
   }
 
   const abas: { id: Aba; texto: string; travada?: boolean }[] = [
-    { id: 'elenco', texto: 'Elenco' },
-    { id: 'escalas', texto: 'Escalas privadas' },
+    { id: 'elenco', texto: `${config.identidade.pessoa.plural} e lembretes` },
     { id: 'gerar', texto: 'Gerar escala' },
     { id: 'ajustar', texto: 'Ajustar', travada: !blocoNovo },
     { id: 'conferir', texto: 'Conferir por fora', travada: !blocoNovo },
@@ -758,16 +494,12 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
             <a href="#/" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-3 py-2">
               Ver o site
             </a>
-            <button
-              onClick={() => setSegredos(null)}
-              title="Sair e trancar o cofre"
-              className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
+        <button type="button" onClick={() => void encerrarAcesso()} title="Sair da área administrativa" className="min-h-10 inline-flex items-center gap-2 rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+          <LogOut className="w-4 h-4" /> Sair
+        </button>
           </div>
         </div>
-        <nav className="max-w-5xl mx-auto px-4 flex gap-1 border-t border-gray-100">
+        <nav aria-label="Abas da área administrativa" className="max-w-5xl mx-auto flex gap-1 overflow-x-auto border-t border-gray-100 px-4">
           {abas.map((a) => (
             <button
               key={a.id}
@@ -790,19 +522,25 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
       </header>
 
       <main className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
-        <section aria-label="Acesso e acompanhamento rápido" className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
-          <div>
-            <p className="text-sm font-bold text-gray-800">Cadastro privado e entregas</p>
-            <nav aria-label="Links rápidos da administração" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {[ATALHOS_ADMIN.estado, ATALHOS_ADMIN.pendencias, ATALHOS_ADMIN.historico].map((atalho) => (
-                <a key={atalho.href} href={atalho.href} target="_blank" rel="noreferrer" title={atalho.texto} className="min-h-9 inline-flex items-center rounded px-1 font-semibold text-gray-600 underline decoration-gray-300 underline-offset-2 hover:text-indigo-700">{atalho.texto}</a>
-              ))}
-            </nav>
-          </div>
-          <button type="button" title="Abre as escalas privadas nesta sessão, mantendo a conexão já aberta" onClick={() => setAba('escalas')} className="min-h-11 shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-700">Abrir escalas privadas</button>
-        </section>
-        {aba === 'elenco' && <AbaElenco pessoas={pessoas} aoMudar={setPessoas} />}
-        {aba === 'escalas' && <EscalasPrivadas publicadas={dados.pessoas} />}
+        <details className="rounded-xl border border-indigo-200 bg-white p-4 shadow-sm" open>
+          <summary className="cursor-pointer text-sm font-bold text-indigo-900">Ajuda rápida</summary>
+          <ol className="mt-3 list-inside list-decimal space-y-1 text-sm leading-relaxed text-gray-700">
+            <li>Entre com <strong>Enviar código pelo WhatsApp</strong> e depois <strong>Entrar</strong>.</li>
+            <li>Em <strong>{config.identidade.pessoa.plural} e lembretes</strong>, use <strong>Cadastrar {config.identidade.pessoa.singular.toLocaleLowerCase('pt-BR')}</strong> ou edite a ficha de alguém (nome, telefone). <strong>Desativar</strong> tira das próximas escalas; <strong>Bloquear avisos</strong> impede mensagens. Termine com <strong>Salvar cadastro</strong>. Dias e turnos de cada um ficam logo abaixo da lista.</li>
+            <li>Para trocar alguém num dia, gere a proposta, abra <strong>Ajustar</strong>, toque em quem sai e escolha o substituto; depois confira em <strong>Conferir por fora</strong>.</li>
+            <li>Em <strong>Gerar escala</strong>, revise as datas e toque em <strong>Gerar escala</strong>. Em <strong>Publicar</strong>, <strong>Testar publicação</strong> confere sem mudar nada; <strong>Publicar</strong> atualiza o site (nomes novos e desativações também só aparecem no site depois disso).</li>
+            <li>Mensagens e horários ficam em <strong>{config.identidade.pessoa.plural} e lembretes</strong> →<strong>Mensagens e lembretes</strong>. Salve com <strong>Salvar cadastro</strong>. <strong>Gerar prévias</strong> não envia mensagens.</li>
+          </ol>
+        </details>
+        {aba === 'elenco' && <>
+          <EscalasPrivadas
+            publicadas={pessoas}
+            pessoaSingular={config.identidade.pessoa.singular}
+            pessoaPlural={config.identidade.pessoa.plural}
+            aoMudarPessoas={setPessoas}
+          />
+          <DisponibilidadeDasPessoas pessoas={pessoas} aoMudar={setPessoas} plural={config.identidade.pessoa.plural} />
+        </>}
         {aba === 'gerar' && (
           <AbaGerar
             dados={dados}
@@ -813,6 +551,7 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
             segredos={segredos}
             de={de}
             ate={ate}
+            motivoPeriodo={sugestaoPeriodo.motivo}
             rascunhoInicial={rascunhoInicial}
             aoMudarDe={setDe}
             aoMudarAte={setAte}
@@ -883,67 +622,34 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
 // ELENCO
 // ===========================================================================
 
-const AbaElenco: React.FC<{
+/**
+ * Dias e turnos de cada pessoa (restrições do gerador). Fica na MESMA aba do cadastro unificado
+ * (SOL-20261229-147): o cadastro inclui, edita, desativa e bloqueia; aqui só se ajusta quando cada
+ * um pode servir. Não há segunda lista para incluir gente — incluir é só em «Cadastrar irmão».
+ */
+const DisponibilidadeDasPessoas: React.FC<{
   pessoas: Pessoa[]
   aoMudar: (p: Pessoa[]) => void
-}> = ({ pessoas, aoMudar }) => {
-  const [novoNome, setNovoNome] = useState('')
-
+  plural: string
+}> = ({ pessoas, aoMudar, plural }) => {
   const alterar = (id: string, muda: (p: Pessoa) => Pessoa) =>
     aoMudar(pessoas.map((p) => (p.id === id ? muda(p) : p)))
-
-  const acrescentar = () => {
-    const nome = novoNome.trim()
-    if (!nome) return
-    // 🔴 Era `replace(/[^a-z0-9]+/g, '_')` cru aqui. Um nome escrito inteiro fora do alfabeto latino
-    // — 李明, Дмитрий — virava `_`, e o SEGUNDO irmão nessa situação colidia com o primeiro. O
-    // produto é vendido como genérico; a congregação que escreve em outro alfabeto não pode depender
-    // de sorte. Ver `src/utils/nomes.ts`.
-    const id = idDoNome(nome)
-    if (!id) return alert('Esse nome não tem nenhuma letra ou número. Escreva o nome da pessoa.')
-    // E o aviso fala do NOME, que foi o que a pessoa digitou — "identificador" é palavra nossa.
-    if (pessoas.some((p) => p.id === id)) {
-      const jaTem = pessoas.find((p) => p.id === id)!
-      return alert(`Já existe alguém cadastrado como "${jaTem.nome}". Se forem duas pessoas diferentes, acrescente o sobrenome.`)
-    }
-    aoMudar([...pessoas, { id, nome, ativo: true, restricoes: {} }])
-    setNovoNome('')
-  }
-
+  const ativas = pessoas.filter((p) => p.ativo)
   return (
-    <>
-      <Cartao
-        titulo="Elenco"
-        subtitulo="O X tira a pessoa da escala. Ela não é apagada — os blocos já publicados continuam mostrando o nome dela."
-      >
-        <div className="flex gap-2 mb-5">
-          <input
-            id="novo-nome"
-            name="novo-nome"
-            value={novoNome}
-            onChange={(e) => setNovoNome(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && acrescentar()}
-            placeholder="Nome de quem está entrando"
-            className="flex-1 px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
-          />
-          <button title="Acrescenta ao elenco. Só entra na escala quando você gerar de novo"
-            onClick={acrescentar}
-            className="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" /> Acrescentar
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {pessoas.map((p) => (
-            <CartaoPessoa key={p.id} pessoa={p} aoAlterar={(m) => alterar(p.id, m)} />
-          ))}
-        </div>
-      </Cartao>
-      <p className="text-xs text-gray-500 px-1">
-        {pessoas.filter((p) => p.ativo).length} na escala · {pessoas.filter((p) => !p.ativo).length} fora
+    <details className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <summary className="cursor-pointer text-base font-bold text-gray-900" title="Abre os dias e turnos em que cada pessoa pode servir">
+        Dias e turnos de cada um ({ativas.length} {plural.toLocaleLowerCase('pt-BR')} na escala)
+      </summary>
+      <p className="mt-2 text-sm text-gray-600">
+        Use para dizer em que dias e turnos cada pessoa pode servir. Vale na próxima vez que você
+        gerar a escala e só aparece no site depois de <strong>Publicar</strong>.
       </p>
-    </>
+      <div className="mt-4 space-y-3">
+        {ativas.map((p) => (
+          <CartaoPessoa key={p.id} pessoa={p} aoAlterar={(m) => alterar(p.id, m)} />
+        ))}
+      </div>
+    </details>
   )
 }
 
@@ -1424,7 +1130,8 @@ const AbaGerar: React.FC<{
   aoGerar: (b: Bloco | null, relato: string, versoesComparadas?: number, veioDeRecusa?: boolean) => void
   versoesComparadas: number
   jaRecusouAlguma: boolean
-}> = ({ dados, pessoas, blocoNovo, relato, segredos, de, ate, rascunhoInicial, aoMudarDe, aoMudarAte, aoMudarPessoas, config, aoMudarConfig, aoGerar, versoesComparadas, jaRecusouAlguma }) => {
+  motivoPeriodo: string
+}> = ({ dados, pessoas, blocoNovo, relato, segredos, motivoPeriodo, de, ate, rascunhoInicial, aoMudarDe, aoMudarAte, aoMudarPessoas, config, aoMudarConfig, aoGerar, versoesComparadas, jaRecusouAlguma }) => {
   const [ocupado, setOcupado] = useState(false)
   const [falha, setFalha] = useState<string>('')
   /** Muda a cada "gerar outra combinação" — é o que faz a próxima rodada explorar outro caminho. */
@@ -1806,6 +1513,7 @@ const AbaGerar: React.FC<{
             dia que não foram publicadas — no elenco ou aqui — precisam ser feitas de novo.
           </div>
         )}
+        <p className="mb-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm leading-relaxed text-indigo-950">{motivoPeriodo}</p>
         <div className="flex flex-wrap gap-4 items-end">
           <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
             De
@@ -2646,17 +2354,19 @@ const AbaPublicar: React.FC<{
 }> = ({ dados, pessoas, config, blocoNovo, segredos, aoGravar, aoReverter, gravando, tomarGravacao, soltarGravacao }) => {
   const [ocupado, setOcupado] = useState(false)
   const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null)
-  const sessaoLocal = useSyncExternalStore(assinarSessaoLocal, lerSessaoLocal, () => null)
-  const [estadoLocal, setEstadoLocal] = useState<{ ok: boolean; podePublicar: boolean; erro?: string } | null>(null)
-
+  const online = estaNoEnderecoAdmin(window.location.origin)
+  const [acesso, setAcesso] = useState<{ podePublicar: boolean; erro?: string } | null>(null)
+  const [simulando, setSimulando] = useState(false)
   useEffect(() => {
+    if (!online) return
     let vigente = true
-    setEstadoLocal(null)
-    if (sessaoLocal) {
-      void conferirPublicadorLocal(sessaoLocal).then((estado) => { if (vigente) setEstadoLocal(estado) })
-    }
+    void consultarPublicadorRemoto().then((estado) => {
+      if (vigente) setAcesso({ podePublicar: estado.ok && estado.podePublicar, erro: estado.erro })
+    }).catch((erro: unknown) => {
+      if (vigente) setAcesso({ podePublicar: false, erro: erro instanceof Error ? erro.message : 'Não foi possível conferir a permissão de publicação.' })
+    })
     return () => { vigente = false }
-  }, [sessaoLocal])
+  }, [online])
 
   /*
     🔴 A MONTAGEM VIVE NO DOMÍNIO — unificada em 05/08/2026, por auditoria externa.
@@ -2687,16 +2397,18 @@ const AbaPublicar: React.FC<{
     })
   }, [blocoNovo, dados.blocos, pessoas, config])
 
-  const publicar = async () => {
+  const publicar = async (simular: boolean) => {
+    if (impedido || !podePublicar || (simular && !online)) return
     if (relatorio && !relatorio.aprovada) return
     const resumoPublicacao = blocoNovo
       ? `Confirma publicar a escala de ${formatarBR(blocoNovo.inicio)} a ${formatarBR(blocoNovo.fim)}? O elenco atualizado também será publicado.`
       : 'Confirma publicar somente o elenco e as restrições?'
-    if (!window.confirm(resumoPublicacao)) return
+    if (!simular && !window.confirm(resumoPublicacao)) return
     if (!tomarGravacao('publicação')) {
       setResultado({ ok: false, texto: `Já há ${gravacaoEmVoo} em andamento. Espere ela terminar — gravar duas vezes ao mesmo tempo pode deixar o site com metade dos dados de cada uma.` })
       return
     }
+    setSimulando(simular)
     setOcupado(true)
     setResultado(null)
     /*
@@ -2730,8 +2442,8 @@ const AbaPublicar: React.FC<{
     const gravados: string[] = []
     let resultadoIncerto = false
 
-    const gravar = (nome: string, conteudo: unknown, descricao: string) => sessaoLocal && estadoLocal?.ok && estadoLocal.podePublicar
-      ? publicarPelaEstacao(sessaoLocal, nome, conteudo, descricao)
+    const gravar = (nome: string, conteudo: unknown, descricao: string) => online
+      ? publicarArquivoRemoto(nome, conteudo, descricao, simular)
       : publicarDados(segredos.tokenGitHub, nome, conteudo, descricao)
     const rp = await gravar('pessoas.json', { versao: 1, pessoas: pessoasParaPublicar(pessoas) }, 'atualiza o elenco e as restrições')
     resultadoIncerto ||= Boolean(rp.incerto)
@@ -2782,6 +2494,12 @@ const AbaPublicar: React.FC<{
       está no ar quando o commit dela não passou seria trocar um retrato velho por um retrato falso —
       e o falso é pior, porque o guarda do passado passaria a comparar com algo que não existe.
     */
+    if (simular) {
+      setResultado({ ok: tudoOk, texto: tudoOk
+        ? 'Simulação concluída. Nenhuma alteração foi publicada e nenhum aviso foi enviado.'
+        : 'A simulação não foi concluída. Confira os dados antes de publicar.' })
+      return
+    }
     if (rp.ok || gravouConfig || gravouBlocos) {
       aoGravar(retratoPublicado(
         rp.ok ? pessoas : dados.pessoas,
@@ -2814,10 +2532,11 @@ const AbaPublicar: React.FC<{
         ok: false,
         texto:
           `A publicação parou com um erro inesperado:\n\n${e instanceof Error ? e.message : String(e)}\n\n` +
-          'Confira os commits no repositório antes de tentar de novo.',
+          (simular ? 'A simulação foi interrompida.' : 'Confira o site e o histórico antes de tentar de novo.'),
       })
     } finally {
       soltarGravacao()
+      setSimulando(false)
       setOcupado(false)
     }
   }
@@ -2873,14 +2592,12 @@ const AbaPublicar: React.FC<{
   )
 
   const impedido = publicacaoImpedida(relatorio, perda) || !buraco.ok
-  /** Sem token, publicar pela tela não existe — e o motivo aparece, em vez de um botão morto. */
   const semToken = !segredos.tokenGitHub
-  const publicarPelaSessaoLocal = Boolean(sessaoLocal && estadoLocal?.ok && estadoLocal.podePublicar)
-  const podePublicar = !semToken || publicarPelaSessaoLocal
+  const podePublicar = online ? acesso?.podePublicar === true : !semToken
 
   return (
     <>
-      <Cartao titulo="Publicar" subtitulo="Cada publicação vira um commit — dá para ver o que mudou e desfazer.">
+      <Cartao titulo="Publicar" subtitulo="Confira as datas e os nomes antes de atualizar o site.">
         {!blocoNovo && (
           <Aviso tom="atencao">
             Nenhuma escala nova foi gerada nesta sessão. Publicar agora atualiza <strong>só o elenco e
@@ -2938,25 +2655,27 @@ const AbaPublicar: React.FC<{
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button title={!podePublicar
-            ? 'Você entrou sem token — publique pelo botão ao lado, em duas paradas'
-            : publicarPelaSessaoLocal
-              ? 'Confere os dados e grava a escala pela sessão autorizada desta estação'
-              : 'Grava a escala no repositório. O site atualiza em cerca de um minuto, sem sair do ar'}
-            onClick={publicar}
+          {online && !podePublicar && <p role="status" className="w-full text-sm text-amber-800">{acesso ? acesso.erro || 'Não foi possível liberar a publicação. Entre novamente ou tente mais tarde.' : 'Conferindo permissão para publicar…'}</p>}
+          {online && <button type="button" title="Confere os dados e a permissão sem atualizar o site nem enviar avisos"
+            onClick={() => void publicar(true)} disabled={ocupado || impedido || !podePublicar || gravando !== null}
+            className="min-h-11 rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-50 disabled:opacity-50">
+            {simulando ? 'Testando…' : 'Testar publicação'}
+          </button>}
+          <button title={podePublicar ? "Pede confirmação antes de atualizar o site" : "Aguarde a conferência da permissão para publicar"}
+            onClick={() => void publicar(false)}
             /* `gravando` cobre a REVERSÃO, que grava os mesmos arquivos logo abaixo nesta tela. */
             disabled={ocupado || impedido || !podePublicar || gravando !== null}
             className="px-5 py-2.5 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 disabled:bg-gray-300 flex items-center gap-2"
           >
             {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {ocupado ? 'Publicando…' : 'Publicar'}
+            {ocupado && !simulando ? 'Publicando…' : 'Publicar'}
           </button>
-          <button title="Baixa os arquivos e o guia com os dois endereços — dá para publicar sem token nenhum"
+          {!online && <button title="Baixa os arquivos e o guia com os dois endereços — dá para publicar sem token nenhum"
             onClick={baixarManual}
             className="px-4 py-2.5 border border-gray-300 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
           >
             <Download className="w-4 h-4" /> Baixar para publicar à mão
-          </button>
+          </button>}
         </div>
 
         {/*
@@ -2970,12 +2689,7 @@ const AbaPublicar: React.FC<{
           escondido — é o único caminho de publicação que ela tem. Quem tem token acha o bloco
           recolhido, onde ele não estorva.
         */}
-        {semToken && sessaoLocal && !publicarPelaSessaoLocal && (
-          <Aviso tom="atencao">
-            {estadoLocal?.erro ?? 'Conferindo se esta sessão tem permissão de publicar…'}
-          </Aviso>
-        )}
-        <details open={semToken && !publicarPelaSessaoLocal} className={clsx('mt-4 rounded-xl border', semToken && !publicarPelaSessaoLocal ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50')}>
+        {!online && <><details open={semToken} className={clsx('mt-4 rounded-xl border', semToken ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50')}>
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-gray-700 select-none">
             {semToken ? 'Você entrou sem token — publique assim, em duas paradas' : 'Publicar sem token — as duas paradas'}
           </summary>
@@ -3008,7 +2722,7 @@ const AbaPublicar: React.FC<{
           </div>
         </details>
 
-        <LevarParaOutroAparelho />
+        <LevarParaOutroAparelho /></>}
 
         {resultado && (
           <div className={clsx('mt-4 p-4 rounded-xl border text-sm whitespace-pre-wrap', resultado.ok ? 'bg-green-50 border-green-200 text-green-900' : 'bg-red-50 border-red-200 text-red-900')}>
@@ -3017,13 +2731,13 @@ const AbaPublicar: React.FC<{
         )}
       </Cartao>
 
-      <Historico
+      {!online && <Historico
         segredos={segredos}
         dados={dados}
         aoReverter={aoReverter}
         tomarGravacao={tomarGravacao}
         soltarGravacao={soltarGravacao}
-      />
+      />}
     </>
   )
 }
@@ -3302,92 +3016,6 @@ function formatarQuando(iso: string): string {
 // ===========================================================================
 // Peças de tela
 // ===========================================================================
-
-const Moldura: React.FC<{ titulo: string; subtitulo: string; children: React.ReactNode }> = ({ titulo, subtitulo, children }) => (
-  <div className="bg-white rounded-3xl shadow-xl border border-gray-200 p-7 w-full max-w-md">
-    <div className="flex items-center gap-3 mb-5">
-      <div className="p-2.5 bg-indigo-50 rounded-2xl">
-        <ShieldCheck className="w-6 h-6 text-indigo-600" />
-      </div>
-      <div>
-        <h1 className="text-lg font-bold text-gray-900 leading-tight">{titulo}</h1>
-        <p className="text-xs text-gray-500">{subtitulo}</p>
-      </div>
-    </div>
-    {children}
-  </div>
-)
-
-const Campo: React.FC<{
-  rotulo: string; tipo?: 'texto' | 'senha'; valor: string
-  aoMudar: (v: string) => void; dica?: string; aoEnter?: () => void
-  /**
-   * 🔴 `name` + `autocomplete` — acrescentados em 05/08/2026, e não são detalhe de formulário.
-   *
-   * Sem eles o Chrome NUNCA oferece "salvar senha", e o Flavio tinha de digitar a senha do cofre a
-   * cada visita. O pedido dele era "entrou uma vez, fica liberado".
-   *
-   * A saída certa é o gerenciador de senhas do navegador — não guardar o token em claro. O token
-   * continua cifrado; quem passa a lembrar a senha é o Chrome, que existe para isso e a guarda
-   * melhor do que qualquer coisa que este site pudesse inventar.
-   *
-   * ⚠️ Nos campos de TOKEN e CHAVE DO MOTOR o valor é `off`: eles não são a senha da pessoa, e
-   * oferecer para salvá-los junto faria o navegador propor a senha errada no retorno.
-   */
-  nome?: string
-  autoCompletar?: string
-}> = ({ rotulo, tipo = 'texto', valor, aoMudar, dica, aoEnter, nome, autoCompletar }) => {
-  const [visivel, setVisivel] = useState(false)
-  return (
-    <label className="block mb-4">
-      <span className="text-xs font-semibold text-gray-600 uppercase tracking-wider">{rotulo}</span>
-      <div className="relative mt-1.5">
-        <input
-          type={tipo === 'senha' && !visivel ? 'password' : 'text'}
-          id={nome}
-          name={nome}
-          autoComplete={autoCompletar ?? (tipo === 'senha' ? 'off' : undefined)}
-          value={valor}
-          onChange={(e) => aoMudar(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && aoEnter?.()}
-          className="w-full px-4 py-2.5 pr-11 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
-        />
-        {/*
-          🔴 O tamanho do botão aqui não é estética — é alcance de dedo.
-
-          A primeira versão era só o ícone de 16px, sem área em volta, e a validação em celular
-          mediu exatamente isso: alvo de toque de 16px. A recomendação da Apple é 44px e a do
-          Material, 48. E o campo em questão é o do TOKEN — errar o toque e digitar por cima do que
-          já está lá é caro.
-
-          `w-11 h-11` dá 44px de alvo com o mesmo ícone de 16px no meio.
-        */}
-        {tipo === 'senha' && (
-          <button
-            title="Mostrar ou esconder o que você digitou"
-            type="button"
-            onClick={() => setVisivel(!visivel)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
-          >
-            {visivel ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        )}
-      </div>
-      {dica && <span className="block text-[11px] text-gray-600 mt-1 leading-snug">{dica}</span>}
-    </label>
-  )
-}
-
-const Botao: React.FC<{ aoClicar: () => void; ocupado?: boolean; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode }> = ({ aoClicar, ocupado, icone: Icone, children }) => (
-  <button title="Confirmar"
-    onClick={aoClicar}
-    disabled={ocupado}
-    className="w-full mt-2 px-4 py-3 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 disabled:bg-gray-400 flex items-center justify-center gap-2"
-  >
-    {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />}
-    {children}
-  </button>
-)
 
 const Aviso: React.FC<{ tom: 'erro' | 'atencao'; children: React.ReactNode }> = ({ tom, children }) => (
   <div className={clsx('mb-4 p-3 rounded-xl text-sm border', tom === 'erro' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900')}>

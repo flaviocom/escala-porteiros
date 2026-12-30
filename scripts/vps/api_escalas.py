@@ -3,6 +3,7 @@
 
 import copy
 import datetime as dt
+import hashlib
 import hmac
 import json
 import os
@@ -14,6 +15,10 @@ import re
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
+import subprocess
+import shlex
+import shutil
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -42,6 +47,153 @@ LIMITE_ARQUIVO_SITE = 8 * 1024 * 1024
 TIPOS_SITE = ("text/html", "text/css", "application/javascript", "text/javascript", "application/json",
               "image/", "font/", "application/manifest+json", "text/plain", "application/octet-stream")
 
+VIDA_SESSAO_WEB_SEGUNDOS = 30 * 24 * 60 * 60
+VIDA_CODIGO_WEB_SEGUNDOS = 5 * 60
+MAX_PEDIDOS_CODIGO_WEB = 3
+MAX_TENTATIVAS_CODIGO_WEB = 5
+ROTAS_WEB = {
+    "POST /api/auth/request-code", "POST /api/auth/verify-code", "GET /api/auth/session", "POST /api/auth/logout",
+    "GET /api/admin/escalas", "PUT /api/admin/escalas", "POST /api/admin/escalas/pendencias-contato",
+    "GET /api/admin/catalogo-modelos", "POST /api/admin/previas",
+    "POST /api/admin/modelo/previa", "POST /api/admin/modelo/gerar",
+    "GET /api/admin/publish/status", "POST /api/admin/publish",
+}
+ARQUIVOS_PUBLICOS = {"blocos.json", "pessoas.json", "config.json"}
+PASTAS_PUBLICACAO = ("public/dados", "docs/dados")
+REPOSITORIO_GIT_PUBLICACAO = "git@github.com:flaviocom/escala-porteiros.git"
+
+
+def _contem_telefone(valor):
+    if not isinstance(valor, str):
+        return False
+    sem_datas = re.sub(r"\b(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{2}[-/]\d{2}[-/]\d{4})\b", "", valor)
+    return re.search(r"\+?\d(?:[\s().-]*\d){7,14}", sem_datas) is not None
+
+
+def preparar_dado_publico(nome, conteudo):
+    """Allowlist espelhada em src/dominio/pessoas-publicas.ts antes de qualquer escrita pública."""
+    if nome not in ARQUIVOS_PUBLICOS or not isinstance(conteudo, dict):
+        raise ErroRequisicao(400, "arquivo de publicação inválido")
+    chaves_privadas = {"telefone", "fone", "phone", "phonenumber", "mobile", "mobilenumber", "celular",
+                       "whatsapp", "whatsappnumber", "jid", "nomecompleto", "fullname", "comochamar", "callingname"}
+    if nome == "pessoas.json":
+        pessoas = conteudo.get("pessoas")
+        if set(conteudo) != {"versao", "pessoas"} or conteudo.get("versao") != 1 or not isinstance(pessoas, list):
+            raise ErroRequisicao(400, "lista pública de pessoas inválida")
+        limpas = []
+        for pessoa in pessoas:
+            if not isinstance(pessoa, dict) or not isinstance(pessoa.get("id"), str) or not isinstance(pessoa.get("nome"), str):
+                raise ErroRequisicao(400, "pessoa pública inválida")
+            if _contem_telefone(pessoa["id"]) or _contem_telefone(pessoa["nome"]):
+                raise ErroRequisicao(400, "nome ou identificador parece conter telefone")
+            def limpar(valor):
+                if isinstance(valor, str):
+                    return None if _contem_telefone(valor) else valor
+                if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+                    return valor if abs(valor) < 10_000_000 else None
+                if isinstance(valor, list):
+                    return [item for entrada in valor if (item := limpar(entrada)) is not None]
+                if isinstance(valor, dict):
+                    return {chave: item for chave, entrada in valor.items()
+                            if re.sub(r"[^a-z0-9]", "", str(chave).lower()) not in chaves_privadas
+                            and (item := limpar(entrada)) is not None}
+                return valor
+            restricoes = limpar(pessoa.get("restricoes") or {})
+            limpas.append({"id": pessoa["id"], "nome": pessoa["nome"], "ativo": pessoa.get("ativo"),
+                           "restricoes": restricoes if isinstance(restricoes, dict) else {}})
+        return {"versao": 1, "pessoas": limpas}
+
+    def conferir(valor):
+        if isinstance(valor, str) and _contem_telefone(valor):
+            raise ErroRequisicao(400, "conteúdo contém dado de contato privado")
+        if isinstance(valor, list):
+            for item in valor:
+                conferir(item)
+        elif isinstance(valor, dict):
+            for chave, item in valor.items():
+                normalizada = re.sub(r"[^a-z0-9]", "", str(chave).lower())
+                if normalizada in chaves_privadas:
+                    raise ErroRequisicao(400, "conteúdo contém campo privado")
+                conferir(item)
+    conferir(conteudo)
+    return conteudo
+
+
+def enviar_codigo_de_acesso(numero, codigo, ambiente):
+    """Envia o OTP pelo remetente Evolution já configurado e validado na VPS."""
+    cfg = avisos_whatsapp.configuracao(ambiente)
+    if not cfg["sufixo"]:
+        raise ErroRequisicao(503, "acesso indisponível")
+    chave = avisos_whatsapp.exigir_envio(cfg)
+    cliente = avisos_whatsapp.Evolution(cfg["url"], chave, cfg["instancia"], tentativas=1)
+    cliente.conferir_remetente(cfg["sufixo"])
+    return cliente.enviar_texto(numero, f"Código para entrar na escala: {codigo}. Válido por 5 minutos. Não compartilhe.")
+
+
+def ambiente_git_restrito(ambiente):
+    chave = ambiente.get("ESCALAS_GIT_CHAVE", "")
+    hosts = ambiente.get("ESCALAS_GIT_HOSTS", "")
+    if not chave or not hosts or not os.path.isabs(chave) or not os.path.isabs(hosts):
+        raise ErroRequisicao(503, "publicação indisponível")
+    if not os.path.isfile(chave) or not os.path.isfile(hosts):
+        raise ErroRequisicao(503, "publicação indisponível")
+    binario_git = shutil.which("git")
+    if not binario_git:
+        raise ErroRequisicao(503, "publicação indisponível")
+    comando_ssh = " ".join(("ssh", "-i", shlex.quote(chave), "-o", "IdentitiesOnly=yes",
+                            "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes",
+                            "-o", "ConnectTimeout=10", "-o", "UserKnownHostsFile=" + shlex.quote(hosts)))
+    env = {"PATH": os.path.dirname(binario_git), "HOME": tempfile.gettempdir(), "LANG": "C.UTF-8",
+           "LC_ALL": "C.UTF-8", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_SSH_COMMAND": comando_ssh, "GIT_SSH_VARIANT": "ssh"}
+    return binario_git, env
+
+
+def executar_git(args, cwd, ambiente, timeout=60):
+    binario, env = ambiente_git_restrito(ambiente)
+    try:
+        resultado = subprocess.run([binario, *args], cwd=cwd, env=env, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ErroRequisicao(503, "operação com o GitHub expirou ou falhou")
+    if resultado.returncode != 0:
+        raise ErroRequisicao(503, "operação com o GitHub falhou; confira o histórico antes de repetir")
+    return resultado.stdout.strip()
+
+
+def publicar_dado_git(modo, nome=None, conteudo=None, ambiente=None, repositorio=REPOSITORIO_GIT_PUBLICACAO):
+    """Confere acesso ou publica dois JSON permitidos por um único commit, via chave exclusiva."""
+    ambiente = ambiente or {}
+    if modo not in ("status", "dry-run", "publicar"):
+        raise ErroRequisicao(400, "operação de publicação inválida")
+    with tempfile.TemporaryDirectory(prefix="escala-git-") as temporario:
+        checkout = os.path.join(temporario, "repo")
+        executar_git(["clone", "--depth=1", "--branch", "main", repositorio, checkout], temporario, ambiente)
+        executar_git(["push", "--dry-run", "origin", "HEAD:main"], checkout, ambiente)
+        if modo == "status":
+            return {"ok": True, "podePublicar": True}
+        if nome not in ARQUIVOS_PUBLICOS or not isinstance(conteudo, dict):
+            raise ErroRequisicao(400, "arquivo de publicação inválido")
+        caminhos = [f"{pasta}/{nome}" for pasta in PASTAS_PUBLICACAO]
+        texto = json.dumps(preparar_dado_publico(nome, conteudo), ensure_ascii=False, indent=2) + "\n"
+        for caminho in caminhos:
+            destino = os.path.realpath(os.path.join(checkout, *caminho.split("/")))
+            if os.path.commonpath((checkout, destino)) != os.path.realpath(checkout):
+                raise ErroRequisicao(400, "caminho de publicação recusado")
+            os.makedirs(os.path.dirname(destino), exist_ok=True)
+            with open(destino, "w", encoding="utf-8", newline="\n") as arquivo:
+                arquivo.write(texto)
+        if modo == "dry-run":
+            return {"ok": True, "dryRun": True, "commits": [], "arquivosConferidos": 2}
+        executar_git(["add", "--", *caminhos], checkout, ambiente)
+        executar_git(["-c", "user.name=Flavio Oliveira", "-c", "user.email=flaviocom@users.noreply.github.com",
+                      "-c", "core.hooksPath=/dev/null", "commit", "-m",
+                      "dados: atualizar arquivo pelo painel administrativo"], checkout, ambiente)
+        sha = executar_git(["rev-parse", "HEAD"], checkout, ambiente)
+        executar_git(["push", "origin", "HEAD:main"], checkout, ambiente)
+        return {"ok": True, "commits": [{"caminho": caminho, "sha": sha} for caminho in caminhos]}
+
 
 def buscar_site_publico(caminho):
     """Busca um arquivo do site público. Devolve (status, tipo, bytes)."""
@@ -66,6 +218,7 @@ VIDA_TOKEN_SEGUNDOS = 60 * 60
 BANCO_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "escalas.json")
 BLOQUEIOS_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bloqueios.json")
 ENV_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+ENV_ADMIN_PADRAO = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env-admin")
 
 
 class ErroRequisicao(Exception):
@@ -240,7 +393,8 @@ def pendencias_contato(escala, publicado, bloqueios, hoje=None):
 def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                    bloqueios=BLOQUEIOS_PADRAO, token=None, expira_em=None,
                    env_arquivo=ENV_PADRAO, ambiente=None, motor=None, publicado=None,
-                   buscar_site=None, encerrar=None):
+                   buscar_site=None, encerrar=None, enviar_codigo=None, git_publicador=None,
+                   publico_seguro=False, arquivo_sessoes=None):
     token = token or secrets.token_urlsafe(32)
     expira_em = expira_em if expira_em is not None else time.monotonic() + VIDA_TOKEN_SEGUNDOS
     caminho_banco = os.path.abspath(banco)
@@ -251,6 +405,46 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
     cache_publicado = {"em": 0.0, "dados": None}
     buscar_site = buscar_site or buscar_site_publico
     cache_site = {}  # caminho -> (momento, status, tipo, dados); arquivos com hash ficam, os demais 30 s
+    web = {"codigo_hash": None, "codigo_expira": 0.0, "erros": 0, "pedidos": [],
+           "trava": threading.Lock()}
+    conf_web = dict(os.environ if ambiente is None else ambiente)
+    avisos_whatsapp.carregar_env_arquivo(caminho_env, conf_web)
+    origem_web = conf_web.get("ESCALAS_ADMIN_ORIGEM", "").rstrip("/")
+    caminho_sessoes = os.path.abspath(arquivo_sessoes or conf_web.get(
+        "ESCALAS_ADMIN_SESSOES_ARQUIVO", os.path.join(os.path.dirname(caminho_banco), "sessoes-admin.json")))
+
+    def ler_sessoes():
+        if not os.path.exists(caminho_sessoes):
+            return {}
+        try:
+            with open(caminho_sessoes, "r", encoding="utf-8") as arquivo:
+                valor = json.load(arquivo)
+            if not isinstance(valor, dict) or valor.get("versao") != 1 or not isinstance(valor.get("sessoes"), dict):
+                raise ValueError("formato")
+            return {k: v for k, v in valor["sessoes"].items()
+                    if isinstance(k, str) and type(v) in (int, float) and v > time.time()}
+        except Exception:
+            raise ErroRequisicao(503, "sessão indisponível")
+
+    def gravar_sessoes(sessoes):
+        gravar_banco_atomico(caminho_sessoes, {"versao": 1, "sessoes": sessoes})
+
+    def operar_git(modo, nome=None, conteudo=None):
+        if git_publicador is not None:
+            return git_publicador(modo, nome, conteudo)
+        conf = dict(os.environ if ambiente is None else ambiente)
+        avisos_whatsapp.carregar_env_arquivo(caminho_env, conf)
+        avisos_whatsapp.carregar_env_arquivo(ENV_ADMIN_PADRAO, conf)
+        return publicar_dado_git(modo, nome, conteudo, conf)
+
+    def preparar_publicacao(pedido):
+        if not isinstance(pedido, dict) or pedido.get("nome") not in ARQUIVOS_PUBLICOS:
+            raise ErroRequisicao(400, "arquivo de publicação inválido")
+        if type(pedido.get("dryRun")) is not bool:
+            raise ErroRequisicao(400, "informe se deseja apenas conferir a publicação")
+        nome = pedido["nome"]
+        conteudo = preparar_dado_publico(nome, pedido.get("conteudo"))
+        return operar_git("dry-run" if pedido["dryRun"] else "publicar", nome, conteudo)
 
     def ler_publicado():
         if publicado is not None:
@@ -307,18 +501,125 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
             return f"http://{endereco}:{porta_real}"
 
         def validar_host(self):
-            if "http://" + self.headers.get("Host", "") != self.origem_local():
+            host = self.headers.get("Host", "").lower()
+            local = urllib.parse.urlsplit(self.origem_local()).netloc.lower()
+            publico = urllib.parse.urlsplit(origem_web).netloc.lower() if origem_web else ""
+            if host not in (local, publico):
                 raise ErroRequisicao(403, "host recusado")
 
         def validar_origem_host(self):
             self.validar_host()
             origem = self.headers.get("Origin")
-            if origem in (ORIGEM_PERMITIDA, self.origem_local()):
+            if origem in (ORIGEM_PERMITIDA, self.origem_local(), origem_web):
                 return
             # GET da própria página local: o navegador não manda Origin, mas marca same-origin.
             if origem is None and self.headers.get("Sec-Fetch-Site") == "same-origin":
                 return
             raise ErroRequisicao(403, "origem recusada")
+
+        def validar_origem_web(self):
+            origem_esperada = origem_web or self.origem_local()
+            host_esperado = urllib.parse.urlsplit(origem_esperada).netloc
+            if self.headers.get("Host", "").lower() != host_esperado.lower():
+                raise ErroRequisicao(403, "host recusado")
+            origem = self.headers.get("Origin")
+            if origem == origem_esperada:
+                return
+            if origem is None and self.headers.get("Sec-Fetch-Site") == "same-origin":
+                return
+            raise ErroRequisicao(403, "origem recusada")
+
+        def cookie_sessao(self):
+            bruto = self.headers.get("Cookie", "")
+            for parte in bruto.split(";"):
+                nome, separador, valor = parte.strip().partition("=")
+                if separador and nome == "escala_admin":
+                    return valor
+            return ""
+
+        def sessao_web_valida(self):
+            valor = self.cookie_sessao()
+            if not valor:
+                return False
+            digest = hashlib.sha256(valor.encode("utf-8")).hexdigest()
+            agora = time.time()
+            with web["trava"]:
+                sessoes = ler_sessoes()
+                validade = sessoes.get(digest, 0)
+                if validade <= agora:
+                    if digest in sessoes:
+                        del sessoes[digest]
+                        gravar_sessoes(sessoes)
+                    return False
+                return True
+
+        def cookie_header(self, valor, expira=False):
+            seguro = "; Secure" if publico_seguro or origem_web.startswith("https://") else ""
+            if expira:
+                return f"escala_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax{seguro}"
+            return (f"escala_admin={valor}; Path=/; Max-Age={VIDA_SESSAO_WEB_SEGUNDOS}; "
+                    f"HttpOnly; SameSite=Lax{seguro}")
+
+        def solicitar_codigo_web(self):
+            p = self.corpo_json()
+            if not isinstance(p, dict) or set(p) - {""}:
+                raise ErroRequisicao(400, "pedido inválido")
+            conf = dict(os.environ if ambiente is None else ambiente)
+            avisos_whatsapp.carregar_env_arquivo(caminho_env, conf)
+            destino = re.sub(r"\D", "", conf.get("ESCALAS_ADMIN_TELEFONE", ""))
+            if not 10 <= len(destino) <= 15 or not destino.endswith("2614"):
+                raise ErroRequisicao(503, "acesso indisponível")
+            agora = time.monotonic()
+            with web["trava"]:
+                web["pedidos"] = [momento for momento in web["pedidos"] if agora - momento < 900]
+                if len(web["pedidos"]) >= MAX_PEDIDOS_CODIGO_WEB:
+                    raise ErroRequisicao(429, "aguarde antes de pedir outro código")
+                web["pedidos"].append(agora)
+                codigo = f"{secrets.randbelow(1_000_000):06d}"
+                web["codigo_hash"] = hashlib.sha256(codigo.encode("ascii")).hexdigest()
+                web["codigo_expira"] = agora + VIDA_CODIGO_WEB_SEGUNDOS
+                web["erros"] = 0
+            try:
+                resultado = (enviar_codigo or (lambda n, c: enviar_codigo_de_acesso(n, c, conf)))(destino, codigo)
+                if not isinstance(resultado, dict) or resultado.get("resultado") != "enviado":
+                    raise ErroRequisicao(503, "não foi possível enviar o código")
+            except ErroRequisicao:
+                raise
+            except Exception:
+                with web["trava"]:
+                    web["codigo_hash"] = None
+                raise ErroRequisicao(503, "não foi possível enviar o código")
+            self.resposta(200, {"ok": True})
+
+        def conferir_codigo_web(self):
+            pedido = self.corpo_json()
+            codigo = pedido.get("code") if isinstance(pedido, dict) else None
+            agora = time.monotonic()
+            with web["trava"]:
+                hash_recebido = hashlib.sha256(codigo.encode("ascii", errors="ignore")).hexdigest() if isinstance(codigo, str) else ""
+                valido = (isinstance(codigo, str) and re.fullmatch(r"\d{6}", codigo) is not None
+                          and web["codigo_hash"] is not None and web["erros"] < MAX_TENTATIVAS_CODIGO_WEB
+                          and agora < web["codigo_expira"]
+                          and hmac.compare_digest(hash_recebido, web["codigo_hash"]))
+                if not valido:
+                    web["erros"] += 1
+                    if web["erros"] >= MAX_TENTATIVAS_CODIGO_WEB or agora >= web["codigo_expira"]:
+                        web["codigo_hash"] = None
+                    raise ErroRequisicao(401, "código inválido ou expirado")
+                web["codigo_hash"] = None
+                sessao = secrets.token_urlsafe(32)
+                digest = hashlib.sha256(sessao.encode("utf-8")).hexdigest()
+                sessoes = ler_sessoes()
+                sessoes[digest] = time.time() + VIDA_SESSAO_WEB_SEGUNDOS
+                gravar_sessoes(sessoes)
+            self.resposta(200, {"authenticated": True}, {"Set-Cookie": self.cookie_header(sessao)})
+
+        def publicar_web(self):
+            if not self.sessao_web_valida():
+                raise ErroRequisicao(401, "não autenticado")
+            pedido = self.corpo_json()
+            resultado = preparar_publicacao(pedido)
+            self.resposta(200, resultado)
 
         def servir_site(self, metodo):
             """Entrega a página pública na origem local (só GET/HEAD, só o prefixo do site)."""
@@ -334,7 +635,10 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 return
             if metodo in ("GET", "HEAD") and caminho in ("/", PREFIXO_SITE.rstrip("/")):
                 self.send_response(302)
-                self.send_header("Location", PREFIXO_SITE)
+                destino = ("/escala-porteiros/#/admin" if origem_web and
+                           self.headers.get("Host", "").lower() == urllib.parse.urlsplit(origem_web).netloc.lower()
+                           else PREFIXO_SITE)
+                self.send_header("Location", destino)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -390,10 +694,80 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 raise ErroRequisicao(400, "JSON inválido")
 
         def atender(self, metodo):
-            if self.path.split("?", 1)[0] not in ROTAS:
+            caminho = self.path.split("?", 1)[0]
+            chave_rota = f"{metodo} {caminho}"
+            if chave_rota in ROTAS_WEB:
+                try:
+                    self.validar_origem_web()
+                    if metodo == "POST" and caminho == "/api/auth/request-code":
+                        self.solicitar_codigo_web()
+                        return
+                    if metodo == "POST" and caminho == "/api/auth/verify-code":
+                        self.conferir_codigo_web()
+                        return
+                    if metodo == "GET" and caminho == "/api/auth/session":
+                        valido = self.sessao_web_valida()
+                        self.resposta(200, {"authenticated": valido})
+                        return
+                    if metodo == "POST" and caminho == "/api/auth/logout":
+                        digest = hashlib.sha256(self.cookie_sessao().encode("utf-8")).hexdigest()
+                        with web["trava"]:
+                            sessoes = ler_sessoes()
+                            sessoes.pop(digest, None)
+                            gravar_sessoes(sessoes)
+                        self.resposta(200, {"ok": True}, {"Set-Cookie": self.cookie_header("", expira=True)})
+                        return
+                    if not self.sessao_web_valida():
+                        raise ErroRequisicao(401, "não autenticado")
+                    aliases = {
+                        "/api/admin/escalas": "/escalas",
+                        "/api/admin/escalas/pendencias-contato": "/escalas/pendencias-contato",
+                        "/api/admin/catalogo-modelos": "/modelos",
+                        "/api/admin/previas": "/previa",
+                        "/api/admin/modelo/previa": "/modelo/previa",
+                        "/api/admin/modelo/gerar": "/modelo/gerar",
+                    }
+                    if caminho == "/api/admin/publish/status":
+                        try:
+                            publicador = operar_git("status")
+                        except ErroRequisicao:
+                            publicador = {"ok": False, "podePublicar": False}
+                        if not isinstance(publicador, dict) or publicador.get("ok") is not True:
+                            self.resposta(200, {"ok": True, "podePublicar": False,
+                                                "erro": "A VPS não confirmou permissão para publicar."})
+                        else:
+                            self.resposta(200, {"ok": True, "podePublicar": publicador.get("podePublicar") is True})
+                        return
+                    if caminho == "/api/admin/publish":
+                        self.publicar_web()
+                        return
+                    rota_antiga = aliases.get(caminho)
+                    if not rota_antiga:
+                        raise ErroRequisicao(404, "rota não encontrada")
+                    original_path = self.path
+                    self.path = rota_antiga
+                    try:
+                        self._atender_legado(metodo, sessao_validada=True)
+                    finally:
+                        self.path = original_path
+                    return
+                except ErroRequisicao as erro:
+                    self.erro(erro.status, erro.mensagem)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                except Exception:
+                    self.erro(500, "falha interna")
+                return
+            if caminho not in ROTAS:
                 self.servir_site(metodo)
                 return
+            self._atender_legado(metodo)
+
+        def _atender_legado(self, metodo, sessao_validada=False):
             try:
+                if (origem_web and self.headers.get("Host", "").lower()
+                        == urllib.parse.urlsplit(origem_web).netloc.lower() and not sessao_validada):
+                    raise ErroRequisicao(404, "rota não encontrada")
                 self.validar_origem_host()
                 rota = self.path
                 if metodo == "OPTIONS":
@@ -402,7 +776,8 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 if metodo == "POST" and rota == "/sessao/trocar":
                     self.trocar_codigo()
                     return
-                self.validar_token()
+                if not sessao_validada:
+                    self.validar_token()
                 if metodo == "POST" and rota == "/sessao/encerrar":
                     # "Desconectar" no site encerra o túnel: nada fica aberto à espera de Enter.
                     self.resposta(200, {"encerrado": True})
@@ -625,25 +1000,42 @@ def executar():
     if sys.stdin.isatty() or sys.stdout.isatty():
         print("API recusada em sessão interativa", file=sys.stderr)
         return 2
+    configuracao_api = dict(os.environ)
+    avisos_whatsapp.carregar_env_arquivo(ENV_PADRAO, configuracao_api)
+    avisos_whatsapp.carregar_env_arquivo(ENV_ADMIN_PADRAO, configuracao_api)
+    origem_publica = configuracao_api.get("ESCALAS_ADMIN_ORIGEM", "").startswith("https://")
+    host_api = configuracao_api.get("ESCALAS_API_HOST", "127.0.0.1")
+    try:
+        porta_api = int(configuracao_api.get("ESCALAS_API_PORT", str(PORTA)))
+    except ValueError:
+        print("ESCALAS_API_PORT inválida", file=sys.stderr)
+        return 2
+    if not 1 <= porta_api <= 65535:
+        print("ESCALAS_API_PORT inválida", file=sys.stderr)
+        return 2
     token = secrets.token_urlsafe(32)
     parar = threading.Event()
-    servidor = criar_servidor(token=token, expira_em=time.monotonic() + VIDA_TOKEN_SEGUNDOS,
+    servidor = criar_servidor(host=host_api, porta=porta_api, token=token,
+                              expira_em=time.monotonic() + VIDA_TOKEN_SEGUNDOS,
+                              ambiente=configuracao_api, publico_seguro=origem_publica,
                               encerrar=parar.set)
-    print(token, flush=True)
+    if not origem_publica:
+        print(token, flush=True)
 
-    def vigiar_stdin():
-        try:
-            while sys.stdin.buffer.read(1):
+    if not origem_publica:
+        def vigiar_stdin():
+            try:
+                while sys.stdin.buffer.read(1):
+                    pass
+            except Exception:
                 pass
-        except Exception:
-            pass
-        parar.set()
+            parar.set()
+        threading.Thread(target=vigiar_stdin, daemon=True).start()
 
     thread = threading.Thread(target=servidor.serve_forever, kwargs={"poll_interval": 0.25}, daemon=True)
     thread.start()
-    threading.Thread(target=vigiar_stdin, daemon=True).start()
     try:
-        parar.wait(VIDA_TOKEN_SEGUNDOS)
+        parar.wait(None if origem_publica else VIDA_TOKEN_SEGUNDOS)
     finally:
         servidor.shutdown()
         thread.join(timeout=2)

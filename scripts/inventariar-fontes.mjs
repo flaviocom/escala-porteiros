@@ -30,6 +30,18 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
  */
 const DECLARADAS = [
   {
+    host: 'porteiros.charmway.com.br',
+    nome: 'Administrador da escala',
+    entrega: 'acesso por código, cadastro privado, prévias e publicação no repositório da escala',
+    frequencia: 'na entrada e nas ações do responsável',
+    custo: 'infraestrutura e domínio existentes, sem contratação adicional',
+    custoConferidoEm: '29/12/2026',
+    variavel: 'ESCALAS_ADMIN_ORIGEM',
+    seCair: 'o site público continua disponível para consulta',
+    alternativa: 'recuperar o serviço privado conforme o procedimento do repositório de apoio',
+    derivavel: false,
+  },
+  {
     host: 'api.github.com',
     nome: 'API do GitHub (Contents)',
     entrega: 'grava e lê os arquivos de dados da escala (pessoas, blocos, configuração)',
@@ -43,17 +55,17 @@ const DECLARADAS = [
   },
   {
     host: 'github.com',
-    nome: 'Site do GitHub (páginas de upload)',
+    nome: 'GitHub (repositório e publicação)',
     // 🔴 É a única da lista que NÃO busca dado: são endereços que a tela oferece para publicar à
     // mão, apontando para a pasta certa. O portão exige declaração de todo host chamado, e reprovou
     // este assim que a constante entrou no código — antes de qualquer commit.
-    entrega: 'nada — são links que a tela oferece para publicar à mão, apontando para a pasta certa',
-    frequencia: 'nunca automaticamente: só se a pessoa clicar',
+    entrega: 'sincroniza as cópias públicas dos dados depois da confirmação do responsável',
+    frequencia: 'ao conferir o acesso e ao publicar',
     custo: 'zero',
     custoConferidoEm: '04/08/2026',
-    variavel: null,
-    seCair: 'o caminho manual fica sem atalho; publicar pelo botão continua funcionando',
-    alternativa: 'navegar até a pasta no GitHub à mão',
+    variavel: 'ESCALAS_GIT_CHAVE',
+    seCair: 'a nova versão aguarda o retorno do GitHub',
+    alternativa: 'conferir a última versão publicada antes de repetir a operação',
     derivavel: false,
   },
   {
