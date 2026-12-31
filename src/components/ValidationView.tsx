@@ -16,7 +16,7 @@ import type { DadosPublicados } from '../dados/carregar'
 import { validar, resumir } from '../dominio/validacao'
 import { blocoJaAconteceu, historicoPublicadoAntes } from '../dominio/blocos'
 import { hojeSaoPaulo } from '../dominio/datas'
-import type { Bloco } from '../dominio/tipos'
+import { pessoasDaGeracao, type Bloco } from '../dominio/tipos'
 
 interface ValidationViewProps {
   dados: DadosPublicados
@@ -37,7 +37,10 @@ export const ValidationView: React.FC<ValidationViewProps> = ({ dados }) => {
       }
       // O histórico anterior (SOL-20261230-35): a Q3 enxerga a sequência que começou no bloco de antes.
       const historicoAnterior = historicoPublicadoAntes(ordenados.slice(0, i), bloco.inicio)
-      return { bloco, relatorio: validar({ bloco, pessoas: dados.pessoas, ultimaEscalaAnterior, config: dados.config, historicoAnterior }) }
+      // Com as restrições que valiam quando o bloco foi gerado: regra nova vale para as próximas
+      // gerações, e não reprova a escala publicada antes dela (SOL-20261230-50, `pessoasDaGeracao`).
+      const pessoas = pessoasDaGeracao(dados.pessoas, bloco)
+      return { bloco, relatorio: validar({ bloco, pessoas, ultimaEscalaAnterior, config: dados.config, historicoAnterior }) }
     })
   }, [dados])
   // Escala que já aconteceu não se reconfere com as regras de hoje — ver `blocoJaAconteceu`.

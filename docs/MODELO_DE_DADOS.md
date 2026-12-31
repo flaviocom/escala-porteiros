@@ -224,6 +224,19 @@ desta entrega também grava `rodizio: { peso, historico }`, com o peso do rodíz
 as datas anteriores que o gerador leu. Bloco sem `rodizio` foi gerado com peso 0. Detalhe em
 [`RODIZIO_E_EXCECOES.md`](RODIZIO_E_EXCECOES.md).
 
+### Companhia, busca local e cadastro da geração (SOL-20261230-50)
+
+Bloco gerado depois desta entrega grava também: `companhia: { peso, historico }` (o peso de variedade
+de companhia e os pares `"a|b"` do último trimestre publicado), `otimizacao: { versao, passadas,
+janelaDias, maxAvaliacoes, piso }` (a busca local que rodou), `candidatos` (só quando a lista de
+sorteio não foi 3) e `restricoesDaGeracao` (as restrições de cada pessoa do elenco no dia da geração).
+No cadastro, `restricoes.anteriores` guarda a regra de antes com a data `ate` até quando valeu; a
+conferência e o refazer de um bloco publicado sem `restricoesDaGeracao` usam a que cobre `geradoEm`.
+Com eles, `npm run refazer` reproduz o bloco sem depender do cadastro de amanhã. Bloco sem esses
+campos foi gerado pelo motor anterior. O rascunho do painel grava `base`, a impressão digital da
+configuração e do elenco publicados; rascunho de outra base é descartado. Ver
+[`MOTOR_OTIMO.md`](MOTOR_OTIMO.md).
+
 ## 🔴 A armadilha do arquivo velho
 
 `config.json` é lido com um padrão de reserva. **O padrão só entra quando o download FALHA** — um

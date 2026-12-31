@@ -41,15 +41,29 @@ writeFileSync(
     "export * from '../src/dominio/gerador'",
     "export * from '../src/dominio/datas'",
     "export * from '../src/dominio/blocos'",
+    "export { pisoComFronteiras } from '../src/dominio/otimizador'",
+    "export { pessoasDaGeracao } from '../src/dominio/tipos'",
   ].join(String.fromCharCode(10)),
   'utf8',
 )
 esbuild.buildSync({ entryPoints: [entrada], outfile: saida, format: 'esm', platform: 'node', bundle: true })
-const { construirGrade, gerar, diferencaEmDias, cotaMensalJaPublicada, pisoEntregue } = await import(pathToFileURL(saida).href)
+const { construirGrade, gerar, otimizarBloco, pisoComFronteiras, pessoasDaGeracao, diferencaEmDias, cotaMensalJaPublicada, pisoEntregue } = await import(pathToFileURL(saida).href)
 
 const cfg = JSON.parse(readFileSync(join(RAIZ, 'docs/dados/config.json'), 'utf8'))
 const pessoas = JSON.parse(readFileSync(join(RAIZ, 'docs/dados/pessoas.json'), 'utf8')).pessoas
 const blocos = JSON.parse(readFileSync(join(RAIZ, 'docs/dados/blocos.json'), 'utf8')).blocos
+
+/*
+  🔴 O CADASTRO DA ÉPOCA — SOL-20261230-50 / DEC-20261230-21 (30/12/2026).
+
+  O refazer usava o cadastro ATUAL, e quando a regra do Elson mudou (domingo à noite, no máximo 2 por
+  mês; antes: qualquer dia menos quarta) o bloco de 2027 deixou de ser reproduzível — sem o algoritmo
+  ter mudado. Medido: com o cadastro de 37df4ce, 220 de 220 turnos idênticos.
+
+  Agora cada bloco é refeito com as restrições que valiam quando foi gerado (`pessoasDaGeracao`): as
+  gravadas no bloco, ou as de `restricoes.anteriores` do cadastro. Não é isenção: o bloco continua
+  sendo refeito, turno a turno.
+*/
 
 console.log('🔁 O PUBLICADO PODE SER REFEITO?\n')
 
@@ -101,17 +115,30 @@ for (const alvo of blocos) {
     inicio: alvo.inicio, fim: alvo.fim, malha: alvo.malha,
     capacidadePadrao: cfg.capacidadePadrao, santaCeia: cfg.santaCeia,
   })
-  const r = gerar({
-    inicio: alvo.inicio, fim: alvo.fim, grade, pessoas, elenco: alvo.elenco,
+  // As restrições que valeram na geração (ver o bloco acima): gravadas no bloco ou no cadastro.
+  const op = {
+    // Quem estava no elenco estava ativo na geração: quem saiu depois não pode mudar o refeito (achado C1).
+    inicio: alvo.inicio, fim: alvo.fim, grade, elenco: alvo.elenco,
+    pessoas: pessoasDaGeracao(pessoas, alvo).map((p) => (alvo.elenco.includes(p.id) ? { ...p, ativo: true } : p)),
     malha: alvo.malha, ultimaEscalaAnterior: fronteira, escalasPorMesAnterior: cota,
     proximaEscalaPosterior: proxima, escalasPorMesPosterior: cotaDepois,
-    ...(alvo.semente == null ? {} : { semente: alvo.semente, candidatos: 3 }),
+    // A lista restrita só é gravada quando foge do 3 de sempre (SOL-20261230-50).
+    ...(alvo.semente == null ? {} : { semente: alvo.semente, candidatos: alvo.candidatos ?? 3 }),
     // O rodízio por dia da semana (SOL-20261230-35) é entrada do gerador: bloco sem ele usa peso 0.
     pesoRodizio: alvo.rodizio?.peso ?? 0,
     ...(alvo.rodizio?.historico ? { historicoAnterior: alvo.rodizio.historico } : {}),
+    // A companhia (SOL-20261230-50) também: bloco sem ela usa peso 0, o gerador de antes.
+    pesoCompanhia: alvo.companhia?.peso ?? 0,
+    ...(alvo.companhia?.historico ? { companhiaAnterior: alvo.companhia.historico } : {}),
     // O mínimo exigido também é entrada do gerador (03/11/2026) — sem ele o refazer não reproduz.
     ...(alvo.pisoMinimo ? { pisoMinimo: alvo.pisoMinimo } : {}),
-  })
+  }
+  let r = gerar(op)
+  // E a busca local, quando ela rodou: determinística, com os parâmetros que o bloco gravou.
+  if (r.ok && alvo.otimizacao) {
+    const o = otimizarBloco(op, r.bloco, alvo.otimizacao)
+    r = { ...r, bloco: o.bloco, pisoAlcancado: o.bloco.pisoAlcancado }
+  }
 
   if (!r.ok) {
     achados.push({ id: alvo.id, detalhe: `não foi possível refazer: ${r.motivo}` })
@@ -148,7 +175,10 @@ for (const alvo of blocos) {
     checagem cobre a outra: anunciar MENOS, que não engana ninguém sobre risco, mas significa que a
     cascata mudou de comportamento — e isso é notícia.
   */
-  const entregue = pisoEntregue(alvo.turnos)
+  // Bloco otimizado declara o piso entregue CONTANDO as fronteiras (a busca local pode alargá-lo ali).
+  const entregue = alvo.otimizacao
+    ? pisoComFronteiras(alvo.turnos, fronteira, proxima)
+    : pisoEntregue(alvo.turnos)
   if (entregue != null && alvo.pisoAlcancado != null && entregue !== alvo.pisoAlcancado) {
     achados.push({
       id: alvo.id,

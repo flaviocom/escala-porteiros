@@ -1225,3 +1225,14 @@ porteiro nos avisos. Escala de 2027 regerada: maior sequência no mesmo dia de 2
 passado idêntico ao backup. Testes: 532 casos no vitest e 148 em Python. Skills: padrao-ouro,
 metodo-gauntlet, loop-autonomo, ponytail, impeccable. Detalhe:
 [`docs/RODIZIO_E_EXCECOES.md`](docs/RODIZIO_E_EXCECOES.md).
+
+## 30/12/2026 (21:05 SP) · S-086 · SOL-20261230-50 · Motor otimizado e regra do Elson
+
+DEC-20261230-21 aplicada: Elson só no domingo à noite com teto 2; domingo de manhã com 2. Motor com
+peso de companhia, 24 versões, busca local (`otimizador.ts`) e cascata regras duras → piso → carga →
+Q3 → Q4. Em 01/01–31/03/2027 com os dados reais: Q3 7→2, Q4 2→0, par repetido 8→2, piso 7, carga 9–10,
+0,8 s. Prova de mordida em `src/dominio/motor-otimo.test.ts`; o mutante sem companhia e sem busca local
+reprova. Escala publicada intacta. Skills: padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail,
+documentacao-auditavel. Detalhe: [`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md).
+
+Retomada 22:25 SP: portão `vivo:gerar` corrigido (lia o domingo de manhã fixo em 3; agora lê o `config.json`); gate inteiro verde; prévia 01/01–31/03/2027 gerada pelo caminho do botão, sem publicar, com os mesmos números contra o código real de 37df4ce.

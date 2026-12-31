@@ -3,7 +3,7 @@
 > **O que falta fazer, em ordem.** Lugar único: item que não está aqui não existe como pendência.
 > Documento **vivo** — item concluído sai daqui e vira registro no histórico.
 >
-> **Última atualização:** 29/12/2026
+> **Última atualização:** 30/12/2026
 >
 > **Cadeia de navegação, nesta ordem:**
 > [`ESTADO.md`](ESTADO.md) → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → **`BACKLOG.md` (você está aqui)**
@@ -24,6 +24,14 @@ O atalho antigo, mencionado no histórico da S-083, deixou de ser necessário. A
 de pessoas está reservada ao responsável. Esta entrega não muda a escala nem o cadastro vigente.
 
 ## P0 — Decisões do dono 👤
+
+### P0.A 🆕 30/12/2026 — gerar a nova escala e corrigir o Elson de abril a dezembro/2027 · SOL-20261230-50
+
+O motor novo e a regra do Elson estão no ar ([Motor otimizado](docs/MOTOR_OTIMO.md)). Falta, nesta
+ordem: (1) gerar 01/01–31/03/2027 pelo site sem publicar; (2) reavaliação por crítico independente;
+(3) aprovação do Flavio e publicação. 🔴 A escala publicada de abril a dezembro/2027 ainda tem 22
+escalas do Elson fora de domingo à noite e acima do teto de 2 por mês: gerar também esse trecho (ou os
+12 meses) resolve. 👤 Decisão do Flavio, porque publicar avisa os irmãos afetados.
 
 ### P0.0 🆕 ABERTO 04/09/2026 — campanhas de WhatsApp aqui seguem o modelo de CARTEIRA DE ENVIO
 

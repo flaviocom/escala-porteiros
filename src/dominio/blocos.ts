@@ -436,6 +436,28 @@ export function historicoPublicadoAntes(publicados: Bloco[], inicio: DataISO, di
   return Object.fromEntries(Object.entries(saida).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, s]) => [id, [...s].sort()]))
 }
 
+/**
+ * ⚖️ A COMPANHIA REAL ANTES DO INÍCIO — SOL-20261230-50 / DEC-20261230-21.
+ *
+ * Quantas vezes cada PAR (`"a|b"`, ids em ordem alfabética) dividiu o MESMO turno nos `dias` anteriores
+ * a `inicio` (padrão: 13 semanas, um trimestre). É a entrada do peso de companhia no gerador, para que
+ * a dupla que acabou de servir junta em dezembro não comece janeiro já junta de novo.
+ */
+export function companhiaPublicadaAntes(publicados: Bloco[], inicio: DataISO, dias = 91): Record<string, number> {
+  const saida: Record<string, number> = {}
+  for (const b of publicados) {
+    for (const t of b.turnos) {
+      if (t.santaCeia || t.pessoas.length < 2 || !dentro(t.data, b.inicio, b.fim)) continue
+      const antes = diferencaEmDias(t.data, inicio)
+      if (antes <= 0 || antes > dias) continue
+      const ids = [...t.pessoas].sort()
+      for (let i = 0; i < ids.length; i++)
+        for (let j = i + 1; j < ids.length; j++) saida[`${ids[i]}|${ids[j]}`] = (saida[`${ids[i]}|${ids[j]}`] ?? 0) + 1
+    }
+  }
+  return Object.fromEntries(Object.entries(saida).sort(([a], [b]) => (a < b ? -1 : 1)))
+}
+
 export function proximaEscalaPublicada(publicados: Bloco[], fimDoNovo: DataISO): Record<string, DataISO> {
   const prox: Record<string, DataISO> = {}
   for (const b of publicados) {

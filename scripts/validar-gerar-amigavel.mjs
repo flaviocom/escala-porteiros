@@ -20,6 +20,12 @@ import { simularSessaoAdmin, esperarPainel } from './_admin-sessao-simulada.mjs'
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORTA = 4293
 // SOL-20261230-11: a aba "Elenco" virou "<plural> e lembretes" (config.identidade.pessoa.plural).
+// SOL-20261230-50: o valor «publicado» vem do config oficial, não de um número fixo — o domingo de manhã
+// passou de 3 para 2 em 30/12/2026 e o número fixo antigo deixava este portão vermelho com o código certo.
+const CONFIG_PUBLICADA = JSON.parse(readFileSync(join(RAIZ, 'public/dados/config.json'), 'utf8'))
+const PUBLICADO_DOMINGO = Object.fromEntries(['MANHA', 'NOITE'].map((t) => [t,
+  (CONFIG_PUBLICADA.malhaPadrao.regras.find((r) => r.diaSemana === 0 && r.turnos.includes(t)) || {}).capacidade
+    ?? CONFIG_PUBLICADA.capacidadePadrao]))
 const PLURAL = JSON.parse(readFileSync(join(RAIZ, 'public/dados/config.json'), 'utf8')).identidade.pessoa.plural
 const ABA_IRMAOS = new RegExp(`^${PLURAL} e lembretes`, 'i')
 
@@ -423,8 +429,8 @@ try {
   await pagina.getByRole('button', { name: /^Gerar escala/i }).first().click()
   await pagina.waitForTimeout(1100)
   const semRascunho = !(await temAviso()) &&
-    (await capacidadeManhaDomingo.inputValue()) === '3' &&
-    (await capacidadeNoiteDomingo.inputValue()) === '3'
+    (await capacidadeManhaDomingo.inputValue()) === String(PUBLICADO_DOMINGO.MANHA) &&
+    (await capacidadeNoiteDomingo.inputValue()) === String(PUBLICADO_DOMINGO.NOITE)
   conferir('🔴 "Descartar" devolve o publicado, e o aviso some', semRascunho,
     'sem o descarte ele ficaria preso ao rascunho')
 

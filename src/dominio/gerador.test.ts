@@ -9,7 +9,7 @@
  * era invisível porque ninguém rodava os dois juntos.
  */
 import { describe, expect, it } from 'vitest'
-import { gerar, gerarVariasVersoes, indiceDeJain, normalizarPisoMinimo, pisoTeorico } from './gerador'
+import { gerar, gerarVariasVersoes, indiceDeJain, normalizarPisoMinimo, PESO_COMPANHIA_PADRAO, pisoTeorico } from './gerador'
 import { conferirPorFora } from './conferencia-independente'
 import { construirGrade, MALHA_ATUAL } from './malha'
 import { diferencaEmDias } from './datas'
@@ -309,8 +309,10 @@ describe('🔴 gerar várias versões sem quebrar a conferência', () => {
   })
 
   it('a PRIMEIRA versão é o guloso puro — a rede, caso as sorteadas saiam piores', () => {
-    const { versoes } = gerarVariasVersoes(base, 3, 3, 100)
-    const guloso = gerar(base)
+    // Desde SOL-20261230-50 a cascata liga o peso de companhia e passa a busca local nas melhores; sem a
+    // busca, a versão 0 continua sendo exatamente o guloso (com a companhia que a tela usa).
+    const { versoes } = gerarVariasVersoes(base, 3, 3, 100, undefined, { otimizar: false })
+    const guloso = gerar({ ...base, pesoCompanhia: PESO_COMPANHIA_PADRAO })
     if (!versoes[0].resultado.ok || !guloso.ok) throw new Error('não gerou')
     expect(JSON.stringify(versoes[0].resultado.bloco.turnos)).toBe(JSON.stringify(guloso.bloco.turnos))
     // `null`, e não `0`: ela não usou semente nenhuma, e registrar `0` fazia a lista mentir sobre
@@ -338,14 +340,16 @@ describe('🔴 gerar várias versões sem quebrar a conferência', () => {
   it('🔴 recusar uma escala devolve OUTRA — é o que o botão "Não gostei" promete', () => {
     const primeira = gerarVariasVersoes(base, 8, 3, 1)
     if (!primeira.melhor.ok) throw new Error('não gerou')
-    // A premissa do teste, medida e não suposta: sem exclusão, a semente nova devolve a MESMA
+    // A premissa do teste, medida e não suposta: sem exclusão, a MESMA chamada devolve a MESMA
     // escala. Sem esta linha, o teste de baixo passaria num fixture que já variava sozinho — foi
     // exatamente o que aconteceu na primeira tentativa, e o mutante injetado não derrubou nada.
-    const soComSemente = gerarVariasVersoes(base, 8, 3, 101)
+    // (Até 30/12/2026 a premissa era "semente nova, mesma escala": com a busca local e a companhia
+    // (SOL-20261230-50) a semente passou a mudar a escolha, então a premissa mede o caso que sobra.)
+    const soComSemente = gerarVariasVersoes(base, 8, 3, 1)
     if (!soComSemente.melhor.ok) throw new Error('não gerou')
     expect(JSON.stringify(soComSemente.melhor.bloco.turnos)).toBe(JSON.stringify(primeira.melhor.bloco.turnos))
 
-    const outra = gerarVariasVersoes(base, 8, 3, 101, primeira.melhor.bloco.turnos)
+    const outra = gerarVariasVersoes(base, 8, 3, 1, primeira.melhor.bloco.turnos)
     if (!outra.melhor.ok) throw new Error('não gerou')
     expect(JSON.stringify(outra.melhor.bloco.turnos)).not.toBe(JSON.stringify(primeira.melhor.bloco.turnos))
     // E a outra não pode ser QUALQUER outra: continua passando pelo catálogo duro inteiro.

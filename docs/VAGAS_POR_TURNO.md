@@ -16,7 +16,7 @@ passaram a ser editados na tela, na mesma seção. Ver [`RODIZIO_E_EXCECOES.md`]
 
 | Combinação | Pessoas |
 |---|---:|
-| Domingo de manhã | 3 |
+| Domingo de manhã | 2 (era 3 até 30/12/2026 — [SOL-20261230-50](MOTOR_OTIMO.md)) |
 | Domingo à noite | 3 |
 | Quarta à noite | 2 |
 | Sábado à noite | 2 |

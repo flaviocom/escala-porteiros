@@ -30,6 +30,7 @@ import { ROTULO_TURNO } from '../dominio/tipos'
 import { validar } from '../dominio/validacao'
 import { menorIntervalo } from '../dominio/regras'
 import { diferencaEmDias, formatarBR, mesDe, NOMES_DIA, diaDaSemana, type DataISO } from '../dominio/datas'
+import { medirQualidade } from '../dominio/otimizador'
 
 const URL_API = 'https://api.anthropic.com/v1/messages'
 const MODELO = 'claude-sonnet-5'
@@ -142,8 +143,14 @@ function promptDoMes(
   totalAcumulado: Record<string, number>,
   violacoesAnteriores?: string[],
   config?: Configuracao,
+  /** Pares (`"a|b"`) que já dividiram turno nos meses aceitos deste bloco — SOL-20261230-50. */
+  paresAcumulados: Record<string, number> = {},
 ): string {
   const elenco = pessoas.map(descreverPessoa).join('\n')
+  const repetidos = Object.entries(paresAcumulados).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 15)
+  const companhia = repetidos.length
+    ? `\nDUPLAS QUE JÁ SERVIRAM JUNTAS NESTE PERÍODO (evite juntá-las de novo):\n${repetidos.map(([k, n]) => `- ${k.replace('|', ' + ')}: ${n} vezes`).join('\n')}\n`
+    : ''
   const grade = turnos.map(descreverTurno).join('\n')
   const historico = pessoas
     .map((p) => `- ${p.id}: ${totalAcumulado[p.id] ?? 0} escalas até aqui; última em ${ultimaEscala[p.id] ?? 'nenhuma'}`)
@@ -163,7 +170,7 @@ ${grade}
 
 SITUAÇÃO DE CADA UM ATÉ AQUI (considere para equilibrar e para o distanciamento):
 ${historico}
-
+${companhia}
 REGRAS QUE NÃO PODEM SER VIOLADAS:
 1. Cada turno recebe EXATAMENTE o número de vagas indicado.
 2. Ninguém aparece duas vezes no MESMO DIA (nem em turnos diferentes do mesmo dia).
@@ -215,6 +222,7 @@ export async function pedirProposta(
   const tentativasPorMes: Record<string, number> = {}
   const raciocinios: string[] = []
   const turnosFinais: Turno[] = []
+  const pares: Record<string, number> = {}
 
   for (const mes of meses) {
     const doMes = base.turnos.filter((t) => mesDe(t.data) === mes)
@@ -249,7 +257,7 @@ export async function pedirProposta(
       */
       let resposta: RespostaMes
       try {
-        const texto = await chamar(chave, promptDoMes(mes, paraEscalar, pessoas, ultimaEscala, total, violacoes, config))
+        const texto = await chamar(chave, promptDoMes(mes, paraEscalar, pessoas, ultimaEscala, total, violacoes, config, pares))
         resposta = extrairJSON<RespostaMes>(texto)
       } catch (e) {
         const causa = (e as { causa?: FalhaMotor['causa'] }).causa ?? 'rede'
@@ -298,6 +306,9 @@ export async function pedirProposta(
 
     turnosFinais.push(...aceito)
     for (const t of aceito) {
+      const ps = [...t.pessoas].sort()
+      for (let i = 0; i < ps.length; i++)
+        for (let j = i + 1; j < ps.length; j++) pares[`${ps[i]}|${ps[j]}`] = (pares[`${ps[i]}|${ps[j]}`] ?? 0) + 1
       for (const id of t.pessoas) {
         total[id] = (total[id] ?? 0) + 1
         if (!ultimaEscala[id] || t.data > ultimaEscala[id]) ultimaEscala[id] = t.data
@@ -383,6 +394,10 @@ export interface Placar {
   intervaloMedio: number
   amplitudeCarga: number
   gruposRepetidos: number
+  /** Maior número de vezes que um mesmo par dividiu turno (dupla exata ou dentro de trio) — SOL-20261230-50. */
+  maiorRepeticaoPar: number
+  /** Maior sequência de semanas seguidas no mesmo dia da semana, contando o histórico de antes. */
+  maiorSequencia: number
   turnosCompletos: string
 }
 
@@ -408,8 +423,15 @@ export function medir(rotulo: string, bloco: Bloco, pessoas: Pessoa[], fronteira
   }
 
   const comGente = bloco.turnos.filter((t) => !t.santaCeia)
+  // A mesma régua da busca local do algoritmo: o placar compara os dois motores pelo mesmo número.
+  const qualidade = medirQualidade(bloco.turnos, {
+    pessoas, elenco: bloco.elenco, inicio: bloco.inicio, fim: bloco.fim,
+    ultimaEscalaAnterior: fronteira, historicoAnterior: bloco.rodizio?.historico,
+  })
   return {
     rotulo,
+    maiorRepeticaoPar: qualidade.maiorRepeticaoPar,
+    maiorSequencia: qualidade.maiorSequencia,
     menorIntervalo: minimos.length ? Math.min(...minimos) : null,
     intervaloMedio: intervalos.length ? Math.round((intervalos.reduce((a, b) => a + b, 0) / intervalos.length) * 10) / 10 : 0,
     amplitudeCarga: cargas.length ? Math.max(...cargas) - Math.min(...cargas) : 0,
