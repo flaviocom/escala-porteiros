@@ -23,10 +23,11 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 try:
-    from scripts.vps import avisos_whatsapp, escalas
+    from scripts.vps import avisos_whatsapp, divulgacao, escalas
     from scripts.vps import mensagens, motor_modelo
 except ModuleNotFoundError:
     import avisos_whatsapp
+    import divulgacao
     import escalas
     import mensagens
     import motor_modelo
@@ -34,7 +35,7 @@ except ModuleNotFoundError:
 VIDA_CODIGO_SEGUNDOS = 120   # código de um uso que o atalho entrega ao navegador (SOL-20261229-28)
 MAX_TROCAS_ERRADAS = 5
 ROTAS = ("/escalas", "/escalas/pendencias-contato", "/previa", "/modelos", "/modelo/previa", "/modelo/gerar", "/sessao/par", "/sessao/trocar",
-         "/sessao/encerrar")
+         "/sessao/encerrar", "/divulgacao")
 
 # SOL-20261229-72: a página do administrador é servida pela MESMA origem da API (o túnel local
 # http://127.0.0.1:18763). Página local falando com API local não dispara o pedido de "acesso à
@@ -57,6 +58,7 @@ ROTAS_WEB = {
     "GET /api/admin/catalogo-modelos", "POST /api/admin/previas",
     "POST /api/admin/modelo/previa", "POST /api/admin/modelo/gerar",
     "GET /api/admin/publish/status", "POST /api/admin/publish",
+    "GET /api/admin/divulgacao", "POST /api/admin/divulgacao",
 }
 ARQUIVOS_PUBLICOS = {"blocos.json", "pessoas.json", "config.json"}
 PASTAS_PUBLICACAO = ("public/dados", "docs/dados")
@@ -726,6 +728,7 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                         "/api/admin/previas": "/previa",
                         "/api/admin/modelo/previa": "/modelo/previa",
                         "/api/admin/modelo/gerar": "/modelo/gerar",
+                        "/api/admin/divulgacao": "/divulgacao",
                     }
                     if caminho == "/api/admin/publish/status":
                         try:
@@ -844,6 +847,9 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                         raise ErroRequisicao(400, "prévia não pôde ser montada")
                     self.resposta(200, r)
                     return
+                if rota == "/divulgacao" and metodo in ("GET", "POST"):
+                    self.responder_divulgacao(metodo)
+                    return
                 if metodo == "GET" and rota == "/escalas":
                     with trava_arquivo(caminho_banco):
                         atual = ler_banco(caminho_banco)
@@ -927,6 +933,32 @@ def criar_servidor(host="127.0.0.1", porta=PORTA, banco=BANCO_PADRAO,
                 return
             except Exception:
                 self.erro(500, "falha interna")
+
+        def responder_divulgacao(self, metodo):
+            """Cartão «Divulgação no grupo» do administrador (SOL-20261231-02). Sem JID, sem turnos."""
+            raiz = os.path.dirname(caminho_banco)
+            agora = avisos_whatsapp.hoje_sao_paulo()
+            try:
+                if metodo == "POST":
+                    p = self.corpo_json()
+                    if not isinstance(p, dict):
+                        raise ErroRequisicao(400, "pedido inválido")
+                    acao = p.get("acao")
+                    if acao in ("nao-enviar", "reativar"):
+                        divulgacao.alternar_nao_enviar(raiz, p.get("mes"), acao == "nao-enviar", "admin", agora)
+                    elif acao == "marcar":
+                        divulgacao.marcar(raiz, p.get("ate") or None, "admin", agora)
+                    else:
+                        raise ErroRequisicao(400, "ação inválida")
+                ativo = divulgacao.existe_estado(raiz)
+                resumo = divulgacao.resumo_publico(divulgacao.ler_estado(raiz), agora)
+            except divulgacao.Recusado as e:
+                raise ErroRequisicao(400, str(e))
+            conf = dict(os.environ if ambiente is None else ambiente)
+            avisos_whatsapp.carregar_env_arquivo(caminho_env, conf)
+            resumo["ativo"] = ativo
+            resumo["grupoConfigurado"] = bool(divulgacao.RE_GRUPO.match((conf.get("ESCALA_GRUPO_JID") or "").strip()))
+            self.resposta(200, resumo)
 
         def trocar_codigo(self):
             """Sem chave: o navegador entrega o código de um uso e recebe a chave da sessão.

@@ -382,6 +382,32 @@ class TestApiEscalas(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("{nme}", json.loads(corpo)["erro"])
 
+    def test_divulgacao_estado_nao_enviar_e_marcar_sem_vazar_jid(self):
+        """SOL-20261231-02: cartão «Divulgação no grupo» do administrador."""
+        from scripts.vps import divulgacao
+        status, _, _ = self.pedido("GET", "/divulgacao")
+        self.assertEqual(status, 401, "sem chave não lê")
+        status, _, corpo = self.autorizado("GET", "/divulgacao")
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(corpo)["ativo"])
+        estado = divulgacao.estado_vazio()
+        estado["divulgadoAte"] = "2026-12"
+        divulgacao.gravar_estado(self.temp.name, estado)
+        with open(self.env, "a", encoding="utf-8") as arquivo:
+            arquivo.write("ESCALA_GRUPO_JID=120363" + "1" * 12 + "@g.us\n")
+        status, _, corpo = self.autorizado("POST", "/divulgacao", {"acao": "nao-enviar", "mes": "2027-01"})
+        self.assertEqual(status, 200, corpo)
+        r = json.loads(corpo)
+        self.assertTrue(r["ativo"] and r["grupoConfigurado"])
+        self.assertEqual(r["naoEnviar"], ["2027-01"])
+        self.assertNotIn(b"@g.us", corpo)
+        status, _, corpo = self.autorizado("POST", "/divulgacao", {"acao": "marcar", "ate": "2027-01"})
+        self.assertEqual(json.loads(corpo)["divulgadoAte"], "2027-01")
+        status, _, corpo = self.autorizado("POST", "/divulgacao", {"acao": "marcar", "ate": "janeiro"})
+        self.assertEqual(status, 400)
+        status, _, _ = self.autorizado("POST", "/divulgacao", {"acao": "liberar", "mes": "2027-01"})
+        self.assertEqual(status, 400, "liberar a trava do motor é só pela linha de comando")
+
 
 if __name__ == "__main__":
     unittest.main()
