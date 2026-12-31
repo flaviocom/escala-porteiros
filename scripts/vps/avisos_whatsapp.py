@@ -513,11 +513,39 @@ class Evolution:
           · incerto — PODE ter saído: timeout, reset, resposta cortada, 502/504 de gateway, qualquer
                       erro inesperado. Não repete, e a próxima execução também não (achados A2–A4
                       da auditoria de 28/12/2026: liberar isso como "falhou" duplicava o aviso)."""
-        corpo = {"number": telefone, "text": texto}
+        return self._enviar(f"/message/sendText/{self.instancia}", {"number": telefone, "text": texto})
+
+    def enviar_imagem(self, destino, png_base64, legenda, nome_arquivo="escala.png"):
+        """Imagem PNG com legenda (SOL-20261231-02). Mesma classificação enviado/falhou/incerto."""
+        return self._enviar(f"/message/sendMedia/{self.instancia}", {
+            "number": destino, "mediatype": "image", "mimetype": "image/png",
+            "caption": legenda, "media": png_base64, "fileName": nome_arquivo})
+
+    def mensagens_recebidas(self, jid, desde_epoch):
+        """Textos que ESTE número recebeu de `jid` depois de `desde_epoch` (leitura; SOL-20261231-02).
+
+        MEDIDO em 31/12/2026: a resposta do 2614 ao 4950 chega com `remoteJid` em LID (`…@lid`) e o
+        número em `remoteJidAlt`. Buscar só por `remoteJid` não a encontra; por isso as duas buscas."""
+        vistos, textos = set(), []
+        for campo in ("remoteJid", "remoteJidAlt"):
+            _, resp = self._pedir("POST", f"/chat/findMessages/{self.instancia}",
+                                  {"where": {"key": {campo: jid}}, "page": 1, "offset": 50})
+            registros = ((resp or {}).get("messages") or {}).get("records") if isinstance(resp, dict) else resp
+            for m in registros or []:
+                chave = m.get("key") or {}
+                ident = chave.get("id") or id(m)
+                if ident in vistos or chave.get("fromMe") or int(m.get("messageTimestamp") or 0) < desde_epoch:
+                    continue
+                vistos.add(ident)
+                corpo = m.get("message") or {}
+                textos.append(corpo.get("conversation") or (corpo.get("extendedTextMessage") or {}).get("text") or "")
+        return textos
+
+    def _enviar(self, caminho, corpo):
         ultimo = None
         for n in range(1, self.tentativas + 1):
             try:
-                status, resp = self._pedir("POST", f"/message/sendText/{self.instancia}", corpo)
+                status, resp = self._pedir("POST", caminho, corpo)
                 ident = ((resp or {}).get("key") or {}).get("id") if isinstance(resp, dict) else None
                 return {"resultado": "enviado", "http": status, "id": ident, "tentativas": n}
             except urllib.error.HTTPError as e:

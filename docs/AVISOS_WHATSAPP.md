@@ -10,6 +10,49 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
+## R8 · Divulgação mensal no grupo e aviso só em mês divulgado · S-089 · SOL-20261231-02
+
+Decisões do dono de 31/12/2026, às 00:57. Código em
+[`scripts/vps/divulgacao.py`](../scripts/vps/divulgacao.py), chamado pelo `disparo.py --agendado`
+(cron a cada 2 min). Testes em [`scripts/vps/test_divulgacao.py`](../scripts/vps/test_divulgacao.py).
+
+- **O que sai.** Uma IMAGEM da escala do mês (1080 px, um cartão por dia, turno e rótulo, nome pelo
+  campo "como gosta de ser chamado") com a legenda `Escala geral de Porteiros - *Mês*`, no grupo da
+  portaria, pelo número final 4950. O JID do grupo fica só no `.env` da VPS (`ESCALA_GRUPO_JID`). O
+  nome do grupo (`ESCALA_GRUPO_NOME`) é conferido pela Evolution antes de cada envio. Outro destino
+  não existe no código.
+- **Quando.** No último dia do mês anterior, às 18h (São Paulo). A prévia, com imagem e legenda, chega
+  ao final 2614 no penúltimo dia, às 18h. Entre a prévia e o grupo há pelo menos 30 minutos. Se a VPS
+  voltar tarde, a divulgação ainda sai até o dia 2 do mês, às 22h, sempre com a prévia antes.
+- **Cancelar.** Use **Não enviar este mês** no administrador ou responda **CANCELAR** (ou STOP / NÃO
+  ENVIAR) no chat do 2614 com o 4950. O sistema confirma no 2614. Frases maiores não cancelam.
+- **Alteração.** A R6 só avisa quando a data é futura e o mês já foi divulgado (`divulgadoAte`). Em
+  mês não divulgado não há aviso. A divulgação grava o mês inteiro como conhecido por todos, e a
+  versão nova passa a contar a partir dali. Sem `divulgacao.json`, a R6 funciona como antes.
+- **Mudança grande.** Se a Santa Ceia mudou ou mais de 5 datas futuras diferem da imagem divulgada, o
+  mês volta ao grupo como `(ATUALIZADA)`. Antes disso há 5 minutos de estabilidade, a prévia no 2614 e
+  mais 30 minutos. As datas passadas ficam como foram divulgadas. Os afetados também recebem o aviso
+  individual da R6. A contagem é acumulada contra a última imagem enviada.
+- **Sem repetição.** O registro privado `registro-divulgacao.jsonl` usa as chaves `previa:AAAA-MM:vX`,
+  `mensal:AAAA-MM` e `mensal:AAAA-MM:vX` (ATUALIZADA). Um envio incerto não é repetido sozinho.
+- **Fixar a mensagem.** Medido em 31/12/2026: a Evolution 2.3.7 da VPS não tem rota para fixar. Depois
+  do envio, o 2614 recebe o lembrete para fixar à mão.
+- **Marcador.** O arquivo privado `divulgacao.json` guarda `divulgadoAte`, `naoEnviar`, `travas`, as
+  prévias pendentes e o histórico, com a versão de cada mês enviado. O envio mensal marca sozinho e o
+  administrador ajusta no cartão **Divulgação no grupo**.
+- **Trava do motor.** `travas["AAAA-MM"] = aguardando-motor-final` segura a prévia e o grupo daquele
+  mês. Só a linha de comando libera:
+
+```sh
+cd /root/escala_lembrete
+python3 disparo.py --divulgacao estado                                      # mostra marcador, próximo envio e travas
+python3 disparo.py --divulgacao liberar --mes 2027-01 --confirmo LIBERAR    # libera janeiro: prévia já, grupo ≥30 min depois
+python3 disparo.py --divulgacao travar --mes 2027-02                        # trava um mês (motivo padrão aguardando-motor-final)
+python3 disparo.py --divulgacao nao-enviar --mes 2027-02                    # o mesmo que o botão do administrador
+python3 disparo.py --divulgacao marcar --ate 2027-01                        # ajuste manual do marcador
+python3 disparo.py --teste-divulgacao previa --mes 2027-01 --rotulo SOL-X --enviar   # 1 imagem TESTE ao 2614
+```
+
 ## R7 · Dono como porteiro, testes marcados e publicação sem aviso · S-085 · SOL-20261230-35
 
 - **O Flavio também é porteiro.** A ficha `flavio` tem o telefone final 2614 no cadastro privado e

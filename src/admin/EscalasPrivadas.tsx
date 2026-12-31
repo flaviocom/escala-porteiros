@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Plus, RefreshCw, Save, ShieldCheck, Users } from 'lucide-react'
 import { EditorDeLembretes } from './EditorDeLembretes'
+import { CartaoDivulgacao } from './CartaoDivulgacao'
 import { lembretesIniciais, validarLembrete, versionarModelos, type CatalogoModelos, type Lembrete } from './lembretes'
 import type { Pessoa } from '../dominio/tipos'
 import { mesclarContatosNaEscala } from './pessoas-unificadas'
@@ -303,6 +304,8 @@ export function EscalasPrivadas({ publicadas, pessoaSingular, pessoaPlural, aoVo
           <button type="button" disabled={ocupado || !alterado} onClick={() => void salvar()} title="Grava as alterações privadas na VPS" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" /> {ocupado ? 'Salvando…' : alterado ? 'Salvar cadastro' : 'Cadastro salvo'}</button>
           <span className="text-xs text-gray-500">{alterado ? 'Há alterações ainda não salvas' : `Versão ${banco.revisao}`}</span>
         </div>
+
+        {escala?.origem === 'publicada' && <CartaoDivulgacao api={api} />}
 
         {!escala ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center"><Users className="mx-auto h-7 w-7 text-gray-400" /><p className="mt-2 text-sm font-semibold text-gray-800">Nenhuma escala cadastrada</p><p className="mt-1 text-sm text-gray-500">Crie uma equipe para configurar as pessoas e as funções.</p></div> : <>
           <section id="cadastro-pessoas" aria-labelledby="titulo-cadastro-pessoas" className="scroll-mt-28 rounded-2xl border-2 border-indigo-200 bg-white p-5 shadow-sm">

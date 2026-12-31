@@ -44,6 +44,25 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 31/12 · S-089 · Divulgação mensal no grupo (SOL-20261231-02)
+
+A VPS envia a imagem da escala do mês ao grupo da portaria no último dia do mês anterior, às 18h, com
+a legenda `Escala geral de Porteiros - *Mês*`. A prévia chega ao 2614 na véspera e o dono pode
+cancelar. Alteração em mês já divulgado avisa só os afetados. Em mês não divulgado não há aviso.
+Mudança grande reenvia o mês como ATUALIZADA. Marcador: dezembro/2026 divulgado. Fixar a mensagem é à
+mão, porque a Evolution não fixa. Ver [Avisos § R8](docs/AVISOS_WHATSAPP.md).
+
+🔒 **Janeiro/2027 está TRAVADO** (`aguardando-motor-final`): nem prévia nem grupo saem até o
+Comandante publicar a escala final e liberar, na VPS:
+
+```sh
+cd /root/escala_lembrete && python3 disparo.py --divulgacao liberar --mes 2027-01 --confirmo LIBERAR
+```
+
+Depois da liberação, a prévia vai ao 2614 na passada seguinte do cron (até 2 min). O grupo recebe às
+18h de 31/12 ou 30 min depois da prévia, o que vier por último, até 02/01 às 22h.
+`python3 disparo.py --divulgacao estado` mostra a situação.
+
 ## 31/12 · S-088 · Todas as sequências no mesmo dia contam (SOL-20261230-51, R1/R2 do 3º crítico)
 
 O terceiro crítico achou 5 sequências novas de 4 domingos seguidos em 2027 (Lucas 2, Luíz Cezar 3),
@@ -254,41 +273,6 @@ gritando mesmo assim**. Corrigido: a impressão digital agora lê sempre o disco
 `selar-arvore.mjs` nunca tinha autoteste (a única trava do projeto nessa condição) — criado
 `autoteste-selar-arvore.mjs`, 6 casos, reproduzindo o defeito exato. Gate: 36 → **37 passos**.
 Detalhe: [`HANDOFF_2026-08-19.md`](docs/handoff/HANDOFF_2026-08-19.md) · [DB-058](DIARIO_DE_BORDO.md).
-
-## O anterior: a trilha GENÉRICA nasceu — segundo build, mesmo repositório (S-059/S-060, 18/08)
-
-O Flavio recuperou o brainstorm de 07/08 sobre o lembrete de WhatsApp (rota B pela ponte Charmway,
-S-050/S-051) e perguntou dois próximos passos. **1) O número de disparo:** ele escolheu
-`551194950100` (dedicado, ainda não conectado — os 6 números já ativos na instância foram
-descartados por levantamento ao vivo: nenhum está em grupo de porteiros). Corrigido no caminho: a
-chave SSH `charmway_deploy` (10/08) já resolve o acesso — a `claude-escala-lembrete` perdida (08/08)
-era a única marcada como bloqueio no runbook. **2) Uma versão "só Escala", sem cliente, para testar
-sem risco:** ele perguntou se precisava de repositório novo. Resposta medida: não — `npm run
-generico` já provava que `src/` não tem texto de cliente, então bastava um segundo build
-(`vite build --mode generico`) publicado pela mesma esteira. Construído: `docs/generico/` (base
-`/escala-porteiros/generico/`), `public-generico/dados/` com identidade neutra ("Plantonista",
-"portaria de prédio" — o próprio exemplo que `tipos.ts` já citava), portão dedicado
-(`generico:dados`, autoteste `generico:dados:autoteste`) garantindo que a trilha nunca carregue o
-cliente de produção. Verificado num navegador de verdade antes de declarar pronto. Gate: **36
-passos**, dois novos portões + duas novas seções de doc (`ARQUITETURA.md` §"A segunda trilha",
-`FASE2.md` §P4.w2). Detalhe: [`HANDOFF_2026-08-19.md`](docs/handoff/HANDOFF_2026-08-19.md) ·
-[DB-055, DB-056](DIARIO_DE_BORDO.md).
-
-## O anterior: 3 defeitos achados sem pedido, numa sessão que começou como "resume" (18/08)
-
-10 dias sem sessão. A cópia local tinha ficado 6 commits atrás do `origin/main` — reconciliada
-(`git reset --hard`) antes de qualquer dado errado ser empurrado. Com a cópia certa, `vivo:no-ar`
-saiu verde mas com aviso `DEP0190` (corrigido: `execFileSync`+`shell:true` → `execSync` + guarda
-testável, mesma classe que o P2.16 já baniu uma vez); `npm run citacoes` estava VERMELHO por
-citações cruzando para o repositório charmway-erp num documento de comparação — corrigidas 6,
-duas delas com **conteúdo errado** que o portão não detecta (prova arquivo+linha, não conteúdo); e
-**P5.3 fechado com fonte oficial** (teto geral do GitHub, ~997 anos de folga no ritmo atual — era
-"por medir" desde 08/08 por falta de rede). Detalhe: [`HANDOFF_2026-08-18.md`](docs/handoff/HANDOFF_2026-08-18.md) · [DB-053](DIARIO_DE_BORDO.md).
-
-**Rotação do próprio documento:** este arquivo estourou o teto do regime "vivo" (400 linhas) nesta
-mesma sessão — o narrativo de 04/08 a 08/08 (auditorias, o que entrou em cada dia) mudou para
-[`docs/HISTORICO_ESTADO_2026-08.md`](docs/HISTORICO_ESTADO_2026-08.md), regime referência. Nada foi
-perdido; é o mesmo texto, movido por assunto.
 
 ## Onde roda
 

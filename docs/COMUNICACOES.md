@@ -72,6 +72,19 @@ https://flaviocom.github.io/escala-porteiros/
 4. A **imagem da escala** vai junto (gerada pelo botão "Enviar Escala p/ WhatsApp")?
 5. O link está na última linha?
 
+## Divulgação mensal automática (desde 31/12/2026 · SOL-20261231-02)
+
+O hábito do dono virou rotina do sistema, e o formato é o mesmo: a **imagem** da escala do mês com a
+legenda curta, fixada no grupo.
+
+- Mensal: `Escala geral de Porteiros - *Janeiro*`, no último dia do mês anterior, às 18h.
+- Mudança grande: `Escala geral de Porteiros - *Janeiro* (ATUALIZADA)`. A imagem traz a faixa
+  "ATUALIZADA em DD/MM/AAAA" e o rodapé "Vale somente a escala mais recente".
+- Alteração pequena num mês divulgado não vai ao grupo. Só os afetados recebem aviso individual.
+- A prévia de cada envio chega antes ao dono, que pode cancelar. Fixar continua sendo à mão.
+
+Regras e comandos em [`AVISOS_WHATSAPP.md` § R8](AVISOS_WHATSAPP.md).
+
 > ⚠️ **Fronteira declarada:** este modelo é da fase 1 — comunicação manual, pelo dono. Se a fase 2
 > (comercialização, [`FASE2.md`](FASE2.md)) trouxer envio automático, este documento é
 > o requisito de produto, não um script.
