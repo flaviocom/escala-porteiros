@@ -25,7 +25,8 @@ com `FECHADA em HH:MM SP — continua em <próximo arquivo>` e abre o próximo (
 | 29/12/2026 | [`2026-12-29.md`](2026-12-29.md) | S-079 · auditoria das 83 divergências, acesso ao cadastro e decisão das 09:08 SP para concluir primeiro o Padrão Ouro da escala dos porteiros e só depois levar recursos genéricos ao escala-geral. S-080 · R5: formato da igreja, editor de mensagens, acesso em um clique, envio pronto e desligado, teste no 2614. S-081 · acesso em um clique sem pedido de permissão (SOL-20261229-72). S-082 · envio geral ligado, aviso de alteração e publicação pelo atalho. S-083 · conferência da ativação e retorno ao cadastro no atalho. S-084 · [Acesso único e cadastro](../../GUIA_DO_ADMINISTRADOR.md) (SOL-20261229-147). |
 | 29/12/2026 | [2026-12-29.md](2026-12-29.md) | SOL-20261229-131 · Quantidade de pessoas por dia e turno e simulação de 2027. |
 | 30/12/2026 | [2026-12-30.md](2026-12-30.md) | S-084 · retomada: endereço único, link antigo redirecionando, cadastro unificado e guia (SOL-20261229-147). |
+| 31/12/2026 | [2026-12-31.md](2026-12-31.md) | S-088 · R1/R2 do terceiro crítico: todas as sequências no mesmo dia contam (SOL-20261230-51). |
 
 ---
 
-**Arquivo do dia mais recente:** [`2026-12-30.md`](2026-12-30.md)
+**Arquivo do dia mais recente:** [`2026-12-31.md`](2026-12-31.md)
