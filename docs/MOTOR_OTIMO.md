@@ -24,8 +24,8 @@ tinha **5 sequências novas de 4 domingos seguidos dentro de 2027**:
 - Luíz Cezar: 18/07 a 08/08, 10/10 a 31/10 e 21/11 a 12/12.
 
 Ninguém via, porque a regra Q3 (`regras.ts`), a métrica da tabela e o custo da busca local contavam só a
-**pior** sequência de cada pessoa. Lucas e Luíz Cezar já tinham uma de 4 vinda de dezembro, então mais
-quatro domingos seguidos para eles não custavam nada a mais. A busca descobriu isso e concentrou neles
+**pior** sequência de cada pessoa. Os dois já tinham uma de 4 vinda do fim de 2026 (nomes e datas no bloco
+gerado abaixo), então mais quatro domingos seguidos para eles não custavam nada a mais. A busca descobriu isso e concentrou neles
 as repetições que o placar não via.
 
 **O que mudou.**
@@ -51,9 +51,17 @@ Continua sendo **preferência, não trava dura**: o motor evita, mas completa a 
 - Mutante medido: voltando o custo da busca a "só a pior", o CONTROLE reprova com **5** criadas — as
   mesmas 5 do crítico.
 
+<!-- AUTO-INICIO: fatos-do-motor (gerado por `npm run doc:motor`; não edite à mão) -->
+
 **Resultado — 01/01 a 31/12/2027, pelo botão «Gerar escala» (24 versões, semente 1, juiz = aba Conferir).**
-Todas as colunas medidas com a mesma régua nova. Tabela completa, com as sequências uma a uma, em
-`thetalens-cmds/escala-previa-2027.md`.
+Este bloco é GERADO pela escala de referência; o teste `fatos-do-motor.test.ts` reprova no CI se ele
+ficar diferente do que o motor produz. As duas colunas CP-SAT são a única parte citada (fonte externa,
+o script dos críticos); as colunas «Versão 2» e «Versão 3» são medidas.
+
+- **Sequências de 4+ semanas herdadas de dezembro (versão 3):** Lucas (4 semanas, 13/12 a 03/01); Luíz Cezar (4 semanas, 13/12 a 03/01).
+- **Sequências de 4+ semanas criadas em 2027 (versão 3):** nenhuma.
+- **Sequências de 4+ semanas criadas em 2027 pela versão 2 (00ef5ef):** Lucas (4 semanas, 23/05 a 13/06); Lucas (4 semanas, 31/10 a 21/11); Luíz Cezar (4 semanas, 18/07 a 08/08); Luíz Cezar (4 semanas, 10/10 a 31/10); Luíz Cezar (4 semanas, 21/11 a 12/12).
+- **A escala de 2027 publicada em `blocos.json`** é, turno a turno, esta escala de referência.
 
 | Métrica | CP-SAT crítico 2 | CP-SAT crítico 3 | Versão 2 (00ef5ef) | **Versão 3** |
 |---|---|---|---|---|
@@ -61,7 +69,7 @@ Todas as colunas medidas com a mesma régua nova. Tabela completa, com as sequê
 | Piso de dias entre turnos (com dezembro) | 7 | 7 | 7 | **7** |
 | Carga anual sem teto · Jain | 38–39 · 0,9999 | 38–39 · 0,9999 | 38–39 · 0,9999 | **38–39 · 0,9999** |
 | Meses com diferença de carga 2+ | 0 | 0 | 0 | **0** |
-| Sequências de 4+ semanas **criadas em 2027** | 0 | 0 | **5** | **0** |
+| Sequências de 4+ semanas **criadas em 2027** | 0 | 0 | 5 | **0** |
 | Sequências de 4+ herdadas de dezembro | 2 | 2 | 2 | **2** |
 | Sequências de 3 semanas (todas) | 1 | 4 | 1 | **1** |
 | Avisos Q3 / Q4 (régua nova) | 2 / 10 | 2 / 10 | 7 / 10 | **2 / 10** |
@@ -73,7 +81,9 @@ Todas as colunas medidas com a mesma régua nova. Tabela completa, com as sequê
 | Intervalos de exatamente 7 dias | 117 | 120 | 117 | **103** |
 | Média de dias entre turnos | 10,37 | 10,35 | 10,35 | **10,34** |
 | Maior intervalo sem teto · Elson · Adilson | 20 · 21 · 56 | 17 · 21 · 56 | 18 · 28 · 56 | **18 · 28 · 49** |
-| Elson | 24 | 24 | 24 | **24, 2 por mês, só domingo à noite** |
+| Elson | 24 | 24 | 24, 2 por mês, só domingo à noite | **24, 2 por mês, só domingo à noite** |
+
+<!-- AUTO-FIM: fatos-do-motor -->
 
 **Onde a versão 3 NÃO vence o CP-SAT do terceiro crítico** (dito sem enfeite): maior intervalo sem teto
 18 contra 17 dias, maior intervalo do Elson 28 contra 21, média 10,34 contra 10,35. Nas demais, empata
@@ -196,8 +206,9 @@ de Q3, e daí vem o mínimo de 500 mil.
 
 **O que segue com aviso.** No ano, a regra Q4 mostra 10 avisos (o teto de mensagens), igual nas quatro
 colunas. Num ano há 168 turnos de dupla para 91 pares possíveis, e o limiar de 3 repetições não muda
-com o período. Os 2 avisos de Q3 vêm de dezembro: Lucas e Luíz Cezar serviram nos domingos 13, 20 e
-27/12, e o domingo 03/01 é a 4ª semana seguida. Esse domingo pede 5 pessoas, e o piso de 7 dias limita
+com o período. Os 2 avisos de Q3 vêm de dezembro: duas pessoas que serviram nos domingos 13, 20 e
+27/12 voltam no domingo 03/01, a 4ª semana seguida (quem são, na escala no ar, está no bloco gerado da
+seção Versão 3). Esse domingo pede 5 pessoas, e o piso de 7 dias limita
 quem pode; o CP-SAT do crítico também ficou com 2.
 
 ## O que mudou
@@ -334,11 +345,12 @@ fronteiras não cai, determinístico, e Q3/Q4 da régua rápida iguais às de `r
 
 ## O que continua com aviso, e por quê
 
-- **2 avisos de Q3**, os dois herdados de dezembro. Lucas, Luis Henrique e Luíz Cezar serviram nos
-  domingos 13, 20 e 27/12/2026, e o domingo 03/01 põe dois deles na 4ª semana seguida. Quais dois
-  depende da escala: na versão 3 (publicada em 31/12/2026 para o ano inteiro de 2027) são **Lucas e
-  Luíz Cezar** — em 03/01 estão Lucas de manhã e Luíz Cezar à noite (nome corrigido pelo quarto crítico,
-  31/12/2026; o texto anterior dizia, por engano, Luis Henrique). Esse domingo pede 5 pessoas e
+- **2 avisos de Q3**, os dois herdados de dezembro. Três pessoas serviram nos domingos 13, 20 e
+  27/12/2026, e o domingo 03/01 põe duas delas na 4ª semana seguida. Quais duas depende da escala: na
+  versão 3 (publicada em 31/12/2026 para o ano inteiro de 2027), os nomes e as datas estão no **bloco
+  gerado** da seção Versão 3, que o teste `fatos-do-motor.test.ts` confere contra o motor. O nome não
+  é mais escrito à mão aqui: o texto anterior trazia um nome errado, achado pelo quarto crítico em
+  31/12/2026 (SOL-20261231-10). Esse domingo pede 5 pessoas e
   o piso de 7 dias limita quem pode. A busca não achou combinação sem eles com piso 7 e carga
   equilibrada. Isso é o que a busca alcançou, não prova de que seja impossível.
 - **Em 12 meses a Q4 continua com aviso.** Num ano há 220 turnos para 14 pessoas, e o limiar da Q4
@@ -393,4 +405,5 @@ a escala de 2027 reprova D3, D5 e D7 com a regra de hoje e passa com a da época
 | Prova de mordida e testes | [`src/dominio/motor-otimo.test.ts`](../src/dominio/motor-otimo.test.ts) |
 | Régua do ano inteiro (as métricas do crítico em código) | [`src/dominio/metricas-anuais.ts`](../src/dominio/metricas-anuais.ts) |
 | Teste do ano inteiro contra o CP-SAT, com equilíbrio mensal | [`src/dominio/motor-anual.test.ts`](../src/dominio/motor-anual.test.ts) |
+| Bloco gerado da seção Versão 3 e o portão que reprova este documento se ele divergir do motor (SOL-20261231-10) | [`src/dominio/fatos-do-motor.ts`](../src/dominio/fatos-do-motor.ts) · [`fatos-do-motor.test.ts`](../src/dominio/fatos-do-motor.test.ts) · regravar: `npm run doc:motor` |
 | Refazer com o cadastro da época | [`scripts/refazer-o-publicado.mjs`](../scripts/refazer-o-publicado.mjs) |
