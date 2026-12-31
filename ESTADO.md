@@ -2,7 +2,7 @@
 
 > **Onde o projeto está agora.** Documento **vivo**: sobrescrito, não acumulado.
 >
-> **Última atualização:** 30/12/2026 · **Fuso:** America/São_Paulo
+> **Última atualização:** 31/12/2026 · **Fuso:** America/São_Paulo
 >
 > **Cadeia de navegação, nesta ordem:**
 > **`ESTADO.md` (você está aqui)** → [`handoff mais recente`](docs/handoff/HANDOFF_2026-08-20.md) → [`BACKLOG.md`](BACKLOG.md)
@@ -44,14 +44,20 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 31/12 · S-088 · Todas as sequências no mesmo dia contam (SOL-20261230-51, R1/R2 do 3º crítico)
+
+O terceiro crítico achou 5 sequências novas de 4 domingos seguidos em 2027 (Lucas 2, Luíz Cezar 3),
+escondidas porque a Q3, a busca e a tabela contavam só a pior sequência de cada pessoa. Agora as três
+contam **todas**, e a busca local está na versão 3. Em 2027, pelo botão: 0 sequências de 4+ criadas
+(só as 2 herdadas de dezembro), 1 de 3, 0 pares 5+, par máximo 4, 103 intervalos de 7 dias, 0 meses
+desequilibrados e 0 violações duras, em 1,9 s. A frase "empata ou vence o CP-SAT em todas" estava
+falsa e foi corrigida: perde no maior intervalo (18 contra 17). Nada publicado. Ver
+[Motor otimizado § Versão 3](docs/MOTOR_OTIMO.md).
+
 ## 30/12 · S-087 · Motor corrigido para o ano inteiro (SOL-20261230-51)
 
-A busca local passou à versão 2, com aceitação por limiar, custo único e equilíbrio de carga **mensal**
-como objetivo. Em 01/01–31/12/2027, pelo caminho do botão, ela empata ou vence o CP-SAT do crítico em
-todas as métricas. Fica com 0 meses de diferença 2+ (antes 9), 1 pessoa com 3 semanas no mesmo dia
-(antes 10), 1 par 5+ (antes 25), dupla 3, Elson + Adilson 4 e 117 intervalos de 7 dias. Regras duras,
-piso 7, carga 38–39 e Elson continuam como antes. O ano leva 1,6 s. Prévia não publicada em
-`thetalens-cmds/escala-previa-2027.md`. Ver [Motor otimizado § Versão 2](docs/MOTOR_OTIMO.md).
+A busca local passou à versão 2: aceitação por limiar e equilíbrio de carga **mensal**. ⚠️ Ela não
+vencia o CP-SAT em tudo, ao contrário do que estava escrito aqui (ver S-088).
 
 ## 30/12 · S-086 · Regra do Elson, novos slots e motor otimizado (SOL-20261230-50)
 

@@ -11,6 +11,94 @@ da semana repetido, sem perder distanciamento nem equilíbrio. Nos mesmos dados,
 semana caíram de 7 para 2, os de companhia de 2 para 0, a maior sequência no mesmo dia de 8 para 4
 semanas, e a dupla mais repetida de 8 para 2 vezes.
 
+## 🔴 Versão 3 — todas as sequências contam (SOL-20261230-51, R1/R2 do terceiro crítico)
+
+> Registrado em 31/12/2026 (SP). Substitui a versão 2 na conta das sequências. Está no ar. Nada foi
+> publicado na escala e nenhum WhatsApp foi enviado.
+
+**O que estava errado (R1).** O terceiro crítico independente conferiu 2027 com um script próprio, sem
+usar o nosso código, e deu *aprovada com ressalvas, 7/10*. Regras duras: zero violações. Mas a versão 2
+tinha **5 sequências novas de 4 domingos seguidos dentro de 2027**:
+
+- Lucas: 23/05 a 13/06 e 31/10 a 21/11;
+- Luíz Cezar: 18/07 a 08/08, 10/10 a 31/10 e 21/11 a 12/12.
+
+Ninguém via, porque a regra Q3 (`regras.ts`), a métrica da tabela e o custo da busca local contavam só a
+**pior** sequência de cada pessoa. Lucas e Luíz Cezar já tinham uma de 4 vinda de dezembro, então mais
+quatro domingos seguidos para eles não custavam nada a mais. A busca descobriu isso e concentrou neles
+as repetições que o placar não via.
+
+**O que mudou.**
+
+| Onde | Antes | Agora |
+|---|---|---|
+| Régua ([`estatisticas.ts`](../src/dominio/estatisticas.ts)) | `maiorSequenciaNoDia` devolvia só a maior | `sequenciasNoDia` devolve **todas**; a maior é um resumo dela |
+| Regra Q3 ([`regras.ts`](../src/dominio/regras.ts)) | 1 aviso por pessoa (a pior sequência) | **1 aviso por sequência de 4+**, marcando a que começou antes do período; a medida mostra o total de 4+ (criadas e herdadas) e de 3 |
+| Busca local ([`otimizador.ts`](../src/dominio/otimizador.ts), versão 3) | custo de Q3 = 1 aviso por pessoa + semanas além de 4 da pior | **cada sequência de 4+** paga o aviso inteiro e as semanas além de 4; peso do par de 60 para 150 |
+| Métrica anual ([`metricas-anuais.ts`](../src/dominio/metricas-anuais.ts)) | `sequencias4mais` sem separar | `sequencias4maisCriadas` e `sequencias4maisHerdadas` |
+| Aba Distribuição (área do administrador) | coluna «Seguidas» (a maior) | mais «4+ sem.» e «3 sem.», contando todas as vezes de cada pessoa |
+| Placar de comparação | maior sequência | mais «sequências de 4+ (todas)» e «de 3 (todas)» |
+
+Continua sendo **preferência, não trava dura**: o motor evita, mas completa a escala se faltar gente.
+
+**Prova de mordida** ([`motor-anual.test.ts`](../src/dominio/motor-anual.test.ts)):
+
+- **INFRATOR** — a escala exata da versão 2 (guardada em
+  [`fixtures/escala-2027-motor-00ef5ef.json`](../src/dominio/fixtures/escala-2027-motor-00ef5ef.json)):
+  a régua nova vê as 5 sequências criadas, e a Q3 dá 7 avisos (5 criadas + 2 herdadas). A régua antiga
+  dizia "2 pessoas".
+- **CONTROLE** — o motor atual, pelo caminho do botão: 0 sequências de 4+ criadas em 2027.
+- Mutante medido: voltando o custo da busca a "só a pior", o CONTROLE reprova com **5** criadas — as
+  mesmas 5 do crítico.
+
+**Resultado — 01/01 a 31/12/2027, pelo botão «Gerar escala» (24 versões, semente 1, juiz = aba Conferir).**
+Todas as colunas medidas com a mesma régua nova. Tabela completa, com as sequências uma a uma, em
+`thetalens-cmds/escala-previa-2027.md`.
+
+| Métrica | CP-SAT crítico 2 | CP-SAT crítico 3 | Versão 2 (00ef5ef) | **Versão 3** |
+|---|---|---|---|---|
+| Violações de regra dura | 0 | 0 | 0 | **0** |
+| Piso de dias entre turnos (com dezembro) | 7 | 7 | 7 | **7** |
+| Carga anual sem teto · Jain | 38–39 · 0,9999 | 38–39 · 0,9999 | 38–39 · 0,9999 | **38–39 · 0,9999** |
+| Meses com diferença de carga 2+ | 0 | 0 | 0 | **0** |
+| Sequências de 4+ semanas **criadas em 2027** | 0 | 0 | **5** | **0** |
+| Sequências de 4+ herdadas de dezembro | 2 | 2 | 2 | **2** |
+| Sequências de 3 semanas (todas) | 1 | 4 | 1 | **1** |
+| Avisos Q3 / Q4 (régua nova) | 2 / 10 | 2 / 10 | 7 / 10 | **2 / 10** |
+| Par mais repetido | 5 | 4 | 5 | **4** |
+| Pares juntos 5+ vezes | 3 | 0 | 1 | **0** |
+| Dupla exata / trio exato mais repetidos | 3 / 2 | 3 / 2 | 3 / 2 | **3 / 2** |
+| Formações exatas repetidas 3+ vezes | 38 | 40 | 37 | **37** |
+| Elson junto com Adilson | 4 | 3 | 4 | **3** |
+| Intervalos de exatamente 7 dias | 117 | 120 | 117 | **103** |
+| Média de dias entre turnos | 10,37 | 10,35 | 10,35 | **10,34** |
+| Maior intervalo sem teto · Elson · Adilson | 20 · 21 · 56 | 17 · 21 · 56 | 18 · 28 · 56 | **18 · 28 · 49** |
+| Elson | 24 | 24 | 24 | **24, 2 por mês, só domingo à noite** |
+
+**Onde a versão 3 NÃO vence o CP-SAT do terceiro crítico** (dito sem enfeite): maior intervalo sem teto
+18 contra 17 dias, maior intervalo do Elson 28 contra 21, média 10,34 contra 10,35. Nas demais, empata
+ou vence. De 01/01 a 31/03/2027: Q3 com os 2 avisos herdados, Q4 0, par máximo 3, piso 7.
+
+**Calibração do peso do par** (2027, semente 1; o resto igual):
+
+| Peso | Intervalos de 7 dias | Pares 5+ | Par máximo | Meses 2+ |
+|---|---|---|---|---|
+| 60 (versão 2) | 104 | 2 | 5 | 0 |
+| 120 | 108 | 1 | 5 | 0 |
+| **150 (escolhido)** | **103** | **0** | **4** | **0** |
+| `par5` 60 mil (em vez de subir o quadrado) | 122 | 1 | 5 | **1** |
+| `intervalo7` 15 mil | 132 | 0 | 4 | 0 |
+
+⚠️ **Variação entre sementes** — «Não gostei / gerar outra» troca a semente da busca. Com o peso 150, as
+sementes 1 a 4 deram **0 sequências de 4+ criadas em todas** e 0 meses desequilibrados, mas os pares
+5+ variaram de 0 a 3 (sementes 1 a 4: 0, 1, 3, 1). A trava de pares do teste vale para a semente 1,
+que é a do primeiro clique.
+
+**Tempo.** Mesma máquina, mesma hora: main 00ef5ef 1,64–1,75 s, versão 3 1,83–1,93 s (no Node,
+isolado, como no navegador). Os ~150 ms a mais estão todos na busca local. Cortar sorteios para
+compensar piorou os pares (1.800 por vaga: 2 pares 5+), então ficou a qualidade. Na suíte inteira em
+paralelo o ano leva 2,7 s; o limite desse teste foi de 2,5 para 3 s, com o motivo escrito no teste.
+
 ## 🔴 Versão 2 — o ano inteiro de 2027 (SOL-20261230-51 · DEC-20261230-22)
 
 > Registrado em 30/12/2026, 23:50 SP. Substitui, na busca local, a versão 1 descrita mais abaixo. Construção
@@ -69,7 +157,7 @@ crítico.
 | Índice de Jain (sem teto) | 0,9999 | 0,9999 | 0,9999 | **0,9999** |
 | Meses com diferença de carga 2+ | 0 | 9 | 0 | **0** |
 | Pessoas com 3 semanas seguidas no mesmo dia | 4 | 10 | 1 | **1** |
-| Pessoas com 4+ semanas (todas vindas de dezembro) | 2 | 2 | 2 | **2** |
+| Pessoas cuja PIOR sequência tem 4+ semanas ⚠️ ver R1 abaixo | 2 | 2 | 2 | **2** |
 | Pares juntos 5+ vezes | 31 | 25 | 3 | **1** |
 | Par mais repetido | 12 | 7 | 5 | **5** |
 | Dupla exata mais repetida | 8 | 6 | 3 | **3** |
@@ -79,8 +167,16 @@ crítico.
 | Elson | 24, domingo à noite | 24 | 24 | **24, 2 por mês, só domingo à noite** |
 | Tempo (Node, esta máquina) | — | 1,8 s | — | **1,6 s** |
 
-Ela empata ou vence a referência em todas as métricas pedidas. Também fica abaixo dela em pares 5+ e
-no maior intervalo. A janela de 01/01 a 31/03/2027 continua dentro das travas da versão 1: 2 avisos
+> 🔴 **Correção de 31/12/2026 (R2 do terceiro crítico).** Esta tabela dizia que a versão 2 "empata ou
+> vence a referência em todas as métricas" e que as pessoas com 4+ semanas eram "todas vindas de
+> dezembro". **As duas frases eram falsas.** O número 2 estava certo, mas contava PESSOAS pela pior
+> sequência de cada uma: além das 2 sequências herdadas de dezembro, a versão 2 criava **5 sequências
+> novas de 4 domingos seguidos dentro de 2027** (Lucas: 23/05–13/06 e 31/10–21/11; Luíz Cezar:
+> 18/07–08/08, 10/10–31/10 e 21/11–12/12), que nem esta tabela, nem a Q3, nem a busca enxergavam. O
+> CP-SAT não tinha nenhuma. Ver a seção **Versão 3** abaixo — é a que está no ar.
+
+Nas métricas desta tabela, a versão 2 empata ou vence a referência, e fica abaixo dela em pares 5+ e
+no maior intervalo; mas não vence na métrica que a tabela não tinha (sequências de 4+ criadas no ano). A janela de 01/01 a 31/03/2027 continua dentro das travas da versão 1: 2 avisos
 de Q3, ambos herdados de dezembro, 0 de Q4, par máximo 3 e piso 7. O ano leva 1,6 s, e o trimestre,
 0,5 s.
 
@@ -238,8 +334,10 @@ fronteiras não cai, determinístico, e Q3/Q4 da régua rápida iguais às de `r
 
 ## O que continua com aviso, e por quê
 
-- **2 avisos de Q3**, os dois herdados de dezembro: Luis Henrique e Luíz Cezar serviram nos domingos
-  13, 20 e 27/12/2026, e o domingo 03/01 os põe na 4ª semana seguida. Esse domingo pede 5 pessoas e
+- **2 avisos de Q3**, os dois herdados de dezembro. Lucas, Luis Henrique e Luíz Cezar serviram nos
+  domingos 13, 20 e 27/12/2026, e o domingo 03/01 põe dois deles na 4ª semana seguida. Quais dois
+  depende da escala: na versão 2 do ano inteiro foram **Lucas e Luíz Cezar** (o que o terceiro crítico
+  conferiu); na versão 3 (no ar), e no trimestre, **Luis Henrique e Luíz Cezar**. Esse domingo pede 5 pessoas e
   o piso de 7 dias limita quem pode. A busca não achou combinação sem eles com piso 7 e carga
   equilibrada. Isso é o que a busca alcançou, não prova de que seja impossível.
 - **Em 12 meses a Q4 continua com aviso.** Num ano há 220 turnos para 14 pessoas, e o limiar da Q4
@@ -273,8 +371,10 @@ a escala de 2027 reprova D3, D5 e D7 com a regra de hoje e passa com a da época
   fora de domingo à noite, e o teto de 2 é ultrapassado em todos os meses. Gerando só de 01/01 a
   31/03, continuam 22 escalas fora da regra de abril a dezembro. Para corrigir, gere também esse
   trecho (ou os 12 meses) depois da reavaliação. Decisão do Flavio.
-- A nova escala depende da aprovação do Flavio antes de publicar. Com a versão 2, a prévia de **12 meses**
-  (`thetalens-cmds/escala-previa-2027.md`) empata ou vence o CP-SAT do crítico. Gerar os 12 meses pelo
+- A nova escala depende da aprovação do Flavio antes de publicar. Com a versão 3, a prévia de **12 meses**
+  (`thetalens-cmds/escala-previa-2027.md`) não cria nenhuma sequência de 4+ semanas em 2027 e empata ou
+  vence os dois CP-SAT na maior parte das métricas; perde para o do terceiro crítico no maior intervalo
+  (18 contra 17 dias) e no maior intervalo do Elson (28 contra 21) — ver a seção Versão 3. Gerar os 12 meses pelo
   botão também corrige o Elson de abril a dezembro (SOL-20261230-51). Publicar não foi feito, porque é
   decisão do Flavio.
 - O tempo foi medido no Node desta máquina. No celular a geração pode ser mais lenta; não foi medida lá.

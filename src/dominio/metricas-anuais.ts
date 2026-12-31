@@ -23,6 +23,13 @@ export interface MetricasAnuais {
   /** Sequências de 4 semanas ou mais (com o histórico). */
   sequencias4mais: number
   /**
+   * 🔴 R1 do terceiro crítico (31/12/2026): das sequências de 4+, quantas COMEÇAM dentro do período (o
+   * motor as criou) e quantas começaram antes (herdadas do publicado). Contar por pessoa (`pessoasCom…`)
+   * escondeu 5 criadas em 2027 atrás das 2 herdadas de dezembro.
+   */
+  sequencias4maisCriadas: number
+  sequencias4maisHerdadas: number
+  /**
    * A conta do crítico: pessoas cuja PIOR sequência no mesmo dia tem exatamente 3 semanas (e 4+).
    * Medido em 30/12/2026 contra a tabela dele: novo 10 e 2, CP-SAT 1 e 2 — bate.
    */
@@ -84,6 +91,8 @@ export function medirAno(
 
   let sequencias3 = 0
   let sequencias4mais = 0
+  let sequencias4maisCriadas = 0
+  let sequencias4maisHerdadas = 0
   let pessoasComSequencia3 = 0
   let pessoasComSequencia4mais = 0
   let intervalos7 = 0
@@ -119,7 +128,7 @@ export function medirAno(
       while (set.has(soma7(f))) { n++; f = soma7(f) }
       if (f < inicio) continue
       if (n === 3) sequencias3++
-      if (n >= 4) sequencias4mais++
+      if (n >= 4) { sequencias4mais++; if (d < inicio) sequencias4maisHerdadas++; else sequencias4maisCriadas++ }
       if (n > pior) pior = n
     }
     if (pior === 3) pessoasComSequencia3++
@@ -150,6 +159,8 @@ export function medirAno(
     porMes,
     sequencias3,
     sequencias4mais,
+    sequencias4maisCriadas,
+    sequencias4maisHerdadas,
     pessoasComSequencia3,
     pessoasComSequencia4mais,
     intervalos7,
