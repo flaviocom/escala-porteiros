@@ -502,7 +502,7 @@ def desenhar(conteudo, nomes, identidade=None, horarios=None, gerado_em=None, at
 
     if faixa_topo:
         if teste:
-            cor, texto = "#b91c1c", "TESTE — desconsiderar esta imagem"
+            cor, texto = "#b91c1c", "TESTE (ATUALIZADA) — desconsiderar" if atualizada else "TESTE — desconsiderar esta imagem"
         elif previa:
             cor, texto = "#b45309", "PRÉVIA — ainda não foi enviada ao grupo"
         else:

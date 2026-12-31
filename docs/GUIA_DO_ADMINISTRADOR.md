@@ -67,6 +67,23 @@ O gerador evita deixar a mesma pessoa várias semanas seguidas no mesmo dia, mas
 faltar gente. Em **Validação** (Q3) e na distribuição (coluna **Seguidas**) aparecem as repetições.
 Detalhes em [Rodízio e exceções](RODIZIO_E_EXCECOES.md).
 
+## Divulgação da escala no grupo
+
+Em **Irmãos e lembretes**, o cartão **Divulgação no grupo** mostra até que mês a escala já foi
+divulgada e quando sai a próxima. A imagem do mês vai ao grupo da portaria no último dia do mês
+anterior, às 18h. Na véspera, às 18h, a prévia chega ao seu WhatsApp. Se você não fizer nada, ela sai.
+
+- Para segurar um mês, toque em **Não enviar este mês** ou responda **CANCELAR** à prévia. Para
+  voltar atrás, use **Reativar envio**.
+- Se você mesmo postou a escala, escolha o mês em **Marcar divulgado até** e toque em **Gravar
+  marcador**.
+- Depois do envio, fixe a mensagem no grupo: toque e segure a imagem e escolha **Fixar**.
+- Mudança num mês já divulgado avisa só quem foi afetado. Num mês ainda não divulgado, ninguém recebe
+  aviso. Se a Santa Ceia mudar ou mais de 5 datas mudarem, o mês volta ao grupo como **ATUALIZADA**,
+  com prévia antes.
+
+Detalhes em [Avisos no WhatsApp § R8](AVISOS_WHATSAPP.md).
+
 ## Mexer nos lembretes
 
 Em **Irmãos e lembretes**, procure **Mensagens e lembretes**. Escolha **Resumo semanal**,

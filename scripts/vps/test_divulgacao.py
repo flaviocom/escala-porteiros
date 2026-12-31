@@ -151,6 +151,25 @@ class TestAgendaEUnidades(unittest.TestCase):
         m = dv.mesclar_passado(atual, foto, dt.date(2027, 1, 10))
         self.assertEqual([d["turnos"][0]["pessoas"] for d in m["dias"]], [["ana"], ["eli"]])
 
+    def test_leitura_da_resposta_encontra_o_chat_em_lid(self):
+        """Medido ao vivo em 31/12/2026: a resposta do 2614 vem com remoteJid …@lid e o número em
+        remoteJidAlt. INFRATOR: buscar só por remoteJid perde o CANCELAR."""
+        jid = DONO_TESTE + "@s.whatsapp.net"
+
+        class Ev(disparo.aw.Evolution):
+            def _pedir(self, metodo, caminho, corpo=None):
+                campo = next(iter(corpo["where"]["key"]))
+                registros = [] if campo == "remoteJid" else [
+                    {"key": {"id": "A", "fromMe": False, "remoteJid": "123@lid", "remoteJidAlt": jid},
+                     "messageTimestamp": 200, "message": {"conversation": "CANCELAR"}},
+                    {"key": {"id": "B", "fromMe": True, "remoteJid": "123@lid", "remoteJidAlt": jid},
+                     "messageTimestamp": 210, "message": {"conversation": "prévia"}},
+                    {"key": {"id": "C", "fromMe": False, "remoteJid": "123@lid", "remoteJidAlt": jid},
+                     "messageTimestamp": 50, "message": {"conversation": "antiga"}}]
+                return 200, {"messages": {"records": registros}}
+
+        self.assertEqual(Ev("http://x", "k", "i").mensagens_recebidas(jid, 100), ["CANCELAR"])
+
     def test_imagem_png_legivel(self):
         try:
             import PIL  # noqa: F401

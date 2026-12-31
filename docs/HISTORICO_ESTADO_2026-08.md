@@ -297,3 +297,20 @@ de produto tocado. Detalhe em
 Nenhum código de produto tocado. Detalhe em
 [`docs/historico/SOLICITACOES/2026-09-02.md`](docs/historico/SOLICITACOES/2026-09-02.md).
 
+<!-- Rotacionado do ESTADO.md em 31/12/2026 (SOL-20261231-02), texto íntegro. -->
+
+## O anterior: 3 defeitos achados sem pedido, numa sessão que começou como "resume" (18/08)
+
+10 dias sem sessão. A cópia local tinha ficado 6 commits atrás do `origin/main` — reconciliada
+(`git reset --hard`) antes de qualquer dado errado ser empurrado. Com a cópia certa, `vivo:no-ar`
+saiu verde mas com aviso `DEP0190` (corrigido: `execFileSync`+`shell:true` → `execSync` + guarda
+testável, mesma classe que o P2.16 já baniu uma vez); `npm run citacoes` estava VERMELHO por
+citações cruzando para o repositório charmway-erp num documento de comparação — corrigidas 6,
+duas delas com **conteúdo errado** que o portão não detecta (prova arquivo+linha, não conteúdo); e
+**P5.3 fechado com fonte oficial** (teto geral do GitHub, ~997 anos de folga no ritmo atual — era
+"por medir" desde 08/08 por falta de rede). Detalhe: [`HANDOFF_2026-08-18.md`](docs/handoff/HANDOFF_2026-08-18.md) · [DB-053](DIARIO_DE_BORDO.md).
+
+**Rotação do próprio documento:** este arquivo estourou o teto do regime "vivo" (400 linhas) nesta
+mesma sessão — o narrativo de 04/08 a 08/08 (auditorias, o que entrou em cada dia) mudou para
+[`docs/HISTORICO_ESTADO_2026-08.md`](docs/HISTORICO_ESTADO_2026-08.md), regime referência. Nada foi
+perdido; é o mesmo texto, movido por assunto.

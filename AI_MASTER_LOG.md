@@ -1251,3 +1251,19 @@ Em 2027 pelo caminho do botão: meses 2+ 9→0, 3 semanas 10→1, pares 5+ 25→
 Elson+Adilson 7→4, 7 dias 169→117, 1,6 s. Jan–mar: Q3 2, Q4 0, par 3. Escala publicada intacta. Skills:
 padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail, documentacao-auditavel. Detalhe:
 [`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md) § Versão 2.
+
+## 31/12/2026 (02:00 SP) · S-088 · SOL-20261231-02 · Divulgação mensal no grupo
+
+Decisões do dono de 31/12 às 00:57 implementadas em `scripts/vps/divulgacao.py`, integrado ao
+`disparo.py --agendado`. A imagem do mês é desenhada com Pillow 10.2 na VPS. A prévia vai ao 2614 na
+véspera, às 18h, e o grupo recebe no último dia do mês anterior, às 18h, com pelo menos 30 min de
+margem. O cancelamento vale pelo admin ou por resposta CANCELAR. A R6 passou a avisar só em mês
+divulgado (`divulgadoAte`). Uma mudança grande gera ATUALIZADA, e o marcador e o histórico ficam em
+`divulgacao.json`. O grupo só recebe pelo `ESCALA_GRUPO_JID` do `.env`, com o nome conferido na hora.
+Medidos ao vivo:
+a Evolution 2.3.7 não fixa mensagem; a resposta do 2614 chega em LID (`remoteJidAlt`), e a leitura foi
+corrigida e conferida. Testes: 175 em Python (24 novos, infrator + controle) e 3 no vitest; mutantes do
+filtro de mês e da trava de grupo morrem. TESTE no 2614: prévia de janeiro, ATUALIZADA simulada e
+troca individual, todos "enviado". Nada foi ao grupo. Janeiro/2027 está travado (`aguardando-motor-final`) até o Comandante
+liberar. Skills: padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail, impeccable,
+documentacao-auditavel. Detalhe: [`docs/AVISOS_WHATSAPP.md`](docs/AVISOS_WHATSAPP.md) § R8.
