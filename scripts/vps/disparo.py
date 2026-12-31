@@ -35,10 +35,12 @@ import urllib.request
 
 try:
     from scripts.vps import avisos_whatsapp as aw
+    from scripts.vps import divulgacao
     from scripts.vps import escalas
     from scripts.vps import mensagens as msg
 except ModuleNotFoundError:
     import avisos_whatsapp as aw
+    import divulgacao
     import escalas
     import mensagens as msg
 
@@ -65,7 +67,8 @@ def caminhos(raiz):
     return {"stop": os.path.join(raiz, "STOP"), "ligado": os.path.join(raiz, "ENVIO_GERAL_LIGADO"),
             "banco": os.path.join(raiz, "escalas.json"), "bloqueios": os.path.join(raiz, "bloqueios.json"),
             "env": os.path.join(raiz, ".env"), "registro": os.path.join(raiz, "registro-escalas.jsonl"),
-            "testes": os.path.join(raiz, "registro-testes.jsonl"), "agenda": os.path.join(raiz, "agenda.jsonl")}
+            "testes": os.path.join(raiz, "registro-testes.jsonl"), "agenda": os.path.join(raiz, "agenda.jsonl"),
+            "divulgacao": os.path.join(raiz, "registro-divulgacao.jsonl")}
 
 
 def envio_geral(raiz):
@@ -238,7 +241,7 @@ def janelas_comunicadas(caminho, escala_id):
                     continue
                 evento = json.loads(linha)
                 if (evento.get("estado") != "enviado" or evento.get("escalaId") != escala_id
-                        or evento.get("tipoAviso") not in ("semana", "turno")):
+                        or evento.get("tipoAviso") not in ("semana", "turno", "mensal")):
                     continue
                 janela = evento.get("janela")
                 if not isinstance(janela, list) or len(janela) != 2:
@@ -639,9 +642,14 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
                          and any(l.get("ativo") and l.get("cobertura") == "alteracao" for l in e["lembretes"])]
     resumo = {"em": agora.isoformat(timespec="seconds"), "envioGeral": "ligado" if estado["ligado"] else "desligado",
               "ensaio": ensaio, "lembretes": [], "alteracoes": []}
-    if not lista and not escalas_alteracao:
+    escala_divulgada = next((e for e in banco["escalas"] if not e["teste"] and e["origem"] == "publicada"), None)
+    com_divulgacao = divulgacao.existe_estado(raiz) and escala_divulgada is not None
+    # SOL-20261231-02: alteração só avisa em mês JÁ divulgado ao grupo. Sem divulgacao.json = legado.
+    ate_divulgado = divulgacao.divulgado_ate(raiz)
+    if not lista and not escalas_alteracao and not com_divulgacao:
         return resumo
-    if publicado is None and (any(e["origem"] == "publicada" for e, *_ in lista) or escalas_alteracao):
+    if publicado is None and (any(e["origem"] == "publicada" for e, *_ in lista) or escalas_alteracao
+                              or com_divulgacao):
         publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
     registro = escalas._RegistroSemDadosPessoais(caminhos(raiz)["registro"])
     real = estado["ligado"] and not ensaio
@@ -714,7 +722,9 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
         _validar_cobertura_das_janelas(foto, janelas, agora.date())
         candidatos = {pid: turnos_futuros(turnos, agora, escala.get("horarios"))
                       for pid, turnos in foto["porPessoa"].items()}
-        relevante = {pid: [t for t in turnos if _na_janela(t["data"], janelas)]
+        def _relevante(t, js):
+            return _na_janela(t["data"], js) and divulgacao.mes_divulgado(t["data"], ate_divulgado)
+        relevante = {pid: [t for t in turnos if _relevante(t, janelas)]
                      for pid, turnos in candidatos.items()}
         foto_relevante = {"inicio": min(j["janela"][0] for j in janelas),
                           "fim": max(j["janela"][1] for j in janelas), "porPessoa": relevante}
@@ -738,8 +748,8 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
                 continue
             antigos = turnos_futuros(conhecidos.get(pessoa_id, []), agora, escala.get("horarios"))
             novos = candidatos.get(pessoa_id, [])
-            antigos_relevantes = [t for t in antigos if _na_janela(t["data"], janelas)]
-            novos_relevantes = [t for t in novos if _na_janela(t["data"], janelas)]
+            antigos_relevantes = [t for t in antigos if _relevante(t, janelas)]
+            novos_relevantes = [t for t in novos if _relevante(t, janelas)]
             delta = _remover_nao_confirmados(
                 calcular_mudancas(antigos_relevantes, novos_relevantes), pessoa_id, janelas)
             if not any(delta.values()):
@@ -784,8 +794,8 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
                 for aviso in avisos:
                     antigo = turnos_futuros(frescos.get(aviso["pessoaId"], []), agora, escala.get("horarios"))
                     novo = candidatos.get(aviso["pessoaId"], [])
-                    antigo = [t for t in antigo if _na_janela(t["data"], janelas_frescas)]
-                    novo = [t for t in novo if _na_janela(t["data"], janelas_frescas)]
+                    antigo = [t for t in antigo if _relevante(t, janelas_frescas)]
+                    novo = [t for t in novo if _relevante(t, janelas_frescas)]
                     delta = _remover_nao_confirmados(
                         calcular_mudancas(antigo, novo), aviso["pessoaId"], janelas_frescas)
                     if not any(delta.values()):
@@ -813,9 +823,97 @@ def agendado(raiz, ambiente, agora=None, abrir=urllib.request.urlopen, dormir=ti
         else:
             item["resultado"] = "sem contato elegível"
         resumo["alteracoes"].append(item)
+
+    # Divulgação mensal no grupo (SOL-20261231-02), depois das alterações individuais: numa mudança
+    # grande, quem foi afetado recebe o aviso individual antes do mês ATUALIZADO no grupo.
+    if com_divulgacao:
+        try:
+            canal = _CanalDivulgacao(cliente, cfg, ambiente, raiz, banco, bloqueios, abrir, dormir) if real else None
+            resumo["divulgacao"] = divulgacao.passada(
+                raiz, agora, publicado, escala_divulgada, canal,
+                aw.Registro(caminhos(raiz)["divulgacao"]),
+                lambda: _foto_publicada(escala_divulgada, publicado, agora),
+                lambda mes, conteudo, v: conhecer_mes(raiz, escala_divulgada, mes, conteudo, v),
+                real=real)
+        except (Recusado, aw.Recusado, divulgacao.Recusado) as e:
+            resumo["divulgacao"] = [{"recusado": str(e)}]
     if not ensaio:
         _anotar_agenda(raiz, resumo)
     return resumo
+
+
+# ── Divulgação mensal no grupo (SOL-20261231-02) ──────────────────────────────────────────────────
+
+def conhecer_mes(raiz, escala, mes, conteudo, versao_mes):
+    """Grava o mês divulgado no grupo como já conhecido por TODOS (janela do mês inteiro).
+
+    Depois disso, a R6 compara as próximas publicações com o que o grupo viu, e só avisa quem mudou.
+    Sem telefone, nome ou texto: só ids e turnos {data, tipo, funcao}."""
+    inicio, fim = divulgacao.primeiro_dia(mes).isoformat(), divulgacao.ultimo_dia(mes).isoformat()
+    funcao = escala["funcoes"][0]
+    por_pessoa = {}
+    for dia in conteudo["dias"]:
+        for t in dia["turnos"]:
+            for pid in t["pessoas"]:
+                turno = {"data": dia["data"], "tipo": t["tipo"], "funcao": funcao}
+                if turno not in por_pessoa.setdefault(pid, []):
+                    por_pessoa[pid].append(turno)
+    base_key = f"base:{escala['id']}:mensal:{mes}:{versao_mes}"
+    for pid in sorted(set(por_pessoa) | {p["id"] for p in escala["pessoas"]}):
+        registrar_conhecimento(caminhos(raiz)["registro"], f"conhecido:{escala['id']}:mensal:{mes}:{versao_mes}:{pid}",
+                               escala["id"], pid, inicio, fim, por_pessoa.get(pid, []), origem="mensal",
+                               tipo_aviso="mensal", base_key=base_key, base_por_pessoa=por_pessoa)
+
+
+def destino_do_grupo(ambiente):
+    """O ÚNICO destino de grupo possível: `ESCALA_GRUPO_JID` do `.env` privado (nunca no repositório)."""
+    jid = (ambiente.get("ESCALA_GRUPO_JID") or "").strip()
+    if not divulgacao.RE_GRUPO.match(jid):
+        raise Recusado("ESCALA_GRUPO_JID ausente ou inválido; nada vai ao grupo")
+    nome = (ambiente.get("ESCALA_GRUPO_NOME") or "").strip()
+    if not nome:
+        raise Recusado("ESCALA_GRUPO_NOME ausente; o nome do grupo é conferido antes de cada envio")
+    return jid, nome
+
+
+class _CanalDivulgacao:
+    """Canal real: prévias e avisos só ao dono (final 2614, conferido); imagem do mês só ao grupo do
+    `.env`, com o nome do grupo conferido na hora e o envio geral conferido antes de CADA mensagem."""
+
+    def __init__(self, cliente, cfg, ambiente, raiz, banco, bloqueios, abrir, dormir):
+        self.cliente, self.cfg, self.ambiente, self.raiz = cliente, cfg, ambiente, raiz
+        self.banco, self.abrir, self.dormir = banco, abrir, dormir
+        self._dono = None
+
+    def _destino_dono(self):
+        if self._dono is None:
+            self._dono = destino_dono_validado(self.banco, self.ambiente, self.cfg, self.cliente, self.abrir, self.dormir)
+        return self._dono
+
+    def _ligado(self):
+        return envio_geral(self.raiz)["ligado"]
+
+    def enviar_dono_imagem(self, png, legenda):
+        if not self._ligado():
+            return {"resultado": "falhou", "erro": "envio geral desligado"}
+        return self.cliente.enviar_imagem(self._destino_dono(), divulgacao._png_b64(png), legenda)
+
+    def enviar_dono_texto(self, texto):
+        if not self._ligado():
+            return {"resultado": "falhou", "erro": "envio geral desligado"}
+        return self.cliente.enviar_texto(self._destino_dono(), texto)
+
+    def enviar_grupo_imagem(self, png, legenda):
+        jid, nome = destino_do_grupo(self.ambiente)
+        _, info = self.cliente._pedir("GET", f"/group/findGroupInfos/{self.cliente.instancia}?groupJid={jid}")
+        if not isinstance(info, dict) or (info.get("subject") or "").strip() != nome:
+            return {"resultado": "falhou", "erro": "nome do grupo não confere; nada enviado"}
+        if not self._ligado():
+            return {"resultado": "falhou", "erro": "envio geral desligado"}
+        return self.cliente.enviar_imagem(jid, divulgacao._png_b64(png), legenda)
+
+    def respostas_do_dono(self, desde):
+        return self.cliente.mensagens_recebidas(self._destino_dono() + "@s.whatsapp.net", int(desde.timestamp()))
 
 
 # ── Teste no número do dono ───────────────────────────────────────────────────────────────────────
@@ -830,6 +928,30 @@ def destino_de_teste(cliente_teste, ambiente):
     if e.get("estado") != "open" or not dono.endswith(sufixo):
         raise Recusado("instância de teste desconectada ou de outro número")
     return aw.normalizar_telefone(dono)
+
+
+def destino_dono_validado(banco, ambiente, cfg, remetente, abrir=urllib.request.urlopen, dormir=time.sleep):
+    """Telefone do dono (final 2614) com todas as travas do modo de teste. Usado pelos testes e pelas
+    prévias/avisos da divulgação mensal (SOL-20261231-02)."""
+    instancia_teste = (ambiente.get("TESTE_INSTANCIA_DESTINO") or "").strip()
+    if not instancia_teste or instancia_teste == cfg["instancia"]:
+        raise Recusado("TESTE_INSTANCIA_DESTINO ausente ou igual ao remetente")
+    destino = destino_de_teste(aw.Evolution(cfg["url"], remetente.chave, instancia_teste, abrir=abrir, dormir=dormir), ambiente)
+    # O dono agora também é porteiro (SOL-20261230-35): o telefone dele está no cadastro. A trava
+    # continua para TODOS os outros — se o destino coincidir com o telefone de qualquer pessoa que não
+    # seja a ficha declarada em TESTE_DESTINO_PESSOA_ID, o teste é recusado.
+    pessoa_dono = (ambiente.get("TESTE_DESTINO_PESSOA_ID") or "").strip() or None
+    contatos = {tel for e in banco["escalas"] for p in e["pessoas"] if not (pessoa_dono and p["id"] == pessoa_dono)
+                for tel in aw.equivalentes_telefone(aw.normalizar_telefone(p.get("telefone")))}
+    if not destino or aw.equivalentes_telefone(destino) & contatos:
+        raise Recusado("destino de teste coincide com o telefone de alguém da escala")
+    ficha_dono = next((p for e in banco["escalas"] for p in e["pessoas"] if pessoa_dono and p["id"] == pessoa_dono), None)
+    if ficha_dono and ficha_dono.get("telefone") and not (
+            aw.equivalentes_telefone(aw.normalizar_telefone(ficha_dono["telefone"])) & aw.equivalentes_telefone(destino)):
+        raise Recusado("a ficha TESTE_DESTINO_PESSOA_ID não tem o telefone do destino de teste")
+    if destino.endswith(cfg["sufixo"]):
+        raise Recusado("destino de teste é o próprio remetente")
+    return destino
 
 
 def proxima_ocorrencia(escala, lem, bloqueios, publicado, hoje, limite_dias=21, pessoa_id=None):
@@ -924,22 +1046,7 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
     if not cfg["sufixo"]:
         raise Recusado("remetente não configurado")
     remetente.conferir_remetente(cfg["sufixo"])
-    instancia_teste = (ambiente.get("TESTE_INSTANCIA_DESTINO") or "").strip()
-    if not instancia_teste or instancia_teste == cfg["instancia"]:
-        raise Recusado("TESTE_INSTANCIA_DESTINO ausente ou igual ao remetente")
-    destino = destino_de_teste(aw.Evolution(cfg["url"], remetente.chave, instancia_teste, abrir=abrir, dormir=dormir), ambiente)
-    # O dono agora também é porteiro (SOL-20261230-35): o telefone dele está no cadastro. A trava
-    # continua para TODOS os outros — se o destino coincidir com o telefone de qualquer pessoa que não
-    # seja a ficha declarada em TESTE_DESTINO_PESSOA_ID, o teste é recusado.
-    contatos = {tel for e in banco["escalas"] for p in e["pessoas"] if not (pessoa_dono and p["id"] == pessoa_dono)
-                for tel in aw.equivalentes_telefone(aw.normalizar_telefone(p.get("telefone")))}
-    if not destino or aw.equivalentes_telefone(destino) & contatos:
-        raise Recusado("destino de teste coincide com o telefone de alguém da escala")
-    if ficha_dono and ficha_dono.get("telefone") and not (
-            aw.equivalentes_telefone(aw.normalizar_telefone(ficha_dono["telefone"])) & aw.equivalentes_telefone(destino)):
-        raise Recusado("a ficha TESTE_DESTINO_PESSOA_ID não tem o telefone do destino de teste")
-    if destino.endswith(cfg["sufixo"]):
-        raise Recusado("destino de teste é o próprio remetente")
+    destino = destino_dono_validado(banco, ambiente, cfg, remetente, abrir, dormir)
     hash_msg = hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
     with aw.Trava(caminhos(raiz)["testes"] + ".trava"):  # achado A6: dois testes simultâneos
         registro = aw.Registro(caminhos(raiz)["testes"])
@@ -953,6 +1060,83 @@ def teste(raiz, ambiente, escala_id, lembrete_id, rotulo, enviar=False, agora=No
                   "destino": aw.mascarar_telefone(destino),
                   "em": aw.hoje_sao_paulo().isoformat(timespec="seconds")})
     return saida
+
+
+TESTES_DIVULGACAO = ("previa", "atualizada")
+
+
+def teste_divulgacao(raiz, ambiente, tipo, mes, rotulo, enviar=False, agora=None,
+                     abrir=urllib.request.urlopen, dormir=time.sleep, publicado=None):
+    """UMA imagem marcada TESTE ao dono (final 2614): a prévia mensal ou um ATUALIZADA simulado.
+    Nunca vai ao grupo, não muda o `divulgacao.json` e não grava conhecimento."""
+    if tipo not in TESTES_DIVULGACAO:
+        raise Recusado("informe --teste-divulgacao previa ou atualizada")
+    divulgacao.validar_mes(mes)
+    agora = aw.hoje_sao_paulo(agora)
+    banco, _ = carregar(raiz, ambiente)
+    escala = next((e for e in banco["escalas"] if not e["teste"] and e["origem"] == "publicada"), None)
+    if escala is None:
+        raise Recusado("nenhuma escala publicada no cadastro")
+    if publicado is None:
+        publicado = aw.carregar_publicado(ambiente.get("ESCALA_SITE_URL") or aw.SITE_PADRAO, abrir=abrir)
+    conteudo = divulgacao.conteudo_do_mes(publicado, mes)
+    if not conteudo["dias"]:
+        raise Recusado("o mês não tem turnos publicados")
+    atualizada = tipo == "atualizada"
+    png = divulgacao.desenhar(conteudo, divulgacao.nomes_da_escala(escala, publicado),
+                              (publicado[2] or {}).get("identidade"), escala.get("horarios"), agora,
+                              atualizada=atualizada, teste=True)
+    if atualizada:
+        legenda = AVISO_TESTE + divulgacao.legenda(mes, atualizada=True)
+    else:
+        envio = divulgacao.agenda_do_mes(mes, agora.tzinfo)["envio"]
+        legenda = divulgacao.texto_previa(mes, "mensal", max(envio, agora), teste=True)
+    if not legenda.startswith(AVISO_TESTE):
+        raise Recusado("mensagem de teste sem o aviso explícito de teste")
+    chave_teste = f"teste:{rotulo}:divulgacao:{tipo}:{mes}"
+    saida = {"chave": chave_teste, "mes": mes, "legenda": legenda, "bytes": len(png),
+             "versao": divulgacao.versao(conteudo), "enviar": enviar}
+    registro = aw.Registro(caminhos(raiz)["testes"])
+    if registro.situacao(chave_teste) != "livre" or registro.estado.get(chave_teste) == "falhou":
+        saida["resultado"] = f"já tentado antes ({registro.estado.get(chave_teste)}) — não reenvia"
+        return saida
+    if not enviar:
+        saida["resultado"] = "prévia (nada enviado)"
+        return saida
+    cfg, remetente = _cliente(ambiente, abrir, dormir)
+    if not cfg["sufixo"]:
+        raise Recusado("remetente não configurado")
+    remetente.conferir_remetente(cfg["sufixo"])
+    destino = destino_dono_validado(banco, ambiente, cfg, remetente, abrir, dormir)
+    with aw.Trava(caminhos(raiz)["testes"] + ".trava"):
+        registro = aw.Registro(caminhos(raiz)["testes"])
+        if chave_teste in registro.estado:
+            saida["resultado"] = f"já tentado antes ({registro.estado[chave_teste]}) — não reenvia"
+            return saida
+        registro.anotar(chave_teste, "reservado", destino=aw.mascarar_telefone(destino))
+        r = remetente.enviar_imagem(destino, divulgacao._png_b64(png), legenda, f"escala-{mes}-teste.png")
+        registro.anotar(chave_teste, r["resultado"], http=r.get("http"), id=r.get("id"), erro=r.get("erro"))
+    saida.update({"resultado": r["resultado"], "id": r.get("id"), "destino": aw.mascarar_telefone(destino),
+                  "em": aw.hoje_sao_paulo().isoformat(timespec="seconds")})
+    return saida
+
+
+def comando_divulgacao(raiz, acao, mes=None, ate=None, motivo=None, confirmo=None, agora=None):
+    """--divulgacao estado|liberar|travar|marcar|nao-enviar|reativar (SOL-20261231-02)."""
+    agora = aw.hoje_sao_paulo(agora)
+    if acao == "estado":
+        return divulgacao.resumo_publico(divulgacao.ler_estado(raiz), agora)
+    if acao == "liberar":
+        divulgacao.liberar(raiz, mes, confirmo, agora)
+    elif acao == "travar":
+        divulgacao.travar(raiz, mes, motivo or divulgacao.TRAVA_MOTOR, agora)
+    elif acao == "marcar":
+        divulgacao.marcar(raiz, None if ate in (None, "", "nenhum") else ate, "linha-de-comando", agora)
+    elif acao in ("nao-enviar", "reativar"):
+        divulgacao.alternar_nao_enviar(raiz, mes, acao == "nao-enviar", "linha-de-comando", agora)
+    else:
+        raise Recusado("ação de divulgação desconhecida")
+    return divulgacao.resumo_publico(divulgacao.ler_estado(raiz), agora)
 
 
 # ── Absorver uma publicação sem avisar ────────────────────────────────────────────────────────────
@@ -1039,6 +1223,13 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
     ap.add_argument("--absorver-publicacao", action="store_true",
                     help="registra a escala publicada como já conhecida, SEM enviar (use --confirmo ABSORVER)")
     ap.add_argument("--enviar", action="store_true", help="com --teste: envia de fato ao número do dono")
+    ap.add_argument("--divulgacao", choices=["estado", "liberar", "travar", "marcar", "nao-enviar", "reativar"],
+                    help="divulgação mensal no grupo (SOL-20261231-02)")
+    ap.add_argument("--mes", help="AAAA-MM (divulgação)")
+    ap.add_argument("--ate", help="com --divulgacao marcar: AAAA-MM ou 'nenhum'")
+    ap.add_argument("--motivo", help="com --divulgacao travar")
+    ap.add_argument("--teste-divulgacao", choices=list(TESTES_DIVULGACAO),
+                    help="UMA imagem [TESTE] da divulgação ao número do dono (use --mes e --enviar)")
     a = ap.parse_args(argv)
     amb = dict(os.environ if ambiente is None else ambiente)
     aw.carregar_env_arquivo(caminhos(raiz)["env"], amb)
@@ -1063,6 +1254,15 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
                          and any(k.startswith(("falhou", "incerto")) for k in b["resultado"])
                          for b in resultados)
             return 1 if falhou else 0
+        if a.divulgacao:
+            r = comando_divulgacao(raiz, a.divulgacao, a.mes, a.ate, a.motivo, a.confirmo, agora=agora)
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+            return 0
+        if a.teste_divulgacao:
+            r = teste_divulgacao(raiz, amb, a.teste_divulgacao, a.mes, a.rotulo, enviar=a.enviar, agora=agora,
+                                 abrir=abrir, dormir=dormir)
+            print(json.dumps({k: v for k, v in r.items()}, ensure_ascii=False, indent=2))
+            return 0 if r["resultado"] in ("enviado", "prévia (nada enviado)") or r["resultado"].startswith("já tentado") else 1
         if a.absorver_publicacao:
             r = absorver_publicacao(raiz, amb, a.rotulo, a.confirmo, agora=agora, abrir=abrir)
             print(json.dumps(r, ensure_ascii=False))
@@ -1073,7 +1273,7 @@ def principal(argv=None, ambiente=None, abrir=urllib.request.urlopen, dormir=tim
             print(json.dumps(r, ensure_ascii=False, indent=2))
             return 0 if r["resultado"] in ("enviado", "prévia (nada enviado)") or r["resultado"].startswith("já tentado") else 1
         raise Recusado("informe --agendado, --teste ou --envio-geral")
-    except (Recusado, aw.Recusado, ValueError, OSError, json.JSONDecodeError) as e:
+    except (Recusado, aw.Recusado, divulgacao.Recusado, ValueError, OSError, json.JSONDecodeError) as e:
         # Mensagens de recusa não carregam dado pessoal (nenhuma interpola nome ou telefone).
         print(json.dumps({"recusado": str(e)}, ensure_ascii=False), file=sys.stderr)
         return 2
