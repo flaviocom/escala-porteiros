@@ -44,6 +44,15 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 31/12 · S-090 · Escala final de 2027 publicada (SOL-20261230-51 e SOL-20261231-03)
+
+A escala de 01/01 a 31/12/2027 foi gerada pelo mesmo caminho do botão «Gerar escala» (24 versões,
+semente 1, motor da versão 3) e publicada em `docs/dados` e `public/dados`. Ela é idêntica, turno a
+turno, à prévia aprovada pelo quarto crítico (220 turnos, 0 diferenças). O passado até 31/12/2026
+ficou intacto (183 turnos). Os testes do motor passaram a ler o retrato congelado de 30/12
+(`src/dominio/fixtures/blocos-publicados-ate-30-12-2026.json`). Depois da publicação, janeiro é
+liberado na VPS para a divulgação no grupo às 18h de 31/12.
+
 ## 31/12 · S-089 · Divulgação mensal no grupo (SOL-20261231-02)
 
 A VPS envia a imagem da escala do mês ao grupo da portaria no último dia do mês anterior, às 18h, com
@@ -52,8 +61,8 @@ cancelar. Alteração em mês já divulgado avisa só os afetados. Em mês não 
 Mudança grande reenvia o mês como ATUALIZADA. Marcador: dezembro/2026 divulgado. Fixar a mensagem é à
 mão, porque a Evolution não fixa. Ver [Avisos § R8](docs/AVISOS_WHATSAPP.md).
 
-🔒 **Janeiro/2027 está TRAVADO** (`aguardando-motor-final`): nem prévia nem grupo saem até o
-Comandante publicar a escala final e liberar, na VPS:
+🔓 **Janeiro/2027 é liberado em 31/12, depois da publicação da escala final (S-090).** Até então
+estava travado (`aguardando-motor-final`): nem prévia nem grupo saíam até publicar e liberar, na VPS:
 
 ```sh
 cd /root/escala_lembrete && python3 disparo.py --divulgacao liberar --mes 2027-01 --confirmo LIBERAR
