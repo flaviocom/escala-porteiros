@@ -77,6 +77,26 @@ export interface Rascunho {
   pessoas: Pessoa[]
   /** Quando foi guardado — é o que a tela mostra para ele decidir se ainda serve. */
   em: string
+  /**
+   * 🔴 A IMPRESSÃO DIGITAL DO PUBLICADO sobre o qual o rascunho nasceu — SOL-20261230-50, 30/12/2026.
+   *
+   * A tela grava o rascunho só de abrir, e ele vale o dia inteiro. Quando a configuração oficial muda
+   * no meio do dia (a regra do Elson e o domingo de manhã com 2, publicados às 21h de 30/12), quem
+   * tinha aberto o painel de manhã reabria à noite e via a configuração ANTIGA, vinda do rascunho —
+   * e geraria com ela. Rascunho sem esta marca, ou com marca de outro publicado, é descartado.
+   */
+  base?: string
+}
+
+/** Impressão digital curta (FNV-1a 32 bits) da configuração e do elenco publicados. */
+export function digitalDoPublicado(config: Configuracao, pessoas: Pessoa[]): string {
+  const texto = JSON.stringify({ config, pessoas })
+  let h = 0x811c9dc5
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(16).padStart(8, '0')
 }
 
 /**
@@ -89,7 +109,7 @@ export interface Rascunho {
  * Falhar em silêncio aqui é a decisão certa: o pior caso é a tela abrir com o publicado, que é
  * exatamente o comportamento de antes deste arquivo existir.
  */
-export function lerRascunho(): Rascunho | null {
+export function lerRascunho(publicado?: { config: Configuracao; pessoas: Pessoa[] }): Rascunho | null {
   try {
     const cru = localStorage.getItem(CHAVE)
     if (!cru) return null
@@ -107,6 +127,12 @@ export function lerRascunho(): Rascunho | null {
     if (typeof r.em !== 'string' || diaEmSaoPaulo(r.em) !== hojeSaoPaulo()) {
       // Descartar em silêncio era o mesmo defeito do outro lado: mudança que some sem aviso.
       descartado = { ...r, dia: typeof r.em === 'string' ? diaEmSaoPaulo(r.em) : '' }
+      limparRascunho()
+      return null
+    }
+    // O publicado mudou desde que o rascunho nasceu (ou o rascunho é de antes desta marca): vale o novo.
+    if (publicado && r.base !== digitalDoPublicado(publicado.config, publicado.pessoas)) {
+      descartado = { ...r, dia: diaEmSaoPaulo(r.em) }
       limparRascunho()
       return null
     }

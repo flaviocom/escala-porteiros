@@ -44,6 +44,14 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 30/12 · S-086 · Regra do Elson, novos slots e motor otimizado (SOL-20261230-50)
+
+Elson só no domingo à noite, no máximo 2 por mês; domingo de manhã com 2 pessoas. O motor ganhou peso
+de companhia, 24 versões, busca local e a cascata da DEC-20261230-21. Em 01/01–31/03/2027: Q3 de 7
+para 2, Q4 de 2 para 0, sequência no mesmo dia de 8 para 4, dupla mais repetida de 8 para 2, piso 7 e carga 9–10 mantidos, 0,8 s. A
+escala publicada não mudou. 🔴 A parte de abril a dezembro/2027 publicada ainda tem o Elson fora da
+regra nova (22 escalas). Ver [Motor otimizado](docs/MOTOR_OTIMO.md).
+
 ## 30/12 · S-085 · Rodízio por dia da semana e tela única da malha (SOL-20261230-35)
 
 A escala de 01/01 a 31/12/2027 foi regerada com rodízio por dia da semana, que é preferência e não
@@ -106,32 +114,9 @@ porque o teste cravava setembro/2026 (virou passado) — datas agora relativas a
 verde. Commits `36de893` e `8ad8370`. Detalhe:
 [`docs/historico/SOLICITACOES/2026-11-03.md`](docs/historico/SOLICITACOES/2026-11-03.md).
 
-## 22/08: diagnóstico e correções globais do método padrão-ouro, sem mudança de produto
+## 22/08 a 04/09: fechamentos do método, sem mudança de produto
 
-**Fechamento automático do dia (23h SP):** quatro commits, todos de documentação/método
-(`docs/pre-voo.json` ganhou `portoes_amarrados.bloqueia` e `saas`/`credenciais_exigidas`; merge de
-`main`), nenhum de código de produto. A sessão da tarde diagnosticou (pesquisa real, 5 agentes) e
-corrigiu globalmente (nos 5 projetos do dono) falhas do próprio método: `checar-portoes-amarrados.mjs`
-(meta-portão novo, achou regras de automação sem gancho real) + hook `portao-pos-commit-metodo.mjs`
-(roda `portao_metodo.mjs` depois de todo `git commit`) + digest cronológico cross-projeto
-(`_padroes-globais/cofre/Diario/`) + dead man's switch do fechamento noturno (Healthchecks.io).
-Detalhe completo em [`docs/historico/SOLICITACOES/2026-08-22.md`](docs/historico/SOLICITACOES/2026-08-22.md).
-
-## 04/09: fechamento automático do dia, sem mudança de produto
-
-**Fechamento automático do dia (23h SP):** três commits, todos em `BACKLOG.md` — nova entrada
-**§P0.0**: campanhas de WhatsApp deste projeto seguirão o desenho de **Carteira de Envio** fechado
-hoje em conversa cross-projeto com o dono no CHARMway-ERP (números próprios dedicados; um chip = uma
-carteira; "onde o número aparece não define de quem ele é"). Nada a construir agora. Nenhum código
-de produto tocado. Detalhe em
-[`docs/historico/SOLICITACOES/2026-09-04.md`](docs/historico/SOLICITACOES/2026-09-04.md).
-
-## 02/09: fechamento automático do dia, sem mudança de produto
-
-**Fechamento automático do dia (23h SP):** um commit, de documentação/método — `AGENTS.md` e
-`docs/pre-voo.json` ligados ao Cofre de Conhecimento compartilhado (`_padroes-globais/cofre/`).
-Nenhum código de produto tocado. Detalhe em
-[`docs/historico/SOLICITACOES/2026-09-02.md`](docs/historico/SOLICITACOES/2026-09-02.md).
+Rotacionados para [`docs/HISTORICO_ESTADO_2026-08.md`](docs/HISTORICO_ESTADO_2026-08.md) em 30/12/2026, texto íntegro.
 
 ## 21/08: endurecimento do método (Diário + Cofre), sem mudança de produto
 

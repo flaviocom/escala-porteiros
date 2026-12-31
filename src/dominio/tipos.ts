@@ -53,6 +53,15 @@ export interface Restricoes {
   tetoMensal?: number
   /** Intervalos de ausência. */
   ausencias?: Ausencia[]
+  /**
+   * 🔴 AS RESTRIÇÕES DE ANTES, com a data até quando valeram (SOL-20261230-50, 30/12/2026).
+   *
+   * Restrição nova vale para as PRÓXIMAS gerações. A escala já publicada foi feita com a regra que
+   * valia no dia: conferi-la com a de hoje reprovaria um bloco que estava certo quando foi gerado (o
+   * Elson, até 30/12/2026, podia qualquer dia menos quarta). Um bloco gerado em `geradoEm ≤ ate`, e
+   * que não gravou `restricoesDaGeracao`, é conferido e refeito com estas. O gerador nunca as usa.
+   */
+  anteriores?: { ate: DataISO; restricoes: Omit<Restricoes, 'anteriores'> }[]
 }
 
 export interface Pessoa {
@@ -189,6 +198,26 @@ export interface Bloco {
    */
   rodizio?: { peso: number; historico?: Record<string, string[]> }
   /**
+   * A VARIEDADE DE COMPANHIA que valeu nesta geração (SOL-20261230-50): o peso e os pares do histórico
+   * real (`"a|b"` → vezes juntos). Ausente = bloco anterior a ela (peso 0).
+   */
+  companhia?: { peso: number; historico?: Record<string, number> }
+  /**
+   * A BUSCA LOCAL que rodou depois da construção (SOL-20261230-50). Gravada para o refazer repetir os
+   * mesmos movimentos. Ausente = escala saída direto do guloso/GRASP.
+   */
+  otimizacao?: { versao: number; passadas: number; janelaDias: number; maxAvaliacoes: number; piso: number }
+  /** Tamanho da lista restrita do GRASP, quando diferente de 3 (o padrão de sempre). */
+  candidatos?: number
+  /**
+   * 🔴 AS RESTRIÇÕES QUE VALERAM NA GERAÇÃO, por pessoa do elenco (SOL-20261230-50).
+   *
+   * O refazer lia o cadastro ATUAL: quando a regra do Elson mudou em 30/12/2026, o bloco de 2027 deixou
+   * de ser reproduzível sem que o algoritmo tivesse mudado. Gravadas, a reprodução volta a depender só
+   * do que o bloco registra. Ausente = bloco anterior a isto (o refazer usa o cadastro declarado).
+   */
+  restricoesDaGeracao?: Record<string, Pessoa['restricoes']>
+  /**
    * Pedaço de um bloco cortado por uma geração posterior (cabeça ou cauda). Os turnos são os
    * publicados, intocados — mas já não são o resultado INTEIRO de uma geração, então não se refazem.
    */
@@ -219,6 +248,22 @@ export interface Bloco {
    * precisa de semente para ser reproduzido.
    */
   semente?: number
+}
+
+/**
+ * As pessoas com as restrições que valiam quando o bloco foi GERADO — para conferir e refazer uma
+ * escala publicada como ela foi feita (SOL-20261230-50). Ordem: as gravadas no bloco; senão a mais
+ * antiga de `restricoes.anteriores` cujo `ate` cobre `geradoEm`; senão as de hoje.
+ */
+export function pessoasDaGeracao(pessoas: Pessoa[], bloco: Pick<Bloco, 'restricoesDaGeracao' | 'geradoEm'>): Pessoa[] {
+  return pessoas.map((p) => {
+    const gravada = bloco.restricoesDaGeracao?.[p.id]
+    if (gravada) return { ...p, restricoes: gravada }
+    const anterior = (p.restricoes.anteriores ?? [])
+      .filter((r) => bloco.geradoEm <= r.ate)
+      .sort((a, b) => (a.ate < b.ate ? -1 : 1))[0]
+    return anterior ? { ...p, restricoes: anterior.restricoes } : p
+  })
 }
 
 export interface ArquivoBlocos {

@@ -139,6 +139,17 @@ retrocesso — e aí, sim, o número passa a ser um máximo demonstrado.
 
 ---
 
+## 🔴 30/12/2026 — companhia, 24 versões, busca local e cascata de cinco critérios
+
+Desde a SOL-20261230-50 (DEC-20261230-21) a ordenação ganhou um quinto ingrediente, somado à carga:
+**a companhia**. Cada vez que o candidato já dividiu turno com quem já entrou vale 1 turno a mais, e
+repetir a formação exata vale o dobro; os pares do último trimestre publicado entram com metade do
+peso. A tela passou de 8 para **24 versões**, as 6 melhores de piso máximo passam por uma **busca
+local** que só aceita movimentos válidos e melhores, e a escolha segue a cascata: regras duras → piso →
+carga e Jain → Q3 → Q4. Tudo isso, com as medições antes e depois, está em
+[`MOTOR_OTIMO.md`](MOTOR_OTIMO.md). As seções abaixo descrevem a base que continua valendo; onde dizem
+"oito versões" ou "piso → Jain", leia como o histórico de antes desta mudança.
+
 ## Oito versões, e a melhor vai para a tela
 
 O algoritmo guloso é **determinístico**: mesma entrada, mesma saída. Rodá-lo dez vezes devolve dez

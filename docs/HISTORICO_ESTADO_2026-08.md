@@ -265,3 +265,35 @@ verdade (senha errada não abre) e um token inválido é recusado antes de ser g
 denominação produziu **9 falsos positivos** na varredura real (`SANTA CEIA` contém "IA"), e o de
 inventário mediu **zero hosts** e disse "toda fonte declarada" (o `//` de `https://` era lido como
 comentário). Consertados, com os casos reais virando teste permanente.
+
+---
+
+> Seções rotacionadas do `ESTADO.md` em 30/12/2026 (SOL-20261230-50), quando ele passou de 400 linhas. Texto íntegro.
+
+## 22/08: diagnóstico e correções globais do método padrão-ouro, sem mudança de produto
+
+**Fechamento automático do dia (23h SP):** quatro commits, todos de documentação/método
+(`docs/pre-voo.json` ganhou `portoes_amarrados.bloqueia` e `saas`/`credenciais_exigidas`; merge de
+`main`), nenhum de código de produto. A sessão da tarde diagnosticou (pesquisa real, 5 agentes) e
+corrigiu globalmente (nos 5 projetos do dono) falhas do próprio método: `checar-portoes-amarrados.mjs`
+(meta-portão novo, achou regras de automação sem gancho real) + hook `portao-pos-commit-metodo.mjs`
+(roda `portao_metodo.mjs` depois de todo `git commit`) + digest cronológico cross-projeto
+(`_padroes-globais/cofre/Diario/`) + dead man's switch do fechamento noturno (Healthchecks.io).
+Detalhe completo em [`docs/historico/SOLICITACOES/2026-08-22.md`](docs/historico/SOLICITACOES/2026-08-22.md).
+
+## 04/09: fechamento automático do dia, sem mudança de produto
+
+**Fechamento automático do dia (23h SP):** três commits, todos em `BACKLOG.md` — nova entrada
+**§P0.0**: campanhas de WhatsApp deste projeto seguirão o desenho de **Carteira de Envio** fechado
+hoje em conversa cross-projeto com o dono no CHARMway-ERP (números próprios dedicados; um chip = uma
+carteira; "onde o número aparece não define de quem ele é"). Nada a construir agora. Nenhum código
+de produto tocado. Detalhe em
+[`docs/historico/SOLICITACOES/2026-09-04.md`](docs/historico/SOLICITACOES/2026-09-04.md).
+
+## 02/09: fechamento automático do dia, sem mudança de produto
+
+**Fechamento automático do dia (23h SP):** um commit, de documentação/método — `AGENTS.md` e
+`docs/pre-voo.json` ligados ao Cofre de Conhecimento compartilhado (`_padroes-globais/cofre/`).
+Nenhum código de produto tocado. Detalhe em
+[`docs/historico/SOLICITACOES/2026-09-02.md`](docs/historico/SOLICITACOES/2026-09-02.md).
+

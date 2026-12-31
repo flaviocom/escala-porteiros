@@ -122,6 +122,7 @@ Nenhuma seta aponta para dentro do domínio a partir de baixo. Nenhum ciclo.
 | `malha.ts` | Que dias têm turno | A malha é **dado**, não código. Já mudou uma vez |
 | `regras.ts` | As 17 regras | Ver [`CATALOGO_DE_REGRAS.md`](CATALOGO_DE_REGRAS.md) |
 | `gerador.ts` | Monta a escala | Ver [`ALGORITMO.md`](ALGORITMO.md) |
+| `otimizador.ts` | Busca local depois da construção e régua de qualidade (Q3, Q4, pares) | Determinística e incremental; separada para o gerador continuar legível. Ver [`MOTOR_OTIMO.md`](MOTOR_OTIMO.md) |
 | `validacao.ts` | Roda o catálogo e resume | Separado das regras para o resumo não virar regra |
 | `blocos.ts` | Como os blocos se encaixam quando entra escala nova | 🔴 Estava escrito **duas vezes à mão** — na tela e no script —, e as duas divergiam. Fonte única, com teste |
 | `conferencia-independente.ts` | 🔴 **A segunda régua** | Reimplementa as regras por outro caminho e **não importa `regras.ts`** — medido |
@@ -158,7 +159,7 @@ componente, para a imagem não envelhecer junto com o site.
 1. Administrador abre  #/admin  e digita a senha
 2. O cofre no navegador descriptografa o token do GitHub
 3. Ele escolhe o período e clica em Gerar
-4. gerador.ts monta 8 escalas e escolhe a melhor
+4. gerador.ts monta 24 escalas, otimizador.ts melhora as 6 melhores, e a cascata escolhe uma
 5. regras.ts confere as 16 — se alguma DURA falhar, a publicação fica travada
 6. Ele clica em Publicar
 7. github.ts escreve blocos.json nas DUAS pastas, via API

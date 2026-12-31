@@ -29,7 +29,7 @@ const saida = join(RAIZ, 'node_modules', '.auditoria.mjs')
 require('node:fs').writeFileSync(
   entrada,
   [
-    ...['datas', 'malha', 'regras', 'validacao', 'gerador', 'blocos'].map(
+    ...['datas', 'malha', 'regras', 'validacao', 'gerador', 'blocos', 'tipos'].map(
       (m) => `export * from '../src/dominio/${m}'`,
     ),
     // A ponte para a interface entra no pacote atacado: foi lá que nasceu o defeito de
@@ -278,7 +278,8 @@ conferir(F3, 'a escala publicada passa na própria validação?', () => {
         if (!fronteira[id] || t.data > fronteira[id]) fronteira[id] = t.data
       }
     }
-    const rel = D.validar({ bloco: b, pessoas, ultimaEscalaAnterior: fronteira, config: CONFIG_REAL })
+    // Com as restrições que valiam quando o bloco foi gerado (SOL-20261230-50, `pessoasDaGeracao`).
+    const rel = D.validar({ bloco: b, pessoas: D.pessoasDaGeracao(pessoas, b), ultimaEscalaAnterior: fronteira, config: CONFIG_REAL })
     if (!rel.aprovada) problemas.push(`${b.id}: ${rel.falhasDuras.map((f) => f.id).join(', ')}`)
   }
   return problemas.length

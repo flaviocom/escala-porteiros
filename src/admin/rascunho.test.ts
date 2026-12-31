@@ -6,7 +6,7 @@
  * em São Paulo sai dele.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { gravarRascunho, lerRascunho, rascunhoDescartado } from './rascunho'
+import { digitalDoPublicado, gravarRascunho, lerRascunho, rascunhoDescartado } from './rascunho'
 import type { Configuracao } from '../dominio/tipos'
 
 const CONFIG = {
@@ -50,6 +50,35 @@ describe('rascunho — só vale no mesmo dia', () => {
     gravarRascunho({ de: '2026-11-04', ate: '2027-12-31', config: CONFIG, pessoas: [] })
     vi.setSystemTime(new Date('2026-11-03T23:50:00-03:00'))
     expect(lerRascunho()).not.toBeNull()
+  })
+
+  /*
+    SOL-20261230-50: a configuração oficial mudou às 21h de 30/12 (Elson e domingo de manhã com 2). Quem
+    abrira o painel de manhã tinha um rascunho do MESMO dia com a configuração antiga — e ele voltava.
+  */
+  it('🔴 INFRATOR: rascunho de hoje nascido sobre OUTRO publicado → descartado, vale o novo', () => {
+    vi.setSystemTime(new Date('2026-12-30T09:00:00-03:00'))
+    const antigo = { ...CONFIG, capacidadePadrao: 3 }
+    gravarRascunho({ de: '2027-01-01', ate: '2027-03-31', config: antigo, pessoas: [], base: digitalDoPublicado(antigo, []) })
+    vi.setSystemTime(new Date('2026-12-30T22:00:00-03:00'))
+    const novo = { ...CONFIG, capacidadePadrao: 2 }
+    expect(lerRascunho({ config: novo, pessoas: [] })).toBeNull()
+    expect(rascunhoDescartado()?.de).toBe('2027-01-01')
+    expect(mapa.size).toBe(0)
+  })
+
+  it('🔴 INFRATOR: rascunho de hoje SEM marca do publicado (gravado antes desta versão) → descartado', () => {
+    vi.setSystemTime(new Date('2026-12-30T09:00:00-03:00'))
+    gravarRascunho({ de: '2027-01-01', ate: '2027-03-31', config: CONFIG, pessoas: [] })
+    vi.setSystemTime(new Date('2026-12-30T22:00:00-03:00'))
+    expect(lerRascunho({ config: CONFIG, pessoas: [] })).toBeNull()
+  })
+
+  it('✅ CONTROLE: rascunho de hoje sobre o MESMO publicado → volta inteiro', () => {
+    vi.setSystemTime(new Date('2026-12-30T09:00:00-03:00'))
+    gravarRascunho({ de: '2027-01-01', ate: '2027-03-31', config: CONFIG, pessoas: [], base: digitalDoPublicado(CONFIG, []) })
+    vi.setSystemTime(new Date('2026-12-30T22:00:00-03:00'))
+    expect(lerRascunho({ config: CONFIG, pessoas: [] })?.ate).toBe('2027-03-31')
   })
 
   it('rascunho antigo sem data (versão anterior) → descartado', () => {

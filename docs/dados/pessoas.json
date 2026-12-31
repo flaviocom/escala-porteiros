@@ -46,8 +46,22 @@
       "nome": "Elson",
       "ativo": true,
       "restricoes": {
-        "diasProibidos": [
-          3
+        "diasPermitidos": [
+          0
+        ],
+        "turnosPermitidos": [
+          "NOITE"
+        ],
+        "tetoMensal": 2,
+        "anteriores": [
+          {
+            "ate": "2026-12-30",
+            "restricoes": {
+              "diasProibidos": [
+                3
+              ]
+            }
+          }
         ]
       }
     },

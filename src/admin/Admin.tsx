@@ -19,21 +19,21 @@ import { baixarPacoteManual, DESTINOS, historicoPublicacoes, lerDadosNoCommit, p
 import { completarConfig, retratoPublicado, type ConfigLida, type DadosPublicados } from '../dados/carregar'
 import type { ArquivoBlocos, ArquivoPessoas, Bloco, Configuracao, Pessoa, TipoTurno, Turno } from '../dominio/tipos'
 import { ROTULO_TURNO } from '../dominio/tipos'
-import { pessoasParaPublicar } from '../dominio/pessoas-publicas'
+import { comRestricoesAnteriores, pessoasParaPublicar } from '../dominio/pessoas-publicas'
 import { consultarPublicadorRemoto, consultarSessaoAdmin, entrarAdmin, pedirCodigoAdmin, publicarArquivoRemoto, sairAdmin } from './api-admin'
 import { EscalasPrivadas } from './EscalasPrivadas'
 import { estaNoEnderecoAdmin } from './redirecionar-admin'
 import { construirGrade, diaTemCulto } from '../dominio/malha'
-import { gerarVariasVersoes } from '../dominio/gerador'
+import { gerarVariasVersoes, VERSOES_PADRAO } from '../dominio/gerador'
 import { distribuir } from '../dominio/estatisticas'
 import { validar, resumir } from '../dominio/validacao'
 import { CATALOGO, LIMIAR_SEQUENCIA_NO_DIA, menorIntervalo } from '../dominio/regras'
 import { conferirPorFora } from '../dominio/conferencia-independente'
-import { conferirBuracoNaEscala, conferirPassadoPreservado, conferirReversao, cotaMensalJaPublicada, montarBlocosParaPublicar, proximaEscalaPublicada, cotaMensalPublicadaDepois, publicacaoImpedida, inicioGeravel, historicoPublicadoAntes } from '../dominio/blocos'
+import { conferirBuracoNaEscala, conferirPassadoPreservado, conferirReversao, cotaMensalJaPublicada, montarBlocosParaPublicar, proximaEscalaPublicada, cotaMensalPublicadaDepois, publicacaoImpedida, inicioGeravel, historicoPublicadoAntes, companhiaPublicadaAntes } from '../dominio/blocos'
 import { diaDaSemana, diferencaEmDias, ehDataValida, formatarBR, sugerirFim, hojeSaoPaulo, NOMES_DIA, NOMES_DIA_CURTO, somarDias } from '../dominio/datas'
 import { rotulosDosMeses } from '../dominio/rotulos-meses'
 import { AbaAjustar } from './AbaAjustar'
-import { lerRascunho, gravarRascunho, limparRascunho, rascunhoDescartado, type Rascunho } from './rascunho'
+import { digitalDoPublicado, lerRascunho, gravarRascunho, limparRascunho, rascunhoDescartado, type Rascunho } from './rascunho'
 import { aplicarCapacidadesPorTurno, capacidadesDaMalha, malhaDoRascunho } from './capacidades-malha'
 import { EditorDaMalha } from './EditorDaMalha'
 import { arbitrar, auditar, medir, pedirProposta, type Placar, type ProgressoMotor } from './motor'
@@ -204,7 +204,8 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
     Lido UMA vez, aqui, antes de qualquer estado — ler dentro de vários inicializadores daria
     leituras diferentes se alguém gravasse no meio.
   */
-  const rascunhoInicial = useMemo(() => lerRascunho(), [])
+  // Com o publicado ao lado: rascunho nascido sobre outra configuração oficial não volta (SOL-20261230-50).
+  const rascunhoInicial = useMemo(() => lerRascunho({ config: dadosIniciais.config, pessoas: dadosIniciais.pessoas }), [])
 
   const [dados, setDados] = useState<DadosPublicados>(dadosIniciais)
   const [segredos, setSegredos] = useState<Segredos | null>(null)
@@ -342,8 +343,8 @@ export const Admin: React.FC<{ dados: DadosPublicados }> = ({ dados: dadosInicia
     por isso que pode guardar qualquer coisa sem risco para quem lê a escala.
   */
   useEffect(() => {
-    gravarRascunho({ de, ate, config, pessoas })
-  }, [de, ate, config, pessoas])
+    gravarRascunho({ de, ate, config, pessoas, base: digitalDoPublicado(dados.config, dados.pessoas) })
+  }, [de, ate, config, pessoas, dados])
 
   /**
    * 🔴 UMA GRAVAÇÃO POR VEZ — e ela cobre PUBLICAR **e** REVERTER, desde 05/08/2026.
@@ -794,7 +795,7 @@ const CartaoPessoa: React.FC<{ pessoa: Pessoa; aoAlterar: (m: (p: Pessoa) => Pes
  */
 const AvisoContatoPrivado: React.FC = () => (
   <p className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs leading-relaxed text-indigo-900" title="Os dados de contato são mantidos no cadastro privado da VPS">
-    Números e formas de tratamento ficam no cadastro privado da VPS. Abra a aba <strong>Escalas privadas</strong> para editá-los.
+    Números e formas de tratamento ficam no cadastro privado da VPS. Toque em <strong>Cadastro e telefones</strong>, no alto da tela, para editá-los.
   </p>
 )
 
@@ -1406,8 +1407,20 @@ const AbaGerar: React.FC<{
           escalasPorMesPosterior: cotaMensalPublicadaDepois(dados.blocos, ate),
           // Período que termina antes do publicado encosta no que continua no ar: o piso vale lá também.
           proximaEscalaPosterior: proximaEscalaPublicada(dados.blocos, ate),
+          // A companhia real do último trimestre (SOL-20261230-50): a dupla de dezembro não abre janeiro junta.
+          companhiaAnterior: companhiaPublicadaAntes(dados.blocos, deAgora),
         },
-        8, 3, semente, recusada,
+        // 24 versões, busca local nas 6 melhores e a cascata da DEC-20261230-21 (ver `gerarVariasVersoes`).
+        VERSOES_PADRAO, 3, semente, recusada,
+        {
+          // O juiz das regras duras é a MESMA validação da aba Conferir — a escolhida tem de passar nela.
+          aprovar: (b) => validar({
+            bloco: b, pessoas, config, ultimaEscalaAnterior: fronteiraEm(deAgora),
+            historicoAnterior: historicoPublicadoAntes(dados.blocos, deAgora),
+            escalasPorMesAnterior: cotaMensalJaPublicada(dados.blocos, deAgora, ate),
+            proximaEscalaPosterior: proximaEscalaPublicada(dados.blocos, ate),
+          }).aprovada,
+        },
       )
       const r = escolha.melhor
       const validas = escolha.versoes.filter((v) => v.resultado.ok).length
@@ -2458,7 +2471,7 @@ const AbaPublicar: React.FC<{
     const gravar = (nome: string, conteudo: unknown, descricao: string) => online
       ? publicarArquivoRemoto(nome, conteudo, descricao, simular)
       : publicarDados(segredos.tokenGitHub, nome, conteudo, descricao)
-    const rp = await gravar('pessoas.json', { versao: 1, pessoas: pessoasParaPublicar(pessoas) }, 'atualiza o elenco e as restrições')
+    const rp = await gravar('pessoas.json', { versao: 1, pessoas: pessoasParaPublicar(comRestricoesAnteriores(dados.pessoas, pessoas, hojeSaoPaulo())) }, 'atualiza o elenco e as restrições')
     resultadoIncerto ||= Boolean(rp.incerto)
     passos.push(rp.ok ? '✅ elenco publicado' : `🔴 elenco: ${rp.erro}`)
     gravados.push(...rp.commits.map((c) => c.caminho))
@@ -2557,7 +2570,7 @@ const AbaPublicar: React.FC<{
   const baixarManual = () => {
     try {
       baixarPacoteManual([
-        { nome: 'pessoas.json', dados: { versao: 1, pessoas: pessoasParaPublicar(pessoas) } },
+        { nome: 'pessoas.json', dados: { versao: 1, pessoas: pessoasParaPublicar(comRestricoesAnteriores(dados.pessoas, pessoas, hojeSaoPaulo())) } },
         ...(blocoNovo ? [{ nome: 'blocos.json', dados: { versao: 1, blocos: blocosParaPublicar } }] : []),
       ])
     } catch (erro) {
@@ -3079,6 +3092,8 @@ function linhasDoPlacar(a: Placar, b: Placar) {
     { rotulo: 'Intervalo médio (dias) — maior é melhor', a: a.intervaloMedio, b: b.intervaloMedio, melhor: maiorMelhor(a.intervaloMedio, b.intervaloMedio) },
     { rotulo: 'Diferença de carga — menor é melhor', a: a.amplitudeCarga, b: b.amplitudeCarga, melhor: menorMelhor(a.amplitudeCarga, b.amplitudeCarga) },
     { rotulo: 'Grupos repetidos 3+ vezes — menor é melhor', a: a.gruposRepetidos, b: b.gruposRepetidos, melhor: menorMelhor(a.gruposRepetidos, b.gruposRepetidos) },
+    { rotulo: 'Mesma dupla junta, no máximo (vezes) — menor é melhor', a: a.maiorRepeticaoPar, b: b.maiorRepeticaoPar, melhor: menorMelhor(a.maiorRepeticaoPar, b.maiorRepeticaoPar) },
+    { rotulo: 'Maior sequência no mesmo dia da semana (semanas) — menor é melhor', a: a.maiorSequencia, b: b.maiorSequencia, melhor: menorMelhor(a.maiorSequencia, b.maiorSequencia) },
     { rotulo: 'Turnos completos', a: a.turnosCompletos, b: b.turnosCompletos, melhor: undefined },
   ] as { rotulo: string; a: React.ReactNode; b: React.ReactNode; melhor?: 'a' | 'b' }[]
 }
