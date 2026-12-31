@@ -229,7 +229,7 @@ pulada na contagem, com o motivo escrito no código.
 anúncio apagada — e aprova a árvore limpa.
 
 ### 14. `generico` — nenhum nome de cliente cravado (§0)
-**População:** 53 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **44 testes pulados**, contados
+**População:** 53 arquivos (`src/` + `index.html` + `package.json` + `README.md`) · **45 testes pulados**, contados
 e impressos.
 **Os 8 termos:** `JD. São Luiz` · `Congregação Cristã` · `CCB` (com borda por classe de caracteres,
 sem barra invertida) · `Escala (de) Porteiros` · o prompt do motor cravado · `porteiro(s)` como

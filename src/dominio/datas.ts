@@ -45,8 +45,16 @@ export function deData(dt: Date): DataISO {
 
 /** 0 = domingo … 6 = sábado. */
 export function diaDaSemana(d: DataISO): number {
-  return paraData(d).getDay()
+  let n = cacheDiaSemana.get(d)
+  if (n === undefined) {
+    n = paraData(d).getDay()
+    if (cacheDiaSemana.size > 50_000) cacheDiaSemana.clear()
+    cacheDiaSemana.set(d, n)
+  }
+  return n
 }
+/** Mesmo valor de `paraData(d).getDay()`, sem montar um `Date` a cada consulta do gerador. */
+const cacheDiaSemana = new Map<DataISO, number>()
 
 /** Mês no formato `AAAA-MM`, derivado do TEXTO — nunca de UTC. */
 export function mesDe(d: DataISO): string {
@@ -74,9 +82,25 @@ export function somarDias(d: DataISO, n: number): DataISO {
  * justamente o defeito clássico de subtrair dois `Date` locais.
  */
 export function diferencaEmDias(de: DataISO, ate: DataISO): number {
-  const [a1, m1, d1] = partes(de)
-  const [a2, m2, d2] = partes(ate)
-  return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000)
+  return Math.round((msUTC(ate) - msUTC(de)) / 86_400_000)
+}
+
+/**
+ * Milissegundos UTC da meia-noite da data, com cache (SOL-20261230-51). Medido em 30/12/2026: gerar
+ * 12 meses gastava mais da metade do tempo só desmontando o mesmo texto de data em `partes` — o gerador
+ * compara as mesmas ~400 datas centenas de milhares de vezes. O valor é o MESMO de antes (mesma conta),
+ * só deixa de ser refeito.
+ */
+const cacheMs = new Map<DataISO, number>()
+function msUTC(d: DataISO): number {
+  let ms = cacheMs.get(d)
+  if (ms === undefined) {
+    const [a, m, dia] = partes(d)
+    ms = Date.UTC(a, m - 1, dia)
+    if (cacheMs.size > 50_000) cacheMs.clear()
+    cacheMs.set(d, ms)
+  }
+  return ms
 }
 
 /** Todas as datas de `inicio` a `fim`, inclusive nas duas pontas. */

@@ -159,7 +159,7 @@ componente, para a imagem não envelhecer junto com o site.
 1. Administrador abre  #/admin  e digita a senha
 2. O cofre no navegador descriptografa o token do GitHub
 3. Ele escolhe o período e clica em Gerar
-4. gerador.ts monta 24 escalas, otimizador.ts melhora as 6 melhores, e a cascata escolhe uma
+4. gerador.ts monta 24 escalas, otimizador.ts melhora a melhor (busca por limiar, v2), e a cascata escolhe uma
 5. regras.ts confere as 16 — se alguma DURA falhar, a publicação fica travada
 6. Ele clica em Publicar
 7. github.ts escreve blocos.json nas DUAS pastas, via API

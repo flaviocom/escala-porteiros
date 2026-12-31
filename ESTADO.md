@@ -44,6 +44,15 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
+## 30/12 · S-087 · Motor corrigido para o ano inteiro (SOL-20261230-51)
+
+A busca local passou à versão 2, com aceitação por limiar, custo único e equilíbrio de carga **mensal**
+como objetivo. Em 01/01–31/12/2027, pelo caminho do botão, ela empata ou vence o CP-SAT do crítico em
+todas as métricas. Fica com 0 meses de diferença 2+ (antes 9), 1 pessoa com 3 semanas no mesmo dia
+(antes 10), 1 par 5+ (antes 25), dupla 3, Elson + Adilson 4 e 117 intervalos de 7 dias. Regras duras,
+piso 7, carga 38–39 e Elson continuam como antes. O ano leva 1,6 s. Prévia não publicada em
+`thetalens-cmds/escala-previa-2027.md`. Ver [Motor otimizado § Versão 2](docs/MOTOR_OTIMO.md).
+
 ## 30/12 · S-086 · Regra do Elson, novos slots e motor otimizado (SOL-20261230-50)
 
 Elson só no domingo à noite, no máximo 2 por mês; domingo de manhã com 2 pessoas. O motor ganhou peso

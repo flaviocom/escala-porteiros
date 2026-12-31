@@ -1410,7 +1410,7 @@ const AbaGerar: React.FC<{
           // A companhia real do último trimestre (SOL-20261230-50): a dupla de dezembro não abre janeiro junta.
           companhiaAnterior: companhiaPublicadaAntes(dados.blocos, deAgora),
         },
-        // 24 versões, busca local nas 6 melhores e a cascata da DEC-20261230-21 (ver `gerarVariasVersoes`).
+        // 24 versões, busca local (v2, SOL-20261230-51) na melhor e a cascata da DEC-20261230-21/22 (ver `gerarVariasVersoes`).
         VERSOES_PADRAO, 3, semente, recusada,
         {
           // O juiz das regras duras é a MESMA validação da aba Conferir — a escolhida tem de passar nela.

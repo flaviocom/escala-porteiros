@@ -38,7 +38,7 @@ import { podeAssumir } from './regras'
 import type { Bloco, Malha, Pessoa, Turno } from './tipos'
 import { normalizarPisoMinimo, ROTULO_TURNO } from './tipos'
 import {
-  compararQualidade, JANELA_TROCA_DIAS, medirQualidade, otimizarTurnos, PASSADAS_PADRAO, pisoComFronteiras,
+  compararQualidade, iteracoesPadrao, JANELA_TROCA_DIAS, LIMIAR_INICIAL, medirQualidade, otimizarTurnos, PASSADAS_PADRAO, pisoComFronteiras,
   VERSAO_OTIMIZADOR, type Qualidade,
 } from './otimizador'
 
@@ -716,14 +716,16 @@ export function gerarVariasVersoes(
     v.qualidade = medirQualidade((v.resultado as Sucesso).bloco.turnos, opc)
     v.jain = v.qualidade.jain
   }
-  // E, entre as de piso máximo, só as VERSOES_OTIMIZADAS que já saem na frente (12 meses: 12 s → ~2 s).
+  // E, entre as de piso máximo, só as VERSOES_OTIMIZADAS que já saem na frente (hoje, 1: ver a constante).
   const naFrente = validas
     .filter((v) => (v.resultado as Sucesso).pisoAlcancado === pisoTopo)
     .sort((a, b) => compararQualidade(a.qualidade!, b.qualidade!) || versoes.indexOf(a) - versoes.indexOf(b))
     .slice(0, extra?.otimizar === false ? 0 : VERSOES_OTIMIZADAS)
   for (const v of naFrente) {
     const s = v.resultado as Sucesso
-    const o = otimizarBloco(opc, s.bloco)
+    // A semente da busca é a do clique: «gerar outra combinação» troca a semente e, com ela, o caminho
+    // da busca — a escala recusada não volta igual.
+    const o = otimizarBloco(opc, s.bloco, { semente: sementeBase })
     v.resultado = { ...s, bloco: o.bloco, pisoAlcancado: o.bloco.pisoAlcancado ?? s.pisoAlcancado }
     v.otimizada = { movimentos: o.movimentos, antes: o.antes }
     v.qualidade = o.depois
@@ -776,15 +778,21 @@ export function gerarVariasVersoes(
 export function otimizarBloco(
   op: OpcoesGeracao,
   bloco: Bloco,
-  parametros?: { passadas?: number; janelaDias?: number; maxAvaliacoes?: number; piso?: number },
+  parametros?: {
+    versao?: number; passadas?: number; janelaDias?: number; maxAvaliacoes?: number; piso?: number
+    iteracoes?: number; semente?: number; limiarInicial?: number
+  },
 ): { bloco: Bloco; movimentos: number; antes: Qualidade; depois: Qualidade } {
   const piso = parametros?.piso ?? bloco.pisoAlcancado ?? 1
   const vagas = bloco.turnos.reduce((s, t) => s + (t.santaCeia ? 0 : t.pessoas.length), 0)
   const passadas = parametros?.passadas ?? PASSADAS_PADRAO
   const janelaDias = parametros?.janelaDias ?? JANELA_TROCA_DIAS
   const maxAvaliacoes = parametros?.maxAvaliacoes ?? Math.max(20_000, vagas * 400)
+  const iteracoes = parametros?.iteracoes ?? iteracoesPadrao(vagas)
+  const semente = parametros?.semente ?? 1
+  const limiarInicial = parametros?.limiarInicial ?? LIMIAR_INICIAL
   const r = otimizarTurnos(bloco.turnos, {
-    ...op, piso, maxPassadas: passadas, janelaDias, maxAvaliacoes,
+    ...op, piso, maxPassadas: passadas, janelaDias, maxAvaliacoes, iteracoes, semente, limiarInicial,
   })
   const entregue = pisoComFronteiras(r.turnos, op.ultimaEscalaAnterior, op.proximaEscalaPosterior)
   return {
@@ -792,7 +800,7 @@ export function otimizarBloco(
       ...bloco,
       turnos: r.turnos,
       pisoAlcancado: Math.max(piso, entregue ?? piso),
-      otimizacao: { versao: VERSAO_OTIMIZADOR, passadas, janelaDias, maxAvaliacoes, piso },
+      otimizacao: { versao: VERSAO_OTIMIZADOR, passadas, janelaDias, maxAvaliacoes, piso, iteracoes, semente, limiarInicial },
     },
     movimentos: r.movimentos,
     antes: r.antes,
@@ -802,5 +810,11 @@ export function otimizarBloco(
 
 /** Quantas versões a tela gera por clique (eram 8 até 30/12/2026). */
 export const VERSOES_PADRAO = 24
-/** Quantas delas passam pela busca local: as que já saem na frente, com o piso máximo. */
-export const VERSOES_OTIMIZADAS = 6
+/**
+ * Quantas delas passam pela busca local: a que já sai na frente, com o piso máximo.
+ *
+ * Eram 6 com a descida da versão 1 (cada uma parava em segundos). A busca por limiar da versão 2
+ * (SOL-20261230-51) gasta o orçamento inteiro numa só: medido em 30/12/2026, uma busca longa vence
+ * seis curtas, e seis longas não cabem nos 2 segundos do navegador em 12 meses.
+ */
+export const VERSOES_OTIMIZADAS = 1
