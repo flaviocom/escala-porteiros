@@ -24,7 +24,12 @@ import { pessoasDaGeracao, type Bloco, type Configuracao, type Pessoa, type Turn
 const ler = <T,>(nome: string): T => JSON.parse(readFileSync(new URL(`../../docs/dados/${nome}`, import.meta.url), 'utf8')) as T
 const config = ler<Configuracao>('config.json')
 const pessoas = ler<{ pessoas: Pessoa[] }>('pessoas.json').pessoas
-const publicados = ler<{ blocos: Bloco[] }>('blocos.json').blocos
+/*
+  Retrato CONGELADO do que estava publicado até a publicação de 2027 (31/12/2026, SOL-20261231-03).
+  Estas provas medem o motor contra os dados reais de 30/12 — inclusive o bloco antigo de 2027, com o
+  Elson de manhã — que a publicação substituiu. Ler o `blocos.json` vivo trocaria a entrada da prova.
+*/
+const publicados = (JSON.parse(readFileSync(new URL('./fixtures/blocos-publicados-ate-30-12-2026.json', import.meta.url), 'utf8')) as { blocos: Bloco[] }).blocos
 
 const INICIO = '2027-01-01'
 const FIM = '2027-03-31'

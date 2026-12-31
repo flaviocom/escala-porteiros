@@ -336,8 +336,9 @@ fronteiras não cai, determinístico, e Q3/Q4 da régua rápida iguais às de `r
 
 - **2 avisos de Q3**, os dois herdados de dezembro. Lucas, Luis Henrique e Luíz Cezar serviram nos
   domingos 13, 20 e 27/12/2026, e o domingo 03/01 põe dois deles na 4ª semana seguida. Quais dois
-  depende da escala: na versão 2 do ano inteiro foram **Lucas e Luíz Cezar** (o que o terceiro crítico
-  conferiu); na versão 3 (no ar), e no trimestre, **Luis Henrique e Luíz Cezar**. Esse domingo pede 5 pessoas e
+  depende da escala: na versão 3 (publicada em 31/12/2026 para o ano inteiro de 2027) são **Lucas e
+  Luíz Cezar** — em 03/01 estão Lucas de manhã e Luíz Cezar à noite (nome corrigido pelo quarto crítico,
+  31/12/2026; o texto anterior dizia, por engano, Luis Henrique). Esse domingo pede 5 pessoas e
   o piso de 7 dias limita quem pode. A busca não achou combinação sem eles com piso 7 e carga
   equilibrada. Isso é o que a busca alcançou, não prova de que seja impossível.
 - **Em 12 meses a Q4 continua com aviso.** Num ano há 220 turnos para 14 pessoas, e o limiar da Q4
