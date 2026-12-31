@@ -2318,6 +2318,8 @@ const TabelaDeDistribuicao: React.FC<{
                 <th key={`dia-${dia}`} scope="col" title={`Turnos em ${NOMES_DIA[dia]}`} className="px-2 py-2 text-center font-semibold text-teal-700">{NOMES_DIA_CURTO[dia]}</th>
               ))}
               <th scope="col" title="Maior número de semanas seguidas no mesmo dia da semana, contando o fim do período anterior" className="px-2 py-2 text-center font-semibold text-teal-700">Seguidas</th>
+              <th scope="col" title="Quantas vezes a pessoa ficou 4 semanas seguidas ou mais no mesmo dia da semana — conta TODAS as vezes, não só a pior" className="px-2 py-2 text-center font-semibold text-teal-700">4+ sem.</th>
+              <th scope="col" title="Quantas vezes a pessoa ficou exatamente 3 semanas seguidas no mesmo dia da semana" className="px-2 py-2 text-center font-semibold text-teal-700">3 sem.</th>
               {d.meses.map((m, i) => (
                 <th key={m} scope="col" className="px-2 py-2 text-center font-semibold">
                   {rotulosMeses[i]}
@@ -2347,6 +2349,8 @@ const TabelaDeDistribuicao: React.FC<{
                   <td key={`dia-${dia}`} className="px-2 py-2 text-center text-teal-800">{l.porDiaSemana[dia] || '-'}</td>
                 ))}
                 <td className={clsx('px-2 py-2 text-center', l.maiorSequencia >= LIMIAR_SEQUENCIA_NO_DIA ? 'font-bold text-amber-700' : 'text-gray-600')}>{l.maiorSequencia || '-'}</td>
+                <td title={l.sequencias4mais ? `${l.sequencias4mais} vez(es) com 4 semanas seguidas ou mais no mesmo dia — veja a aba Conferir` : undefined} className={clsx('px-2 py-2 text-center', l.sequencias4mais ? 'font-bold text-amber-700' : 'text-gray-600')}>{l.sequencias4mais || '-'}</td>
+                <td className="px-2 py-2 text-center text-gray-600">{l.sequencias3 || '-'}</td>
                 {d.meses.map((m) => (
                   <td key={m} className="px-2 py-2 text-center text-gray-600">{l.porMes[m] || '-'}</td>
                 ))}
@@ -3094,6 +3098,8 @@ function linhasDoPlacar(a: Placar, b: Placar) {
     { rotulo: 'Grupos repetidos 3+ vezes — menor é melhor', a: a.gruposRepetidos, b: b.gruposRepetidos, melhor: menorMelhor(a.gruposRepetidos, b.gruposRepetidos) },
     { rotulo: 'Mesma dupla junta, no máximo (vezes) — menor é melhor', a: a.maiorRepeticaoPar, b: b.maiorRepeticaoPar, melhor: menorMelhor(a.maiorRepeticaoPar, b.maiorRepeticaoPar) },
     { rotulo: 'Maior sequência no mesmo dia da semana (semanas) — menor é melhor', a: a.maiorSequencia, b: b.maiorSequencia, melhor: menorMelhor(a.maiorSequencia, b.maiorSequencia) },
+    { rotulo: 'Sequências de 4+ semanas no mesmo dia (todas, de todos) — menor é melhor', a: a.sequencias4mais, b: b.sequencias4mais, melhor: menorMelhor(a.sequencias4mais, b.sequencias4mais) },
+    { rotulo: 'Sequências de 3 semanas no mesmo dia (todas, de todos) — menor é melhor', a: a.sequencias3, b: b.sequencias3, melhor: menorMelhor(a.sequencias3, b.sequencias3) },
     { rotulo: 'Turnos completos', a: a.turnosCompletos, b: b.turnosCompletos, melhor: undefined },
   ] as { rotulo: string; a: React.ReactNode; b: React.ReactNode; melhor?: 'a' | 'b' }[]
 }

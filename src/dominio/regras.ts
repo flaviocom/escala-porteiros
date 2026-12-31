@@ -25,7 +25,7 @@ import {
 } from './datas'
 import { ROTULO_TURNO, type Bloco, type Configuracao, type Pessoa, type TipoTurno, type Turno } from './tipos'
 import { construirGrade } from './malha'
-import { maiorSequenciaNoDia } from './estatisticas'
+import { sequenciasNoDia } from './estatisticas'
 
 export type Familia = 'DURA' | 'QUALIDADE'
 export type Status = 'ok' | 'falha' | 'aviso'
@@ -937,11 +937,14 @@ const Q3: Regra = {
   titulo: 'Variedade de dia da semana — ninguém preso sempre no mesmo dia',
   familia: 'QUALIDADE',
   explicacao:
-    'Ninguém preso sempre no mesmo dia da semana — quem sempre pega sábado acaba nunca indo ao culto de domingo com a família. Avisa em dois casos: quando alguém fica 4 semanas seguidas ou mais no mesmo dia da semana (contando o fim do período anterior), e quando mais de 70% das escalas de alguém caem no mesmo dia; a proporção só vale para quem tem 4 escalas ou mais. É aviso, não reprovação: o gerador prefere variar o dia, mas completa a escala quando falta gente.',
+    'Ninguém preso sempre no mesmo dia da semana — quem sempre pega sábado acaba nunca indo ao culto de domingo com a família. Avisa em dois casos: cada vez que alguém fica 4 semanas seguidas ou mais no mesmo dia da semana (contando o fim do período anterior; cada sequência é um aviso, mesmo que a pessoa já tenha outra), e quando mais de 70% das escalas de alguém caem no mesmo dia; a proporção só vale para quem tem 4 escalas ou mais. É aviso, não reprovação: o gerador prefere variar o dia, mas completa a escala quando falta gente.',
   avaliar(ctx) {
     const violacoes: Violacao[] = []
     let avaliadas = 0
     let maiorSequencia = 0
+    let seq3 = 0
+    let seq4Criadas = 0
+    let seq4Herdadas = 0
     /*
       🔴 SEQUÊNCIAS NO MESMO DIA DA SEMANA — SOL-20261230-35 / DEC-20261230-17 (30/12/2026).
 
@@ -959,14 +962,19 @@ const Q3: Regra = {
       if (anterior) servidos.add(anterior)
       for (const t of ctx.bloco.turnos) if (!t.santaCeia && t.pessoas.includes(p.id)) servidos.add(t.data)
       // A mesma régua das telas de estatística — fonte única em `estatisticas.ts`.
-      const seq = maiorSequenciaNoDia(servidos, ctx.bloco.inicio, ctx.bloco.fim)
-      const melhor = seq && { n: seq.semanas, inicio: seq.inicio, fim: seq.fim }
-      if (melhor) maiorSequencia = Math.max(maiorSequencia, melhor.n)
-      if (melhor && melhor.n >= LIMIAR_SEQUENCIA_NO_DIA) {
+      // 🔴 R1 (SOL-20261230-51, 31/12/2026): TODAS as sequências, não só a pior da pessoa. Contar uma por
+      // pessoa escondeu 5 sequências de 4 domingos em 2027 atrás das 2 que vinham de dezembro.
+      for (const seq of sequenciasNoDia(servidos, ctx.bloco.inicio, ctx.bloco.fim)) {
+        if (seq.semanas > maiorSequencia) maiorSequencia = seq.semanas
+        if (seq.semanas === 3) seq3++
+        if (seq.semanas < LIMIAR_SEQUENCIA_NO_DIA) continue
+        const herdada = seq.inicio < ctx.bloco.inicio
+        if (herdada) seq4Herdadas++
+        else seq4Criadas++
         violacoes.push({
           pessoaId: p.id,
-          data: melhor.fim,
-          mensagem: `${p.nome}: ${melhor.n} semanas seguidas, sempre em ${NOMES_DIA[diaDaSemana(melhor.inicio)]} (${formatarBR(melhor.inicio)} a ${formatarBR(melhor.fim)})`,
+          data: seq.fim,
+          mensagem: `${p.nome}: ${seq.semanas} semanas seguidas, sempre em ${NOMES_DIA[seq.diaSemana]} (${formatarBR(seq.inicio)} a ${formatarBR(seq.fim)})${herdada ? ' — começou antes do período' : ''}`,
         })
       }
     }
@@ -990,7 +998,7 @@ const Q3: Regra = {
     return {
       id: Q3.id, titulo: Q3.titulo, familia: 'QUALIDADE',
       status: violacoes.length ? 'aviso' : 'ok',
-      medida: `maior sequência no mesmo dia da semana: ${maiorSequencia} semana(s) · ${avaliadas} pessoa(s) sem dia restrito avaliada(s) na proporção`,
+      medida: `maior sequência no mesmo dia da semana: ${maiorSequencia} semana(s) · sequências de 4+ semanas: ${seq4Criadas + seq4Herdadas} (${seq4Criadas} criada(s) no período, ${seq4Herdadas} vinda(s) de antes) · sequências de 3 semanas: ${seq3} · ${avaliadas} pessoa(s) sem dia restrito avaliada(s) na proporção`,
       violacoes,
     }
   },

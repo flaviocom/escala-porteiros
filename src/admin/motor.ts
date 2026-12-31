@@ -398,6 +398,10 @@ export interface Placar {
   maiorRepeticaoPar: number
   /** Maior sequência de semanas seguidas no mesmo dia da semana, contando o histórico de antes. */
   maiorSequencia: number
+  /** TODAS as sequências de 4+ semanas no mesmo dia, não só a pior de cada pessoa (R1, 31/12/2026). */
+  sequencias4mais: number
+  /** Sequências de exatamente 3 semanas no mesmo dia (todas). */
+  sequencias3: number
   turnosCompletos: string
 }
 
@@ -432,6 +436,8 @@ export function medir(rotulo: string, bloco: Bloco, pessoas: Pessoa[], fronteira
     rotulo,
     maiorRepeticaoPar: qualidade.maiorRepeticaoPar,
     maiorSequencia: qualidade.maiorSequencia,
+    sequencias4mais: qualidade.sequencias4mais,
+    sequencias3: qualidade.sequencias3,
     menorIntervalo: minimos.length ? Math.min(...minimos) : null,
     intervaloMedio: intervalos.length ? Math.round((intervalos.reduce((a, b) => a + b, 0) / intervalos.length) * 10) / 10 : 0,
     amplitudeCarga: cargas.length ? Math.max(...cargas) - Math.min(...cargas) : 0,

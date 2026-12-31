@@ -64,8 +64,13 @@ const relatorio = (bloco: Bloco) => validar({
   escalasPorMesAnterior: cotaMensalJaPublicada(publicados, INICIO, FIM), proximaEscalaPosterior: posterior,
 })
 
-/** A referência CP-SAT do crítico (escala-previa-2027.json, 30/12/2026). Empatar ou vencer em todas. */
-const CPSAT = { mesesComDiferenca2: 0, pessoasComSequencia3: 1, pares5mais: 3, maiorPar: 5, maiorDupla: 3, elsonAdilson: 4, intervalos7: 117 }
+/**
+ * A referência CP-SAT do segundo crítico (escala-previa-2027.json, 30/12/2026). Empatar ou vencer em todas.
+ * ⚠️ O terceiro crítico (31/12/2026) provou que ESTA lista não basta: o motor 00ef5ef passava nela com 5
+ * sequências de 4 domingos criadas em 2027. As travas de R1 (abaixo) fecham esse buraco; e `pares5mais` e
+ * `maiorPar` foram apertados para o CP-SAT do terceiro crítico (0 e 4).
+ */
+const CPSAT = { mesesComDiferenca2: 0, pessoasComSequencia3: 1, pares5mais: 0, maiorPar: 4, maiorDupla: 3, elsonAdilson: 4, intervalos7: 117 }
 
 function travas(m: MetricasAnuais) {
   return m.mesesComDiferenca2 <= CPSAT.mesesComDiferenca2
@@ -145,10 +150,46 @@ describe('🔴 2027 inteiro pelo caminho do botão — igual ou melhor que o CP-
     expect(m.pessoasComSequencia4mais).toBeLessThanOrEqual(2)
   })
 
+  /*
+    🔴 R1 do TERCEIRO crítico (31/12/2026). O motor 00ef5ef passava em tudo acima e mesmo assim tinha 5
+    sequências NOVAS de 4 domingos seguidos em 2027 (Lucas 2, Luíz Cezar 3): a Q3, a busca local e a
+    tabela contavam só a pior sequência de cada pessoa, e os dois já tinham uma de 4 vinda de dezembro.
+    INFRATOR: a escala exata do 00ef5ef (fixture) — a régua nova tem de ver as 5. CONTROLE: o motor atual
+    não cria nenhuma; sobram só as 2 herdadas de dezembro.
+  */
+  it('R1 INFRATOR: na escala do motor 00ef5ef a régua vê as 5 sequências de 4+ criadas em 2027 (Q3 e métrica)', () => {
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/escala-2027-motor-00ef5ef.json', import.meta.url), 'utf8')) as { turnos: { data: string; tipo: string; pessoas: string[] }[] }
+    const turnos = bloco.turnos.map((g) => ({ ...g, pessoas: [...(fx.turnos.find((x) => x.data === g.data && x.tipo === g.tipo)?.pessoas ?? [])] }))
+    const mv = medirAno(turnos, pessoas, elenco, historico)
+    expect(mv.pessoasComSequencia4mais).toBe(2) // a régua antiga: 2 pessoas, tudo "parecia" herdado
+    expect(mv.sequencias4maisCriadas).toBe(5)
+    const q3 = relatorio({ ...bloco, turnos }).resultados.find((r) => r.id === 'Q3')!
+    expect(q3.violacoes.length).toBe(7) // 5 criadas + 2 herdadas, cada uma um aviso
+  })
+
+  it('R1 CONTROLE: zero sequências de 4+ CRIADAS em 2027; só as 2 herdadas de dezembro', () => {
+    expect(m.sequencias4maisCriadas).toBe(0)
+    expect(m.sequencias4maisHerdadas).toBeLessThanOrEqual(2)
+    expect(m.sequencias4mais).toBeLessThanOrEqual(2)
+  })
+
+  it('R1 sem pagar com o resto: intervalos de 7 dias até 120, pares 5+ até 1, par máximo até 5, trio até 2', () => {
+    expect(m.intervalos7).toBeLessThanOrEqual(120)
+    expect(m.pares5mais).toBeLessThanOrEqual(1)
+    expect(m.maiorPar).toBeLessThanOrEqual(5)
+    expect(m.maiorTrio).toBeLessThanOrEqual(2)
+    expect(m.sequencias3).toBeLessThanOrEqual(4) // CP-SAT do terceiro crítico: 4
+  })
+
   it('o ano inteiro em cerca de 2 segundos (24 versões + busca local + juiz)', () => {
     // Medido em 30/12/2026 nesta máquina: 1,6 s ISOLADO (como no navegador, onde nada disputa a CPU) e
     // 2,05 s com as outras 45 suítes rodando em paralelo no `npm run gate`. O limite local de 2,5 s é o
     // da suíte em paralelo; no executor compartilhado do GitHub a folga é 3×.
-    expect(ms).toBeLessThan(process.env.CI ? 6000 : 2500)
+    // 31/12/2026 (otimizador v3, R1): na MESMA máquina e na mesma hora, main 00ef5ef 1,64–1,75 s isolado
+    // e v3 1,83–1,93 s isolado (+~150 ms, todos na busca local; construção 206–210 ms e juiz iguais), e
+    // 2,7 s na suíte em paralelo. Cortar iterações para caber em 2,5 s piorou os pares (1.800/vaga: 2
+    // pares 5+; 1.700: até 3) — preferiu-se a qualidade. O limite em paralelo vai a 3 s; o ISOLADO, que
+    // é o que o navegador vê, continua abaixo de 2 s (medido na prévia e no ao vivo).
+    expect(ms).toBeLessThan(process.env.CI ? 6000 : 3000)
   })
 })
