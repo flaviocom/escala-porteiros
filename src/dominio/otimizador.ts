@@ -21,6 +21,12 @@
  * seguida de uma descida final por primeira melhora. É a vizinhança clássica de *nurse rostering*
  * (troca 2-opt entre turnos + substituição), com a meta-heurística clássica por cima.
  *
+ * 🔴 Versão 3 (SOL-20261230-51, R1 do terceiro crítico, 31/12/2026): o custo contava só a PIOR sequência
+ * no mesmo dia de cada pessoa. Lucas e Luíz Cezar já tinham uma de 4 domingos vinda de dezembro, então
+ * mais quatro semanas seguidas para eles não custavam nada a mais — e a v2 criou 5 sequências novas de
+ * 4 domingos em 2027 (Lucas 2, Luíz Cezar 3) sem que a Q3, a busca ou a tabela mostrassem. Agora CADA
+ * sequência de 4+ paga o aviso inteiro (`recalcularPessoa`), e o peso do par subiu de 60 para 150.
+ *
  * O QUE NÃO MUDA — as regras duras continuam garantidas POR CONSTRUÇÃO. Cada movimento só é tentado se
  * quem entra PODE assumir o turno (`podeAssumir`: dia, turno, ausência, teto mensal contando o que já
  * está publicado fora do bloco, mesmo dia) e se o seu espaçamento continua ≥ piso, contando as
@@ -43,7 +49,7 @@ import { LIMIAR_SEQUENCIA_NO_DIA, podeAssumir } from './regras'
 import type { Pessoa, Turno } from './tipos'
 
 /** Versão do algoritmo de busca local. Muda quando o resultado mudaria para a mesma entrada. */
-export const VERSAO_OTIMIZADOR = 2
+export const VERSAO_OTIMIZADOR = 3
 /** Teto de passadas completas da descida final. */
 export const PASSADAS_PADRAO = 8
 /** Só se trocam turnos a até esta distância: troca longe quase nunca melhora e custa caro em 12 meses. */
@@ -71,7 +77,10 @@ export const PESOS = {
   mesExcesso: 1_000_000,
   /** Soma dos quadrados da carga mensal (empurra 4/2 para 3/3 mesmo sem mudar a diferença). */
   mesQuadrado: 300,
-  /** Cada aviso de Q3 (4+ semanas no mesmo dia, ou 70% num dia só) e cada semana além de 4. */
+  /**
+   * Cada aviso de Q3 e cada semana além de 4. Desde a versão 3 (R1, 31/12/2026), CADA sequência de 4+
+   * semanas no mesmo dia é um aviso — não só a pior de cada pessoa —, mais o aviso dos 70% num dia só.
+   */
   q3: 1_000_000,
   /** Cada sequência de exatamente 3 semanas seguidas no mesmo dia da semana. */
   sequencia3: 80_000,
@@ -81,8 +90,12 @@ export const PESOS = {
   formacao4: 100_000,
   /** Quadrado das repetições de cada formação exata. */
   formacaoQuadrado: 400,
-  /** Quadrado dos encontros de cada par. */
-  parQuadrado: 60,
+  /**
+   * Quadrado dos encontros de cada par. Era 60; 150 desde a versão 3 (R1, 31/12/2026): com o custo novo
+   * de Q3, 60 deixava 2 pares com 5 encontros em 2027 pela semente do botão; 150 deixa 0 e par máximo 4,
+   * sem passar de 103 intervalos de 7 dias. Varredura medida em docs/MOTOR_OTIMO.md §R1.
+   */
+  parQuadrado: 150,
   /** Cada encontro de um par além do 4º, e (somado) além do 5º. */
   par5: 40_000,
   par6: 20_000,
@@ -136,6 +149,8 @@ export interface Qualidade {
   maiorSequencia: number
   /** Sequências de exatamente 3 semanas seguidas no mesmo dia da semana (com o histórico). */
   sequencias3: number
+  /** TODAS as sequências de 4+ semanas no mesmo dia que tocam o bloco, com o histórico (R1, 31/12/2026). */
+  sequencias4mais: number
   /** Quantas formações (o conjunto exato de quem divide o turno) aparecem 3 vezes ou mais. */
   avisosQ4: number
   /** Maior número de vezes que um mesmo PAR dividiu turno (dupla exata ou dentro de trio). */
@@ -237,6 +252,7 @@ class Estado {
   private readonly pSeq: Int32Array
   private readonly pAviso: Int32Array
   private readonly pS3: Int32Array
+  private readonly pS4: Int32Array
   private readonly pG7: Int32Array
   private readonly pCusto: Float64Array
   private custoPessoas = 0
@@ -336,6 +352,7 @@ class Estado {
     this.pSeq = new Int32Array(P)
     this.pAviso = new Int32Array(P)
     this.pS3 = new Int32Array(P)
+    this.pS4 = new Int32Array(P)
     this.pG7 = new Int32Array(P)
     this.pCusto = new Float64Array(P)
     for (let i = 0; i < P; i++) if (this.avaliada[i]) this.recalcularPessoa(i)
@@ -430,6 +447,8 @@ class Estado {
     let seq = 0
     let s3 = 0
     let aviso = 0
+    let excesso = 0
+    let s4 = 0
     const multiDia = !this.restrito1[i]
     for (const d0 of dias) {
       if (!this.tem(i, d0 - 7)) {
@@ -449,8 +468,11 @@ class Estado {
       if (f < this.ini || d > this.fim) continue
       if (k > seq) seq = k
       if (k === 3) s3++
+      // 🔴 R1 (SOL-20261230-51, 31/12/2026): CADA sequência de 4+ é um aviso e paga as semanas além de 4 —
+      // não só a pior da pessoa. Com a pior só, quem já tinha uma de 4 herdada de dezembro virou o
+      // depósito das repetições: 5 sequências novas de 4 domingos em 2027, invisíveis no custo.
+      if (k >= LIMIAR_SEQUENCIA_NO_DIA) { aviso++; s4++; excesso += k - LIMIAR_SEQUENCIA_NO_DIA }
     }
-    if (multiDia && seq >= LIMIAR_SEQUENCIA_NO_DIA) aviso++
     if (this.livreDeDias[i] && dias.length >= 4) {
       const freq = this.freq
       freq.fill(0)
@@ -458,29 +480,30 @@ class Estado {
       for (const d of dias) { const n = ++freq[diaDaSemanaNum(d)]; if (n > maior) maior = n }
       if (maior / dias.length > 0.7) aviso++
     }
-    const custo = PESOS.q3 * (aviso + Math.max(0, seq - LIMIAR_SEQUENCIA_NO_DIA)) + PESOS.sequencia3 * s3 + PESOS.intervalo7 * g7
+    const custo = PESOS.q3 * (aviso + excesso) + PESOS.sequencia3 * s3 + PESOS.intervalo7 * g7
     this.pSeq[i] = seq
     this.pAviso[i] = aviso
     this.pS3[i] = s3
+    this.pS4[i] = s4
     this.pG7[i] = g7
     this.pCusto[i] = custo
     this.custoPessoas += custo
   }
 
   private readonly freq = new Int32Array(7)
-  private readonly guardado = new Float64Array(10)
+  private readonly guardado = new Float64Array(12)
   /** Guarda a conta da pessoa `i` na posição `slot` (0 ou 1), para desfazer um movimento sem recalcular. */
   guardar(i: number, slot: number) {
     const g = this.guardado
-    const o = slot * 5
-    g[o] = this.pSeq[i]; g[o + 1] = this.pAviso[i]; g[o + 2] = this.pS3[i]; g[o + 3] = this.pG7[i]; g[o + 4] = this.pCusto[i]
+    const o = slot * 6
+    g[o] = this.pSeq[i]; g[o + 1] = this.pAviso[i]; g[o + 2] = this.pS3[i]; g[o + 3] = this.pG7[i]; g[o + 4] = this.pCusto[i]; g[o + 5] = this.pS4[i]
   }
   restaurar(i: number, slot: number) {
     if (!this.avaliada[i]) return
     const g = this.guardado
-    const o = slot * 5
+    const o = slot * 6
     this.custoPessoas += g[o + 4] - this.pCusto[i]
-    this.pSeq[i] = g[o]; this.pAviso[i] = g[o + 1]; this.pS3[i] = g[o + 2]; this.pG7[i] = g[o + 3]; this.pCusto[i] = g[o + 4]
+    this.pSeq[i] = g[o]; this.pAviso[i] = g[o + 1]; this.pS3[i] = g[o + 2]; this.pG7[i] = g[o + 3]; this.pCusto[i] = g[o + 4]; this.pS4[i] = g[o + 5]
   }
 
   /** Põe a pessoa `nova` no lugar de quem ocupa a posição `pos` do turno `k`. Devolve quem saiu. */
@@ -522,12 +545,14 @@ class Estado {
     let maiorSeq = 0
     let avisosQ3 = 0
     let s3 = 0
+    let s4 = 0
     let g7 = 0
     for (let i = 0; i < this.P; i++) {
       if (!this.avaliada[i]) continue
       if (this.pSeq[i] > maiorSeq) maiorSeq = this.pSeq[i]
       avisosQ3 += this.pAviso[i]
       s3 += this.pS3[i]
+      s4 += this.pS4[i]
       g7 += this.pG7[i]
     }
     let maiorPar = 0
@@ -548,6 +573,7 @@ class Estado {
       avisosQ3,
       maiorSequencia: maiorSeq,
       sequencias3: s3,
+      sequencias4mais: s4,
       avisosQ4: this.formRepetidas,
       maiorRepeticaoPar: maiorPar,
       maiorRepeticaoFormacao: maiorForm,

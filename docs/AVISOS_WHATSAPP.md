@@ -10,7 +10,7 @@
 > procedimento. Telefones, nome da instância, dígitos do número e chaves vivem **só na VPS**; o
 > espelho operacional está no repositório privado de apoio (`escalas-apoio`).
 
-## R8 · Divulgação mensal no grupo e aviso só em mês divulgado · S-088 · SOL-20261231-02
+## R8 · Divulgação mensal no grupo e aviso só em mês divulgado · S-089 · SOL-20261231-02
 
 Decisões do dono de 31/12/2026, às 00:57. Código em
 [`scripts/vps/divulgacao.py`](../scripts/vps/divulgacao.py), chamado pelo `disparo.py --agendado`

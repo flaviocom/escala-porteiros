@@ -35,21 +35,42 @@ import type { Pessoa, TipoTurno, Turno } from './tipos'
  * divergem num caso de borda (ver o cabeçalho deste arquivo). `servidos` pode trazer datas de ANTES
  * do período (o fim do bloco anterior): a sequência conta inteira, mas só vale se tocar [de, ate].
  */
-export function maiorSequenciaNoDia(
-  servidos: Iterable<DataISO>,
-  de?: DataISO,
-  ate?: DataISO,
-): { semanas: number; inicio: DataISO; fim: DataISO; diaSemana: number } | null {
+export interface SequenciaNoDia { semanas: number; inicio: DataISO; fim: DataISO; diaSemana: number }
+
+/**
+ * TODAS as sequências de semanas seguidas no mesmo dia da semana que tocam [de, ate] — SOL-20261230-51 (R1).
+ *
+ * 🔴 POR QUE EXISTE (31/12/2026). O terceiro crítico independente achou, em 2027, 5 sequências NOVAS de 4
+ * domingos seguidos (Lucas 2, Luíz Cezar 3) que nem a Q3, nem a busca local, nem a tabela mostravam: as três
+ * contavam só a PIOR sequência de cada pessoa, e os dois já tinham uma de 4 vinda de dezembro. O otimizador
+ * concentrou neles as repetições que o placar não via. Agora a régua devolve a lista inteira, e a "maior" é
+ * só um resumo dela.
+ */
+export function sequenciasNoDia(servidos: Iterable<DataISO>, de?: DataISO, ate?: DataISO): SequenciaNoDia[] {
   const datas = new Set(servidos)
-  let melhor: { semanas: number; inicio: DataISO; fim: DataISO; diaSemana: number } | null = null
+  const lista: SequenciaNoDia[] = []
   for (const d of [...datas].sort()) {
     if (datas.has(somarDias(d, -7))) continue
     let n = 1
     let fim = d
     while (datas.has(somarDias(fim, 7))) { n++; fim = somarDias(fim, 7) }
     if ((de && fim < de) || (ate && d > ate)) continue
-    if (!melhor || n > melhor.semanas) melhor = { semanas: n, inicio: d, fim, diaSemana: diaDaSemana(d) }
+    lista.push({ semanas: n, inicio: d, fim, diaSemana: diaDaSemana(d) })
   }
+  return lista
+}
+
+/**
+ * A MAIOR SEQUÊNCIA DE SEMANAS SEGUIDAS NO MESMO DIA DA SEMANA — SOL-20261230-35 / DEC-20261230-17.
+ *
+ * Fonte única para a regra Q3 e para as duas telas de estatística: duas réguas para a mesma pergunta
+ * divergem num caso de borda (ver o cabeçalho deste arquivo). `servidos` pode trazer datas de ANTES
+ * do período (o fim do bloco anterior): a sequência conta inteira, mas só vale se tocar [de, ate].
+ * ⚠️ É só o RESUMO de `sequenciasNoDia` — quem decide ou avisa conta a lista inteira (R1, 31/12/2026).
+ */
+export function maiorSequenciaNoDia(servidos: Iterable<DataISO>, de?: DataISO, ate?: DataISO): SequenciaNoDia | null {
+  let melhor: SequenciaNoDia | null = null
+  for (const s of sequenciasNoDia(servidos, de, ate)) if (!melhor || s.semanas > melhor.semanas) melhor = s
   return melhor
 }
 
@@ -66,6 +87,10 @@ export interface LinhaDeDistribuicao {
   porDiaSemana: number[]
   /** Maior sequência de semanas seguidas no mesmo dia da semana que toca o período contado. */
   maiorSequencia: number
+  /** Quantas sequências de exatamente 3 semanas seguidas no mesmo dia tocam o período (R1, 31/12/2026). */
+  sequencias3: number
+  /** Quantas sequências de 4 semanas ou mais tocam o período — todas, não só a pior (R1, 31/12/2026). */
+  sequencias4mais: number
   /** Teto mensal, quando a pessoa tem um. É o que a tira da conta de equilíbrio. */
   tetoMensal?: number
 }
@@ -139,6 +164,8 @@ export function distribuir(
         porTipo: { MANHA: 0, TARDE: 0, NOITE: 0 },
         porDiaSemana: [0, 0, 0, 0, 0, 0, 0],
         maiorSequencia: 0,
+        sequencias3: 0,
+        sequencias4mais: 0,
         ...(p?.restricoes.tetoMensal != null ? { tetoMensal: p.restricoes.tetoMensal } : {}),
       }
       linhas.set(id, l)
@@ -174,7 +201,11 @@ export function distribuir(
     const datas = turnos.map((t) => t.data).sort()
     for (const [id, s] of servidos) {
       const l = linhas.get(id)
-      if (l) l.maiorSequencia = maiorSequenciaNoDia(s, datas[0], datas[datas.length - 1])?.semanas ?? 0
+      if (!l) continue
+      const seqs = sequenciasNoDia(s, datas[0], datas[datas.length - 1])
+      l.maiorSequencia = seqs.reduce((m, q) => Math.max(m, q.semanas), 0)
+      l.sequencias3 = seqs.filter((q) => q.semanas === 3).length
+      l.sequencias4mais = seqs.filter((q) => q.semanas >= 4).length
     }
   }
 

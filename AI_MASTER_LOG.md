@@ -1252,7 +1252,24 @@ Elson+Adilson 7→4, 7 dias 169→117, 1,6 s. Jan–mar: Q3 2, Q4 0, par 3. Esca
 padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail, documentacao-auditavel. Detalhe:
 [`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md) § Versão 2.
 
-## 31/12/2026 (02:00 SP) · S-088 · SOL-20261231-02 · Divulgação mensal no grupo
+## 31/12/2026 (00:56 SP) · S-088 · SOL-20261230-51 · R1/R2 do terceiro crítico — todas as sequências contam
+
+O terceiro crítico (aprovada com ressalvas, 7/10) achou 5 sequências novas de 4 domingos seguidos em
+2027 na versão 2 (Lucas 2, Luíz Cezar 3), escondidas porque a Q3, a métrica e o custo da busca contavam
+só a pior sequência de cada pessoa. Conserto: `sequenciasNoDia` em `src/dominio/estatisticas.ts` (a
+lista inteira); Q3 com 1 aviso por sequência de 4+ e medida com criadas/herdadas/de 3; otimizador
+versão 3, em que cada sequência de 4+ paga o aviso inteiro, e o peso do par vai de 60 para 150 (varredura
+de 9 combinações e 4 sementes); `sequencias4maisCriadas/Herdadas` em `metricas-anuais.ts`; colunas
+«4+ sem.» e «3 sem.» na distribuição do administrador e duas linhas no placar. Teste: INFRATOR com a
+escala exata da versão 2 em fixture (a régua vê as 5; Q3 = 7) e CONTROLE (0 criadas); o mutante "só a
+pior" no custo reprova com 5. Em 2027 pelo botão: 4+ criadas 5→0, 3 semanas 1, pares 5+ 1→0, par máximo
+5→4, Elson+Adilson 4→3, 7 dias 117→103, 0 meses 2+, 0 duras, 1,9 s isolado (+150 ms; limite do teste
+em paralelo de 2,5 para 3 s, com o motivo). R2: corrigidas no `docs/MOTOR_OTIMO.md` as frases "todas
+vindas de dezembro", "vence o CP-SAT em todas" e o nome dos herdados. Escala publicada intacta, nada
+publicado, nenhum WhatsApp. Skills: padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail,
+documentacao-auditavel. Detalhe: [`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md) § Versão 3.
+
+## 31/12/2026 (02:00 SP) · S-089 · SOL-20261231-02 · Divulgação mensal no grupo
 
 Decisões do dono de 31/12 às 00:57 implementadas em `scripts/vps/divulgacao.py`, integrado ao
 `disparo.py --agendado`. A imagem do mês é desenhada com Pillow 10.2 na VPS. A prévia vai ao 2614 na

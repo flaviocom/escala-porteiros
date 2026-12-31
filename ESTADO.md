@@ -44,7 +44,7 @@ A [escala publicada](https://flaviocom.github.io/escala-porteiros/) cobre de 01/
 [guia de uso](docs/GUIA_DO_ADMINISTRADOR.md) e a [operação](docs/telas/ESCALAS_PRIVADAS.md).
 O envio geral segue ligado por decisão do responsável (DEC-20261229-54).
 
-## 31/12 · S-088 · Divulgação mensal no grupo (SOL-20261231-02)
+## 31/12 · S-089 · Divulgação mensal no grupo (SOL-20261231-02)
 
 A VPS envia a imagem da escala do mês ao grupo da portaria no último dia do mês anterior, às 18h, com
 a legenda `Escala geral de Porteiros - *Mês*`. A prévia chega ao 2614 na véspera e o dono pode
@@ -63,14 +63,20 @@ Depois da liberação, a prévia vai ao 2614 na passada seguinte do cron (até 2
 18h de 31/12 ou 30 min depois da prévia, o que vier por último, até 02/01 às 22h.
 `python3 disparo.py --divulgacao estado` mostra a situação.
 
+## 31/12 · S-088 · Todas as sequências no mesmo dia contam (SOL-20261230-51, R1/R2 do 3º crítico)
+
+O terceiro crítico achou 5 sequências novas de 4 domingos seguidos em 2027 (Lucas 2, Luíz Cezar 3),
+escondidas porque a Q3, a busca e a tabela contavam só a pior sequência de cada pessoa. Agora as três
+contam **todas**, e a busca local está na versão 3. Em 2027, pelo botão: 0 sequências de 4+ criadas
+(só as 2 herdadas de dezembro), 1 de 3, 0 pares 5+, par máximo 4, 103 intervalos de 7 dias, 0 meses
+desequilibrados e 0 violações duras, em 1,9 s. A frase "empata ou vence o CP-SAT em todas" estava
+falsa e foi corrigida: perde no maior intervalo (18 contra 17). Nada publicado. Ver
+[Motor otimizado § Versão 3](docs/MOTOR_OTIMO.md).
+
 ## 30/12 · S-087 · Motor corrigido para o ano inteiro (SOL-20261230-51)
 
-A busca local passou à versão 2, com aceitação por limiar, custo único e equilíbrio de carga **mensal**
-como objetivo. Em 01/01–31/12/2027, pelo caminho do botão, ela empata ou vence o CP-SAT do crítico em
-todas as métricas. Fica com 0 meses de diferença 2+ (antes 9), 1 pessoa com 3 semanas no mesmo dia
-(antes 10), 1 par 5+ (antes 25), dupla 3, Elson + Adilson 4 e 117 intervalos de 7 dias. Regras duras,
-piso 7, carga 38–39 e Elson continuam como antes. O ano leva 1,6 s. Prévia não publicada em
-`thetalens-cmds/escala-previa-2027.md`. Ver [Motor otimizado § Versão 2](docs/MOTOR_OTIMO.md).
+A busca local passou à versão 2: aceitação por limiar e equilíbrio de carga **mensal**. ⚠️ Ela não
+vencia o CP-SAT em tudo, ao contrário do que estava escrito aqui (ver S-088).
 
 ## 30/12 · S-086 · Regra do Elson, novos slots e motor otimizado (SOL-20261230-50)
 
@@ -267,25 +273,6 @@ gritando mesmo assim**. Corrigido: a impressão digital agora lê sempre o disco
 `selar-arvore.mjs` nunca tinha autoteste (a única trava do projeto nessa condição) — criado
 `autoteste-selar-arvore.mjs`, 6 casos, reproduzindo o defeito exato. Gate: 36 → **37 passos**.
 Detalhe: [`HANDOFF_2026-08-19.md`](docs/handoff/HANDOFF_2026-08-19.md) · [DB-058](DIARIO_DE_BORDO.md).
-
-## O anterior: a trilha GENÉRICA nasceu — segundo build, mesmo repositório (S-059/S-060, 18/08)
-
-O Flavio recuperou o brainstorm de 07/08 sobre o lembrete de WhatsApp (rota B pela ponte Charmway,
-S-050/S-051) e perguntou dois próximos passos. **1) O número de disparo:** ele escolheu
-`551194950100` (dedicado, ainda não conectado — os 6 números já ativos na instância foram
-descartados por levantamento ao vivo: nenhum está em grupo de porteiros). Corrigido no caminho: a
-chave SSH `charmway_deploy` (10/08) já resolve o acesso — a `claude-escala-lembrete` perdida (08/08)
-era a única marcada como bloqueio no runbook. **2) Uma versão "só Escala", sem cliente, para testar
-sem risco:** ele perguntou se precisava de repositório novo. Resposta medida: não — `npm run
-generico` já provava que `src/` não tem texto de cliente, então bastava um segundo build
-(`vite build --mode generico`) publicado pela mesma esteira. Construído: `docs/generico/` (base
-`/escala-porteiros/generico/`), `public-generico/dados/` com identidade neutra ("Plantonista",
-"portaria de prédio" — o próprio exemplo que `tipos.ts` já citava), portão dedicado
-(`generico:dados`, autoteste `generico:dados:autoteste`) garantindo que a trilha nunca carregue o
-cliente de produção. Verificado num navegador de verdade antes de declarar pronto. Gate: **36
-passos**, dois novos portões + duas novas seções de doc (`ARQUITETURA.md` §"A segunda trilha",
-`FASE2.md` §P4.w2). Detalhe: [`HANDOFF_2026-08-19.md`](docs/handoff/HANDOFF_2026-08-19.md) ·
-[DB-055, DB-056](DIARIO_DE_BORDO.md).
 
 ## Onde roda
 
