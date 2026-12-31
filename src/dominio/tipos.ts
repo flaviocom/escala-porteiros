@@ -206,7 +206,11 @@ export interface Bloco {
    * A BUSCA LOCAL que rodou depois da construção (SOL-20261230-50). Gravada para o refazer repetir os
    * mesmos movimentos. Ausente = escala saída direto do guloso/GRASP.
    */
-  otimizacao?: { versao: number; passadas: number; janelaDias: number; maxAvaliacoes: number; piso: number }
+  otimizacao?: {
+    versao: number; passadas: number; janelaDias: number; maxAvaliacoes: number; piso: number
+    /** Versão 2 em diante (SOL-20261230-51): a fase de aceitação por limiar. Ausente = versão 1. */
+    iteracoes?: number; semente?: number; limiarInicial?: number
+  }
   /** Tamanho da lista restrita do GRASP, quando diferente de 3 (o padrão de sempre). */
   candidatos?: number
   /**

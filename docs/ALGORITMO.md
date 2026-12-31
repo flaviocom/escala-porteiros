@@ -150,6 +150,12 @@ carga e Jain → Q3 → Q4. Tudo isso, com as medições antes e depois, está e
 [`MOTOR_OTIMO.md`](MOTOR_OTIMO.md). As seções abaixo descrevem a base que continua valendo; onde dizem
 "oito versões" ou "piso → Jain", leia como o histórico de antes desta mudança.
 
+**Desde a SOL-20261230-51 (DEC-20261230-22, 30/12/2026),** a busca local é a versão 2. Ela roda só na
+melhor versão, aceita piorar até um limiar que cai até zero e persegue um custo único. Esse custo
+inclui o **equilíbrio de carga mensal**, as sequências de 3 semanas no mesmo dia, os intervalos de
+exatamente 7 dias e a repetição de pares. Em 2027 inteiro, ela empata ou vence a referência CP-SAT do
+crítico em todas as métricas. Ver a seção «Versão 2» de [`MOTOR_OTIMO.md`](MOTOR_OTIMO.md).
+
 ## Oito versões, e a melhor vai para a tela
 
 O algoritmo guloso é **determinístico**: mesma entrada, mesma saída. Rodá-lo dez vezes devolve dez

@@ -11,6 +11,99 @@ da semana repetido, sem perder distanciamento nem equilíbrio. Nos mesmos dados,
 semana caíram de 7 para 2, os de companhia de 2 para 0, a maior sequência no mesmo dia de 8 para 4
 semanas, e a dupla mais repetida de 8 para 2 vezes.
 
+## 🔴 Versão 2 — o ano inteiro de 2027 (SOL-20261230-51 · DEC-20261230-22)
+
+> Registrado em 30/12/2026, 23:50 SP. Substitui, na busca local, a versão 1 descrita mais abaixo. Construção
+> gulosa, peso de companhia, 24 versões e regras duras continuam como estavam.
+
+**O que o Flavio pediu.** Liberar a escala de 01/01 a 31/12/2027 no mesmo dia, no padrão internacional.
+O crítico independente gerou o ano com a versão 1 e comparou com uma escala de referência que ele fez
+num solver CP-SAT (OR-Tools 9.15). Regras duras: zero violações nas duas. Nas preferências, a versão 1
+perdia em tudo — em 9 dos 12 meses alguém fazia 2 turnos e outro 4.
+
+**Por que perdia (medido).**
+
+1. A carga só era equilibrada no **ano**. Nada impedia 2 turnos num mês e 4 no seguinte.
+2. A descida lexicográfica parava no primeiro ótimo local. Uma troca que reduzia pares mas criava uma
+   sequência de 3 semanas nunca era aceita, nem como passo intermediário.
+3. O teto de avaliações (vagas × 400) acabava antes de terminar uma passada inteira em 12 meses.
+
+**O que mudou no código.**
+
+| Onde | Versão 1 | Versão 2 |
+|---|---|---|
+| Critério ([`otimizador.ts`](../src/dominio/otimizador.ts)) | lexicográfico: carga → Q3 → Q4 → desempate | carga **anual** primeiro (nunca piora); depois um **custo único** inteiro, com pesos em ordem de prioridade (`PESOS`) |
+| Carga mensal | não existia | **objetivo explícito**: cada turno de diferença além de 1 num mês custa 1.000.000, mais o quadrado da carga mensal |
+| Sequências | só o aviso de 4+ semanas | também cada sequência de **3** semanas no mesmo dia (80.000) e cada intervalo de **exatamente 7 dias** (22.000) |
+| Companhia | maior par e maior formação | quadrado dos encontros de cada par, mais pena a partir do 5º encontro; formação exata a partir da 3ª e da 4ª repetição |
+| Busca | descida por primeira melhora | **aceitação por limiar** (*threshold accepting*, Dueck e Scheuer, 1990): sorteia trocas válidas e aceita piorar até um limiar que cai em linha reta de 60.000 a zero; depois, a mesma descida da versão 1 termina o polimento |
+| Sorteio das trocas | — | **dirigido**: o outro turno é sorteado só entre as datas em que a pessoa cabe, respeitando o piso. O sorteio cego acertava 4% das vezes |
+| Movimentos | até vagas × 400 avaliações | 2.000 por vaga, com mínimo de 500 mil sorteios |
+| Versões otimizadas | as 6 melhores | **a melhor**, com a semente do clique. Uma busca longa vence seis curtas |
+| Estado interno | chaves em texto | índices inteiros, 30 µs para cerca de 1,4 µs por avaliação |
+| Datas ([`datas.ts`](../src/dominio/datas.ts)) | `diferencaEmDias` e `diaDaSemana` desmontavam o texto a cada chamada | cache com o **mesmo valor**: 24 construções de 12 meses caíram de 0,8 s para 0,2 s |
+
+**O que não mudou.** As regras duras continuam garantidas por construção. Uma troca só acontece se
+quem entra pode assumir o turno: dia, turno, ausência, teto mensal com o que já está publicado e mesmo
+dia. O espaçamento também precisa continuar no piso ou acima, contando dezembro e a fronteira da frente.
+Cada vaga mantém sua quantidade, e o elenco e a Santa Ceia ficam iguais.
+
+O resultado continua **determinístico** em qualquer navegador. O sorteio é semeado com `mulberry32`, que
+usa só `Math.imul`, e todo custo é inteiro. O limiar usa só soma e divisão. Nada depende de
+`Math.exp`/`Math.log`, cujo último bit pode variar entre motores. O bloco grava `iteracoes`, `semente`
+e `limiarInicial` em `otimizacao` (versão 2) para o `npm run refazer`. Nenhum bloco publicado foi feito
+pela versão 1, então nada no ar deixa de ser reproduzível.
+
+### Provas — 01/01 a 31/12/2027, pelo caminho do botão «Gerar escala»
+
+Mesma chamada da tela (`gerarVariasVersoes`, 24 versões, semente 1, juiz = aba Conferir), histórico
+real de dezembro/2026. As quatro colunas usam a **mesma régua**
+([`metricas-anuais.ts`](../src/dominio/metricas-anuais.ts)), que reproduz os números do conferidor do
+crítico.
+
+| Métrica | Antigo (37df4ce) | Versão 1 (b192154) | CP-SAT do crítico | **Versão 2** |
+|---|---|---|---|---|
+| Violações de regra dura | 0 | 0 | 0 | **0** |
+| Piso de dias entre turnos (com dezembro) | 7 | 7 | 7 | **7** |
+| Carga anual sem teto | 38–39 | 38–39 | 38–39 | **38–39** |
+| Índice de Jain (sem teto) | 0,9999 | 0,9999 | 0,9999 | **0,9999** |
+| Meses com diferença de carga 2+ | 0 | 9 | 0 | **0** |
+| Pessoas com 3 semanas seguidas no mesmo dia | 4 | 10 | 1 | **1** |
+| Pessoas com 4+ semanas (todas vindas de dezembro) | 2 | 2 | 2 | **2** |
+| Pares juntos 5+ vezes | 31 | 25 | 3 | **1** |
+| Par mais repetido | 12 | 7 | 5 | **5** |
+| Dupla exata mais repetida | 8 | 6 | 3 | **3** |
+| Elson junto com Adilson | 12 | 7 | 4 | **4** |
+| Intervalos de exatamente 7 dias | 113 | 169 | 117 | **117** |
+| Maior intervalo (sem teto) | 14 | 21 | 20 | **18** |
+| Elson | 24, domingo à noite | 24 | 24 | **24, 2 por mês, só domingo à noite** |
+| Tempo (Node, esta máquina) | — | 1,8 s | — | **1,6 s** |
+
+Ela empata ou vence a referência em todas as métricas pedidas. Também fica abaixo dela em pares 5+ e
+no maior intervalo. A janela de 01/01 a 31/03/2027 continua dentro das travas da versão 1: 2 avisos
+de Q3, ambos herdados de dezembro, 0 de Q4, par máximo 3 e piso 7. O ano leva 1,6 s, e o trimestre,
+0,5 s.
+
+**Prova de mordida.** O teste [`motor-anual.test.ts`](../src/dominio/motor-anual.test.ts) roda as
+mesmas 24 versões **sem** a busca local, e a trava REPROVA (meses desequilibrados > 0). Com a busca,
+passa em todas as métricas. Para conferir os pesos, zerei cada um no código e medi:
+
+- sem o peso mensal: **7 meses** com diferença 2+;
+- sem o peso de 7 dias: **155 intervalos** de exatamente 7 dias.
+
+Com cada peso de volta, os números voltaram a 0 e 117.
+
+**Calibração.** Os pesos foram medidos em 6 sementes, cada uma com 1 milhão de sorteios. Com os pesos
+finais, todas as 6 ficaram dentro das 7 travas do CP-SAT. Cada combinação anterior testada deixava
+pelo menos uma trava aberta em alguma semente. Com 246 mil sorteios no trimestre, sobrava um 3º aviso
+de Q3, e daí vem o mínimo de 500 mil.
+
+**O que segue com aviso.** No ano, a regra Q4 mostra 10 avisos (o teto de mensagens), igual nas quatro
+colunas. Num ano há 168 turnos de dupla para 91 pares possíveis, e o limiar de 3 repetições não muda
+com o período. Os 2 avisos de Q3 vêm de dezembro: Lucas e Luíz Cezar serviram nos domingos 13, 20 e
+27/12, e o domingo 03/01 é a 4ª semana seguida. Esse domingo pede 5 pessoas, e o piso de 7 dias limita
+quem pode; o CP-SAT do crítico também ficou com 2.
+
 ## O que mudou
 
 | Onde | Antes | Agora |
@@ -55,7 +148,8 @@ escolha em cascata, sem notas ponderadas, para que nenhum critério compense out
    preferência, nunca trava: ninguém sai da lista de elegíveis por causa dela.
 2. **24 versões.** A primeira é o guloso puro; as outras sorteiam entre os 3, 4 ou 2 melhores, com
    semente gravada.
-3. **Busca local** ([`otimizador.ts`](../src/dominio/otimizador.ts)), nas 6 versões de piso máximo
+3. **Busca local** ([`otimizador.ts`](../src/dominio/otimizador.ts)) — *versão 1; desde a SOL-20261230-51
+   é a versão 2 descrita acima, na melhor versão de piso máximo* —, nas 6 versões de piso máximo
    que já saem na frente. Duas vizinhanças:
    - **troca** (2-opt) de duas pessoas entre turnos a até 35 dias: a carga de todos fica igual;
    - **substituição** entre duas pessoas sem teto, de quem tem mais para quem tem menos.
@@ -179,7 +273,10 @@ a escala de 2027 reprova D3, D5 e D7 com a regra de hoje e passa com a da época
   fora de domingo à noite, e o teto de 2 é ultrapassado em todos os meses. Gerando só de 01/01 a
   31/03, continuam 22 escalas fora da regra de abril a dezembro. Para corrigir, gere também esse
   trecho (ou os 12 meses) depois da reavaliação. Decisão do Flavio.
-- A nova escala de 3 meses depende do crítico independente e da aprovação do Flavio antes de publicar.
+- A nova escala depende da aprovação do Flavio antes de publicar. Com a versão 2, a prévia de **12 meses**
+  (`thetalens-cmds/escala-previa-2027.md`) empata ou vence o CP-SAT do crítico. Gerar os 12 meses pelo
+  botão também corrige o Elson de abril a dezembro (SOL-20261230-51). Publicar não foi feito, porque é
+  decisão do Flavio.
 - O tempo foi medido no Node desta máquina. No celular a geração pode ser mais lenta; não foi medida lá.
 
 ## Onde está cada coisa
@@ -193,4 +290,6 @@ a escala de 2027 reprova D3, D5 e D7 com a regra de hoje e passa com a da época
 | Portão de tela do descarte do rascunho, que agora lê o valor publicado do `config.json` em vez do número fixo antigo (3) | [`scripts/validar-gerar-amigavel.mjs`](../scripts/validar-gerar-amigavel.mjs) |
 | Rascunho com impressão digital do publicado | [`src/admin/rascunho.ts`](../src/admin/rascunho.ts) |
 | Prova de mordida e testes | [`src/dominio/motor-otimo.test.ts`](../src/dominio/motor-otimo.test.ts) |
+| Régua do ano inteiro (as métricas do crítico em código) | [`src/dominio/metricas-anuais.ts`](../src/dominio/metricas-anuais.ts) |
+| Teste do ano inteiro contra o CP-SAT, com equilíbrio mensal | [`src/dominio/motor-anual.test.ts`](../src/dominio/motor-anual.test.ts) |
 | Refazer com o cadastro da época | [`scripts/refazer-o-publicado.mjs`](../scripts/refazer-o-publicado.mjs) |

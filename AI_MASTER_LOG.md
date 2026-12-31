@@ -1236,3 +1236,18 @@ reprova. Escala publicada intacta. Skills: padrao-ouro, metodo-gauntlet, loop-au
 documentacao-auditavel. Detalhe: [`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md).
 
 Retomada 22:25 SP: portão `vivo:gerar` corrigido (lia o domingo de manhã fixo em 3; agora lê o `config.json`); gate inteiro verde; prévia 01/01–31/03/2027 gerada pelo caminho do botão, sem publicar, com os mesmos números contra o código real de 37df4ce.
+
+## 30/12/2026 (23:50 SP) · S-087 · SOL-20261230-51 · Motor corrigido para o ano inteiro
+
+DEC-20261230-22 aplicada: busca local versão 2 em `src/dominio/otimizador.ts`. A carga anual vem
+primeiro; depois vem um custo único inteiro (`PESOS`), com equilíbrio mensal, Q3, sequências de 3
+semanas, Q4, pares e intervalos de 7 dias. A busca usa aceitação por limiar com troca dirigida e
+descida final. O estado ficou em índices inteiros (~1,4 µs por avaliação), e `datas.ts` ganhou cache
+com o mesmo valor. Só a melhor versão é otimizada, com a semente do clique. Régua do crítico em
+`src/dominio/metricas-anuais.ts`, que reproduz os números dele. Teste do ano inteiro em
+`src/dominio/motor-anual.test.ts`: INFRATOR, as 24 versões sem busca, reprova; CONTROLE passa nas 7
+travas do CP-SAT. Os mutantes sem peso mensal (7 meses) e sem peso de 7 dias (155) foram medidos à mão.
+Em 2027 pelo caminho do botão: meses 2+ 9→0, 3 semanas 10→1, pares 5+ 25→1, par 7→5, dupla 6→3,
+Elson+Adilson 7→4, 7 dias 169→117, 1,6 s. Jan–mar: Q3 2, Q4 0, par 3. Escala publicada intacta. Skills:
+padrao-ouro, metodo-gauntlet, loop-autonomo, ponytail, documentacao-auditavel. Detalhe:
+[`docs/MOTOR_OTIMO.md`](docs/MOTOR_OTIMO.md) § Versão 2.

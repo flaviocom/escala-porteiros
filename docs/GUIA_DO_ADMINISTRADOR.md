@@ -45,10 +45,10 @@ mudar outras pessoas. Confira o período inteiro antes de publicar.
 
 ### Como o sistema escolhe a escala (desde 30/12/2026)
 
-A cada **Gerar escala**, o sistema monta 24 versões, melhora as 6 melhores com trocas que respeitam
+A cada **Gerar escala**, o sistema monta 24 versões, melhora a melhor delas com trocas que respeitam
 todas as regras e mostra a melhor nesta ordem: regras obrigatórias, maior distância entre escalas,
 carga equilibrada, menos repetição de dia da semana e menos repetição de dupla ou trio. Para
-01/01 a 31/03/2027 leva menos de 1 segundo. **Não gostei** traz outra combinação pela mesma ordem.
+01/01 a 31/03/2027 leva menos de 1 segundo; o ano inteiro de 2027, cerca de 2 segundos, com a carga equilibrada também mês a mês (no máximo 1 turno de diferença). **Não gostei** traz outra combinação pela mesma ordem.
 Se aparecer o aviso de rascunho descartado, a configuração oficial mudou e o painel já está com a
 nova. Detalhe e medições em [Motor otimizado](MOTOR_OTIMO.md).
 
